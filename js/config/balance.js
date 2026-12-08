@@ -59,7 +59,17 @@
     },
 
     input: {
-      ghostTouchGuardMs: 80  // 릴리즈 직후 재터치(고스트 터치) 무시 시간
+      ghostTouchGuardMs: 80, // 릴리즈 직후 재터치(고스트 터치) 무시 시간
+      keyMissLockMs: 300,    // [임시값] 키보드 오입력 직후 입력 무시 시간 (남은 키 연타로 인한 연속 Miss 방지)
+      // 키보드 물리 키 -> 노드 번호 (숫자가 아닌 위치 기준: 숫자패드 7 = 왼쪽 위 = 1번 노드)
+      keyMap: {
+        Numpad7: 1, Numpad8: 2, Numpad9: 3,
+        Numpad4: 4, Numpad5: 5, Numpad6: 6,
+        Numpad1: 7, Numpad2: 8, Numpad3: 9,
+        KeyQ: 1, KeyW: 2, KeyE: 3,
+        KeyA: 4, KeyS: 5, KeyD: 6,
+        KeyZ: 7, KeyX: 8, KeyC: 9
+      }
     }
   };
 })(window.POF = window.POF || {});

@@ -18,6 +18,7 @@
   <script src="../js/config/patterns.js"></script>
   <script src="../js/config/monsters.js"></script>
   <script src="../js/core/EventBus.js"></script>
+  <script src="../js/input/KeyboardInput.js"></script>
   <script src="../js/pattern/PatternGrid.js"></script>
   <script src="../js/pattern/PatternPath.js"></script>
   <script src="../js/pattern/PatternMatcher.js"></script>
@@ -368,6 +369,40 @@
       if (c.posRow * 4 + c.posCol === prevIdx) posOk = false;
     }
     check('이동: 6x4 그리드 이동 위치가 범위 내이며 매번 다름', posOk);
+
+    // 11. 키보드 입력 변환
+    var keyListeners = {};
+    var keyLog = [];
+    new POF.KeyboardInput({
+      addEventListener: function (type, fn) { keyListeners[type] = fn; }
+    }, {
+      onNodeDown: function (node) { keyLog.push('D' + node); },
+      onNodeUp: function (node) { keyLog.push('U' + node); },
+      onCancel: function () { keyLog.push('C'); }
+    }, POF.Balance.input.keyMap);
+
+    function fireKey(type, code, opts) {
+      var e = { code: code, timeStamp: 0, preventDefault: function () {} };
+      for (var k in opts) e[k] = opts[k];
+      keyLog.length = 0;
+      keyListeners[type](e);
+      return keyLog.join(',');
+    }
+
+    var keyRows = [
+      ['Numpad7', 'Numpad8', 'Numpad9', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad1', 'Numpad2', 'Numpad3'],
+      ['KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC']
+    ];
+    for (var kr = 0; kr < keyRows.length; kr++) {
+      for (var kn = 0; kn < 9; kn++) {
+        check('키보드: ' + keyRows[kr][kn] + ' = 노드 ' + (kn + 1), fireKey('keydown', keyRows[kr][kn]) === 'D' + (kn + 1));
+      }
+    }
+    check('키보드: 키를 떼면 노드 릴리즈 전달', fireKey('keyup', 'Numpad7') === 'U1');
+    check('키보드: 자동 반복 무시', fireKey('keydown', 'Numpad7', { repeat: true }) === '');
+    check('키보드: Ctrl 조합 무시', fireKey('keydown', 'KeyC', { ctrlKey: true }) === '');
+    check('키보드: 미지정 키 무시', fireKey('keydown', 'Numpad0') === '');
+    check('키보드: 포커스 상실 시 취소 전달', fireKey('blur', '') === 'C');
 
     // 출력 (브라우저 / 콘솔 공용)
     var summary = (failed === 0 ? 'ALL PASS' : 'FAIL') + '  passed=' + passed + ' failed=' + failed;

@@ -44,18 +44,23 @@
     B.time.maxDeltaSec
   );
 
+  // 노드 1개를 궤적에 반영하고 즉시 판정한다 (터치/키보드 공용). 궤적 변화가 없으면 STROKE_PROGRESS.
+  function feedNode(node) {
+    if (!path.tryAdd(node)) return POF.StageCombat.STROKE_PROGRESS;
+    var result = combat.judgeStroke(path.nodes, path.length);
+    if (result === POF.StageCombat.STROKE_PROGRESS) return result;
+    strokeLocked = true;
+    // 정타는 홀딩 중 궤적을 유지해 보여주고, 그 외에는 즉시 지운다
+    if (result !== POF.StageCombat.STROKE_HIT) path.reset();
+    return result;
+  }
+
   // 드래그 구간 동안 지나간 노드를 궤적에 반영하고, 궤적이 바뀔 때마다 즉시 판정한다
   function feedSegment(x0, y0, x1, y1) {
     if (strokeLocked) return;
     var count = inputGrid.collectSegmentHits(x0, y0, x1, y1);
     for (var i = 0; i < count; i++) {
-      if (!path.tryAdd(inputGrid.hitNodes[i])) continue;
-      var result = combat.judgeStroke(path.nodes, path.length);
-      if (result === POF.StageCombat.STROKE_PROGRESS) continue;
-      strokeLocked = true;
-      // 정타는 홀딩 중 궤적을 유지해 보여주고, 그 외에는 즉시 지운다
-      if (result !== POF.StageCombat.STROKE_HIT) path.reset();
-      return;
+      if (feedNode(inputGrid.hitNodes[i]) !== POF.StageCombat.STROKE_PROGRESS) return;
     }
   }
 
@@ -79,6 +84,7 @@
   var input = new POF.PointerInput(canvas, {
     onDown: function (x, y) {
       if (y < botTop) return false; // 컨트롤 존에서만 드로잉 시작
+      if (path.length > 0) return false; // 키보드 입력 중에는 터치/마우스 무시
       path.reset();
       strokeLocked = false;
       combat.cancelHold();
@@ -107,6 +113,33 @@
       endDrag();
     }
   }, B.input.ghostTouchGuardMs);
+
+  // 키보드 조작: 키를 순서대로 눌러 노드를 잇는다. 완성 전에 키를 떼도 Miss가 아니며 궤적을 유지한다.
+  var keyLockUntil = 0;
+
+  new POF.KeyboardInput(window, {
+    onNodeDown: function (node, timeStamp) {
+      if (drag.active) return; // 터치/마우스 드로잉 중에는 무시
+      if (timeStamp < keyLockUntil) return;
+      if (strokeLocked) endDrag(); // 직전 판정이 끝난 상태면 홀딩을 취소하고 새 궤적 시작
+      if (feedNode(node) === POF.StageCombat.STROKE_MISS) {
+        keyLockUntil = timeStamp + B.input.keyMissLockMs;
+      }
+    },
+    onNodeUp: function (node) {
+      if (drag.active) return;
+      // 타격을 발동한 마지막 키를 떼면 홀딩 취소
+      if (strokeLocked && node === path.lastNode()) endDrag();
+    },
+    onCancel: function () {
+      if (!drag.active) endDrag();
+    }
+  }, B.input.keyMap);
+
+  // 새 몬스터 등장 시 키보드로 입력하다 만 궤적을 비운다 (사망 후 재시작 등)
+  bus.on(POF.Events.MONSTER_SPAWNED, function () {
+    if (!drag.active) endDrag();
+  });
 
   // 9:16 레터박스 맞춤 (Safe Area 패딩은 CSS에서 처리)
   function resize() {
