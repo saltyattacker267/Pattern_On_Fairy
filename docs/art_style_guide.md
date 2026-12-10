@@ -41,7 +41,7 @@
 | `fairy_costume_1~6.png` | 캐릭터 일러스트 | VIEW_ILLUST | IDENTITY | OUTFIT (코스튬별), POSE |
 | `fairy_battle_back.png` | 전투 (2.5D 백뷰, 기준 백뷰) | VIEW_BATTLE_BACK | IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK |
 | `battle_back_[동료영문명].png` | 전투 (2.5D 백뷰) | VIEW_BATTLE_BACK_PARTNER | 동료 IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK (동료별 고유 준비 자세) |
-| `monster_[아이디].png` | 몬스터 필드 (노드별 소형 무리, 2026-12-10 변경) | VIEW_MONSTER | 몬스터 IDENTITY | 기본 전신 POSE 1종 (궤적 표현 없음) |
+| `monster_[아이디].png` | 몬스터 필드 (노드별 소형 무리, 2026-12-10 변경) | VIEW_MONSTER | 몬스터 IDENTITY | 정면 중립 POSE 1종, 1:1 정사각형 구성 (궤적 표현 없음) |
 | `boss_N_phase_1~3.png` | 보스 필드 | VIEW_MONSTER | 보스 IDENTITY | 페이즈별 변화 묘사 + 노드 궤적 기반 POSE |
 | `bg_stage_N.png` | 스테이지 배경 | - | STYLE_BASE | 지역별 장면 묘사 |
 
@@ -213,7 +213,7 @@ Subtle canvas and aged paper grain texture.
 | 2026-11-12 | `assets/test/fairy_battle_back_dynamic_test.png` | 사용자가 외부 팁으로 재구성한 텍스트 전용 프롬프트(자세 블록을 맨 앞으로, 부정어 삭제, 반망토를 갈라 다리 노출, 압축된 상체·비대칭 팔다리·격렬한 휘날림). 자세가 크게 바뀌어 역동성 확보, 디자인 일관성 유지. 단 몸이 오른쪽 측면을 향해 옆얼굴 윤곽이 보이고, 휘날림 표현 때문에 대기가 아닌 공격 동작으로 읽힘. 배경 미제거 원본 |
 | 2026-11-12 | `assets/test/fairy_battle_back_v4_test.png` | 위 프롬프트에서 움직임 표현을 정지된 긴장(`held perfectly still`, 출발 신호 직전의 Set 자세 비유)으로 교체, 방향을 `Back view from behind and slightly to her left ... facing into the screen`으로 수정. 방향이 화면 안쪽(오른쪽 위)으로 돌아오고 망토·머리가 차분해져 정지 상태로 읽힘. 크라우칭 스타트 오해 없음. 단 칼끝이 오른쪽 아래를 향하고 왼팔이 왼쪽 옆으로 뻗어 적을 겨누는 긴장감이 약함 |
 | 2026-11-12 | `assets/test/battle_back_kasumi_v4style_test.png` | 사용자 결정: 주인공은 v3 유지, 동료만 역동적 준비 자세. 첨부 없이 사용자가 외부 매뉴얼 원칙(자세 최상단, 무기+손 결합, 비유·부정어 최소화, 단일 카메라 시점)으로 작성한 프롬프트로 생성 (전문은 partners.md 카스미 기록). `battle_back_kasumi.png`로 교체 확정. 고유 자세(쿠나이를 어깨 높이로 치켜듦, 닌자도 낮게) 반영, 주인공과 다른 실루엣 확보, 얼굴 비노출. 품질은 첨부 방식 확정본과 대등. 닌자도는 정방향 대신 역수로 생성, 등에 라벤더 X자 끈(타스키)이 임의 생성, 다리는 웅크림보다 도약에 가까움 |
-| 2026-12-10 | `assets/monsters/monster_moss_pebble.png` | 몬스터 첫 생성. `fairy_base.png` 화풍 참고 첨부 + 폼 A(굴러오기 `7-8-9`) 자세. 화풍·디자인·가로로 긴 실루엣 반영, 배경 제거 깨끗함. 단 회전감이 약하고 정면 대신 3/4 측면으로 생성. 폼 A로 확정 후 무리 방식 전환으로 몬스터 스프라이트 1장으로 사용 |
+| 2026-12-10 | `assets/monsters/monster_moss_pebble.png` | 몬스터 첫 생성. `fairy_base.png` 화풍 참고 첨부 + 폼 A(굴러오기 `7-8-9`) 자세. 화풍·디자인·가로로 긴 실루엣 반영, 배경 제거 깨끗함. 단 회전감이 약하고 정면 대신 3/4 측면으로 생성. 폼 A로 확정 후 무리 방식 전환으로 몬스터 스프라이트 1장으로 썼으나, 가로로 납작한 비율과 측면 구도가 정사각형 노드 칸에 맞지 않아 같은 날 폐기 |
 | 2026-12-10 | (모스 페블 폼 B 시험 3회, 파일 미저장) | 1차: 실수로 `fairy_base.png`를 첨부한 채 `Same character as the attached image` 사용 → 돌 몸통에 주인공의 이각모·날개가 합쳐짐. 2차: 폼 A 첨부 → 캐릭터는 일치하나 자세가 폼 A를 그대로 따름(규칙 8과 같은 현상). 3차: 첨부 없이 자세를 시점 바로 뒤로 옮기고 Λ 글자 모양으로 지정 → Λ 실루엣은 뚜렷하나 짧은 팔이 마디 있는 긴 골렘 팔로 바뀌어 다른 몬스터처럼 보임. 결론: 몸 구조가 단순한 몬스터는 자세로 궤적을 표현하기 어려움 → 일반~강습 몬스터를 노드별 소형 무리 방식으로 전환 (기획서 1.4, 6.1) |
 
 ※ 위 테스트 이미지는 2026-11-03 정리 시 `assets/test/`에서 삭제되었다. `fairy_base_sprite_test.png`, `lobby_fairy_idle_A_test.png`는 커밋 `cd7268e`에서 확인할 수 있으며, 나머지는 커밋되지 않은 중간 결과물이다. 확정 이미지는 각 캐릭터 시트의 체크리스트 경로를 따른다.

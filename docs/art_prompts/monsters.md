@@ -5,7 +5,9 @@
 - 시점: `VIEW_MONSTER` (정면)
 - 공통 블록 및 작업 규칙은 `docs/art_style_guide.md`, 궤적 및 기믹 규칙은 기획서 6장을 따른다.
 - 무리 대형 원칙 (2026-12-10 변경, 기획서 6.1): 인게임에서는 같은 스프라이트를 대형의 각 노드에 소형으로 1마리씩 배치한다. 폼은 포즈가 아닌 노드 대형이므로, 스프라이트는 궤적을 표현하지 않는 기본 전신 자세 1장으로 생성한다.
-  - 소형으로 축소되므로 실루엣이 단순하고 뚜렷해야 한다. 가로·세로 비율이 극단적인 자세는 피한다.
+  - 소형으로 축소되므로 실루엣이 단순하고 뚜렷해야 한다.
+  - **1:1 비율 (2026-12-10 추가):** 노드 칸은 정사각형이므로 몬스터 몸 전체가 가로·세로 1:1에 가깝게 들어가야 한다. 납작하거나 길쭉한 자세는 칸에 맞추면 작게 보이고 여백이 생긴다. 프롬프트에 정사각형 화면 구성을 명시한다.
+  - **정면 중립 자세:** 무리는 사방으로 이동하므로 한쪽 방향을 보는 측면 구도나 이동 중 자세를 쓰지 않는다. 정면을 보고 선 기본 자세로 생성한다.
   - 아래 표의 "(구) 포즈" 칸은 이전 설계(한 마리의 자세로 궤적 표현)의 기록이며 사용하지 않는다. 폼 이름은 대형 이름으로 그대로 쓴다.
 - 몬스터별 IDENTITY / PALETTE 영문 블록은 생성 착수 시 작성한다.
 
@@ -52,7 +54,7 @@ A small mossy stone spirit: a smooth, rounded granite pebble body about the size
 Palette: cool slate grey and weathered granite stone, mossy forest green and olive accents, amber gem eyes, deep violet and indigo inside the void crack.
 ```
 
-**POSE** (원래 폼 A 굴러오기용으로 작성. 무리 방식 전환 후 이 결과를 몬스터 스프라이트 1장으로 그대로 사용)
+**POSE** (폐기: 폼 A 굴러오기용으로 작성한 자세. 가로로 납작하고 오른쪽을 향해 무리용으로 맞지 않음. 무리용 POSE는 재생성 시 작성)
 ```
 Pose: mid-roll from left to right, the body squashed into a wide, low, horizontally stretched oval shape, tilted forward in the rolling direction, moss tufts swept back toward the left, stubby arms tucked tight against its sides.
 ```
@@ -142,7 +144,7 @@ Pose: mid-roll from left to right, the body squashed into a wide, low, horizonta
 
 | 스테이지 | 아이디 | 스프라이트 `monster_[아이디].png` |
 |---|---|---|
-| 1 | `moss_pebble` | 확정 (2026-12-10, 폼 A 시험 이미지 재사용) |
+| 1 | `moss_pebble` | 미생성 (2026-12-10 폼 A 이미지 폐기, 1:1 정면 중립 자세로 재생성 필요) |
 | 1 | `gargoyle_sentinel` | 미생성 |
 | 1 | `mossthorn_boar` | 미생성 |
 | 2 | `spark_bat` | 미생성 |
@@ -159,5 +161,5 @@ Pose: mid-roll from left to right, the body squashed into a wide, low, horizonta
 | 5 | `void_bug` | 미생성 |
 
 ### 확정 프롬프트 기록
-- `monster_moss_pebble.png` (확정, `assets/monsters/monster_moss_pebble.png`, 2026-12-10, 폼 A용으로 생성한 `monster_moss_pebble_form_A.png`를 무리 방식 전환 후 파일명만 바꿔 사용): `assets/characters/fairy/fairy_base.png` 첨부, 1회 생성. 화풍·디자인·가로로 긴 실루엣은 의도대로 나왔고 배경 제거도 깨끗하다. 단 회전감이 약해 "구른다"보다 오른쪽으로 미끄러지는 느낌에 가깝고, 정면이 아닌 3/4 측면으로 생성되었다. 추후 교체할 수 있는 임시 확정이다 (사용자 결정). 최종 프롬프트 전문:
+- `monster_moss_pebble.png` (폐기, 2026-12-10. 폼 A용으로 생성해 무리 방식 전환 후 파일명만 바꿔 썼으나, 가로로 납작한 비율과 오른쪽을 향한 측면 구도가 정사각형 노드 칸에 맞지 않아 삭제. 파일은 커밋 `767d774`에서 확인 가능. IDENTITY와 PALETTE는 재사용한다): `assets/characters/fairy/fairy_base.png` 첨부, 1회 생성. 화풍·디자인·가로로 긴 실루엣은 의도대로 나왔고 배경 제거도 깨끗하다. 단 회전감이 약해 "구른다"보다 오른쪽으로 미끄러지는 느낌에 가깝고, 정면이 아닌 3/4 측면으로 생성되었다. 추후 교체할 수 있는 임시 확정이다 (사용자 결정). 최종 프롬프트 전문:
   `Match the art style of the attached image (a different character). Full body character illustration, entire figure inside the frame from head to feet, centered, no text, no letters, no watermark, no borders, no ground shadow, no background effects. Orthographic 2D front view, facing the viewer directly, symmetrical framing. A small mossy stone spirit: a smooth, rounded granite pebble body about the size of a melon, thick patches of moss and tiny clover sprouts covering its top, two small round amber gemstone eyes set into the stone, short stubby stone nubs for arms. A thin jagged crack across its side reveals dark violet void stone inside, the mark of void corruption. Pose: mid-roll from left to right, the body squashed into a wide, low, horizontally stretched oval shape, tilted forward in the rolling direction, moss tufts swept back toward the left, stubby arms tucked tight against its sides. Palette: cool slate grey and weathered granite stone, mossy forest green and olive accents, amber gem eyes, deep violet and indigo inside the void crack. Art style: bold, thick, dark comic ink outlines with sharp chiseled edges on the body, clothing, props and wings (American cartoon inspired dynamic linework), but thin, soft, delicate lineart on the face for a gentler expression, combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows on the body and clothing, pronounced volumetric three-dimensional shading. isolated on solid white background`
