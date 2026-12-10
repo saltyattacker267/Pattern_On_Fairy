@@ -23,6 +23,7 @@
   <script src="../js/pattern/PatternPath.js"></script>
   <script src="../js/pattern/PatternMatcher.js"></script>
   <script src="../js/combat/StageCombat.js"></script>
+  <script src="../js/render/SwarmView.js"></script>
   <script id="testScript">
   (function (POF) {
     'use strict';
@@ -91,6 +92,17 @@
     check('복귀 경로의 방문 중간 노드 처리: 1-2-3-1 닫힘', seqStr(p.nodes, p.length) === '1-2-3-1' && p.closed);
     p = build([1, 4, 5, 1]);
     check('삼각 복귀 닫힘: 1-4-5-1', seqStr(p.nodes, p.length) === '1-4-5-1' && p.closed);
+    p = new POF.PatternPath(3);
+    p.allowClose = false;
+    p.tryAdd(1); p.tryAdd(2); p.tryAdd(5); p.tryAdd(1);
+    check('무리 대형(allowClose=false): 시작점 복귀 무시 1-2-5', seqStr(p.nodes, p.length) === '1-2-5' && !p.closed);
+
+    // 2-1. 숫자패드 배치 좌표 (7 8 9 / 4 5 6 / 1 2 3)
+    var lg = new POF.PatternGrid(0, 0, 100, 10);
+    check('좌표: 7번은 왼쪽 위', lg.x[7] === -100 && lg.y[7] === -100);
+    check('좌표: 3번은 오른쪽 아래', lg.x[3] === 100 && lg.y[3] === 100);
+    check('좌표: 5번은 가운데', lg.x[5] === 0 && lg.y[5] === 0);
+    check('좌표: 2번은 아래 가운데', lg.x[2] === 0 && lg.y[2] === 100);
 
     // 3. 보스 패턴 데이터 유효성 + 정방향/역방향 판정
     var bosses = POF.Patterns.bosses;
@@ -146,21 +158,38 @@
     check('같은 노드 다른 순서 오답: 4-6-5 vs 4-5-6', !M.matches([4, 6, 5], 3, [4, 5, 6]));
 
     // 5. 드로잉 중 판정 (On-Reach / 즉시 Miss)
-    var golemP1 = [3, 2, 1, 4, 7, 8, 9];
+    var golemP1 = [9, 8, 7, 4, 1, 2, 3];
+    check('골렘 P1 데이터 = 숫자패드 ㄷ자 9-8-7-4-1-2-3', bosses[0].phases[0].nodes.join('-') === golemP1.join('-'));
     check('진행: 빈 입력은 진행 중', M.progress([], 0, golemP1) === M.PROGRESS);
-    check('진행: 정방향 앞부분 3-2-1', M.progress([3, 2, 1], 3, golemP1) === M.PROGRESS);
-    check('진행: 역방향 앞부분 9-8', M.progress([9, 8], 2, golemP1) === M.PROGRESS);
+    check('진행: 정방향 앞부분 9-8-7', M.progress([9, 8, 7], 3, golemP1) === M.PROGRESS);
+    check('진행: 역방향 앞부분 3-2', M.progress([3, 2], 2, golemP1) === M.PROGRESS);
     check('진행: 정방향 완성 = COMPLETE', M.progress(golemP1, 7, golemP1) === M.COMPLETE);
-    check('진행: 역방향 완성 = COMPLETE', M.progress([9, 8, 7, 4, 1, 2, 3], 7, golemP1) === M.COMPLETE);
-    check('진행: 시작 노드가 양끝이 아니면 이탈', M.progress([2], 1, golemP1) === M.DEVIATE);
-    check('진행: 중간에 어긋나면 이탈 3-2-5', M.progress([3, 2, 5], 3, golemP1) === M.DEVIATE);
+    check('진행: 역방향 완성 = COMPLETE', M.progress([3, 2, 1, 4, 7, 8, 9], 7, golemP1) === M.COMPLETE);
+    check('진행: 시작 노드가 양끝이 아니면 이탈', M.progress([8], 1, golemP1) === M.DEVIATE);
+    check('진행: 중간에 어긋나면 이탈 9-8-5', M.progress([9, 8, 5], 3, golemP1) === M.DEVIATE);
     check('진행: 목표보다 길면 이탈', M.progress([4, 5, 6, 3], 4, [4, 5, 6]) === M.DEVIATE);
-    var spider = [2, 4, 7, 8, 9, 6, 2];
-    check('진행(닫힘): 고리 중간 노드에서 시작 8-9', M.progress([8, 9], 2, spider) === M.PROGRESS);
-    check('진행(닫힘): 역방향 8-7-4', M.progress([8, 7, 4], 3, spider) === M.PROGRESS);
-    check('진행(닫힘): 다른 시작점 닫힘 완성', M.progress([8, 9, 6, 2, 4, 7, 8], 7, spider) === M.COMPLETE);
+    var spider = [8, 4, 1, 2, 3, 6, 8];
+    check('스파이더 퀸 P1 데이터 = 8-4-1-2-3-6-8', bosses[2].phases[0].nodes.join('-') === spider.join('-'));
+    check('진행(닫힘): 고리 중간 노드에서 시작 2-3', M.progress([2, 3], 2, spider) === M.PROGRESS);
+    check('진행(닫힘): 역방향 2-1-4', M.progress([2, 1, 4], 3, spider) === M.PROGRESS);
+    check('진행(닫힘): 다른 시작점 닫힘 완성', M.progress([2, 3, 6, 8, 4, 1, 2], 7, spider) === M.COMPLETE);
     check('진행(닫힘): 고리 밖 노드 5는 이탈', M.progress([5], 1, spider) === M.DEVIATE);
-    check('진행(닫힘): 건너뛴 연결 8-6은 이탈', M.progress([8, 6], 2, spider) === M.DEVIATE);
+    check('진행(닫힘): 건너뛴 연결 2-6은 이탈', M.progress([2, 6], 2, spider) === M.DEVIATE);
+
+    // 5-1. 무리 대형 순서 무관 판정 (기획서 4.1)
+    var shield = [7, 4, 1, 2];
+    check('무리: 빈 입력은 진행', M.progressSet([], 0, shield) === M.PROGRESS);
+    check('무리: 아무 노드에서 시작 가능 (2)', M.progressSet([2], 1, shield) === M.PROGRESS);
+    check('무리: 순서와 무관하게 진행 2-1-4', M.progressSet([2, 1, 4], 3, shield) === M.PROGRESS);
+    check('무리: 순서와 무관하게 모두 이으면 완성 4-7-1-2', M.progressSet([4, 7, 1, 2], 4, shield) === M.COMPLETE);
+    check('무리: 몬스터 없는 노드는 이탈 (5)', M.progressSet([7, 5], 2, shield) === M.DEVIATE);
+    check('무리: 목표보다 길면 이탈', M.progressSet([7, 4, 1, 2, 3], 5, shield) === M.DEVIATE);
+    p = build([7, 9]);
+    check('무리: 자동 포함된 중간 노드(8)에 몬스터가 없으면 이탈',
+      M.progressSet(p.nodes, p.length, [7, 5, 9]) === M.DEVIATE);
+    p = build([1, 3]);
+    check('무리: 자동 포함된 중간 노드(2)에 몬스터가 있으면 진행',
+      M.progressSet(p.nodes, p.length, [1, 2, 3]) === M.COMPLETE);
     // 모든 보스 패턴: 완성 직전까지 PROGRESS, 완성 시 COMPLETE
     var allProgressOk = true;
     for (b = 0; b < bosses.length; b++) {
@@ -174,6 +203,24 @@
     }
     check('진행: 전 보스 패턴 앞부분 PROGRESS / 완성 COMPLETE', allProgressOk);
 
+    // 무리 대형이 다른 노드를 밟지 않는 순서로 이어지는지 (어떤 시작점·순서든 하나라도 있으면 통과)
+    function swarmConnectable(set) {
+      function dfs(seq) {
+        if (seq.length === set.length) {
+          var bp = new POF.PatternPath(3);
+          bp.allowClose = false;
+          for (var q = 0; q < seq.length; q++) bp.tryAdd(seq[q]);
+          return bp.length === set.length && M.progressSet(bp.nodes, bp.length, set) === M.COMPLETE;
+        }
+        for (var q2 = 0; q2 < set.length; q2++) {
+          if (seq.indexOf(set[q2]) !== -1) continue;
+          if (dfs(seq.concat([set[q2]]))) return true;
+        }
+        return false;
+      }
+      return dfs([]);
+    }
+
     // 6. 몬스터 데이터 유효성
     var stages = POF.Monsters.stages;
     var grades = POF.Balance.grades;
@@ -183,26 +230,36 @@
       var slabel = 'S' + st.stage;
       check(slabel + ' 그리드 최소 3x3', st.grid.cols >= 3 && st.grid.rows >= 3);
       var keys = ['normal', 'elite', 'assault'];
+      var nodeCount = { normal: 3, armored: 4, assassin: 4, assault: 5 };
       var seen = {};
       var dupOk = true;
-      var allPats = [];
+      var setSeen = {};
+      var setDupOk = true;
       for (var ki = 0; ki < keys.length; ki++) {
         var md = st[keys[ki]];
         check(slabel + ' ' + md.id + ' 등급 정의 존재', !!grades[md.grade]);
-        for (var fi = 0; fi < md.forms.length; fi++) allPats.push(md.forms[fi].nodes);
+        for (var fi = 0; fi < md.forms.length; fi++) {
+          var fset = md.forms[fi].nodes;
+          var flabel = slabel + ' ' + md.id + ' 대형 {' + fset.join(',') + '}';
+          check(flabel + ' 노드 수 = 등급 규격', fset.length === nodeCount[md.grade]);
+          check(flabel + ' 다른 노드를 밟지 않고 이을 수 있음', swarmConnectable(fset));
+          var skey = fset.slice().sort().join(',');
+          if (setSeen[skey]) setDupOk = false;
+          setSeen[skey] = true;
+        }
       }
-      for (ph = 0; ph < bosses[si].phases.length; ph++) allPats.push(bosses[si].phases[ph].nodes);
-      for (var pi = 0; pi < allPats.length; pi++) {
-        var pt = allPats[pi];
+      check(slabel + ' 스테이지 내 대형 노드 집합 중복 없음', setDupOk);
+      for (ph = 0; ph < bosses[si].phases.length; ph++) {
+        var pt = bosses[si].phases[ph].nodes;
         var pb = build(pt);
-        check(slabel + ' [' + pt.join('-') + '] 데이터가 연결 규칙과 일치',
+        check(slabel + ' 보스 [' + pt.join('-') + '] 데이터가 연결 규칙과 일치',
           seqStr(pb.nodes, pb.length) === pt.join('-') && pb.closed === M.isClosed(pt, pt.length));
         var key1 = pt.join('-');
         var key2 = pt.slice().reverse().join('-');
         if (seen[key1] || seen[key2]) dupOk = false;
         seen[key1] = true;
       }
-      check(slabel + ' 스테이지 내 정/역방향 중복 궤적 없음', dupOk);
+      check(slabel + ' 보스 페이즈 정/역방향 중복 궤적 없음', dupOk);
     }
 
     // 7. 전투: On-Reach 타격, 링 가산, 홀딩 연타, 릴리즈 Miss (스테이지 1 보스 골렘)
@@ -235,7 +292,8 @@
 
     c = bossCombat(0);
     check('전투: 보스 웨이브는 10번째', c.waveIndex === 9 && c.isBoss());
-    check('전투: 진행 중 입력은 PROGRESS', c.judgeStroke([3, 2], 2) === SC.STROKE_PROGRESS);
+    check('전투: 진행 중 입력은 PROGRESS', c.judgeStroke([9, 8], 2) === SC.STROKE_PROGRESS);
+    check('전투: 보스는 닫힌 궤적 허용', c.allowsClose());
     check('전투: 완성 즉시 HIT', c.judgeStroke(golemP1, 7) === SC.STROKE_HIT);
     check('전투: 타격 후 보스 HP 감소', approx(c.hp, 5.0 - cfg.baseAttack));
     check('전투: 타격 후 홀딩 시작', c.isHolding());
@@ -271,12 +329,26 @@
     c.update(cfg.holdRepeatSec);
     check('전투: 패턴 유지 중에는 경고 없음', !c.holdWarning());
     c.update(cfg.holdRepeatSec);
-    check('전투: 페이즈 전환 후 홀딩 붉은 경고', c.phaseIndex === 1 && c.holdWarning());
-    c.update(cfg.holdRepeatSec);
+    check('전투: 페이즈 전환은 타격 연출 중 보류 (화면과 판정 일치)', c.phaseIndex === 0 && approx(c.hp, 3.5) && !c.holdWarning());
+    c.update(cfg.strikeSec);
+    check('전투: 타격 연출 후 페이즈 전환 + 홀딩 붉은 경고', c.phaseIndex === 1 && c.holdWarning());
+    c.update(cfg.holdRepeatSec - cfg.strikeSec);
     check('전투: 경고 상태 완충 시 Miss', !c.isHolding() && missCount === 1 && approx(c.hp, 3.5));
 
     c = bossCombat(0);
-    check('전투: 경로 이탈 즉시 MISS', c.judgeStroke([3, 2, 5], 3) === SC.STROKE_MISS && approx(c.playerHp, cfg.playerMaxHp - cfg.missPenalty));
+    check('전투: 경로 이탈 즉시 MISS', c.judgeStroke([9, 8, 5], 3) === SC.STROKE_MISS && approx(c.playerHp, cfg.playerMaxHp - cfg.missPenalty));
+
+    // 7-1. 무리 대형 전투 (스테이지 1 가고일 센티넬, HP 1.5)
+    c = newCombat(0);
+    queueRandom(c, [0]);
+    spawnKind(c, SC.KIND_ELITE);
+    check('무리 전투: 닫힌 궤적 불허', !c.allowsClose());
+    check('무리 전투: 폼 A 방패 방어 {7,4,1,2}', c.currentPattern().join('-') === '7-4-1-2');
+    check('무리 전투: 순서 무관 진행', c.judgeStroke([2, 1, 4], 3) === SC.STROKE_PROGRESS);
+    check('무리 전투: 마지막 남은 노드 도달 즉시 HIT', c.judgeStroke([2, 1, 4, 7], 4) === SC.STROKE_HIT && approx(c.hp, 1.0));
+    c.cancelHold();
+    c.formIndex = 0;
+    check('무리 전투: 몬스터 없는 노드 MISS', c.judgeStroke([7, 8], 2) === SC.STROKE_MISS);
     c = bossCombat(0);
     c.releaseStroke(1);
     check('전투: 노드 1개 터치 후 릴리즈도 Miss', approx(c.playerHp, cfg.playerMaxHp - cfg.missPenalty));
@@ -300,8 +372,16 @@
     c = newCombat(0);
     spawnKind(c, SC.KIND_NORMAL);
     check('진행: 첫 웨이브 전투 시작', c.state === SC.STATE_BATTLE && c.waveIndex === 0);
+    var killCount = 0;
+    c.bus.on(POF.Events.MONSTER_KILLED, function () { killCount++; });
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
-    check('진행: 모스 페블(0.5) 1타 처치 후 등장 대기', c.state === SC.STATE_SPAWN && !c.isHolding());
+    check('진행: 처치 타격 연출 중에는 입력 무시·처치 보류', c.state === SC.STATE_FINISH && !c.isHolding() && killCount === 0 &&
+      c.judgeStroke([1], 1) === SC.STROKE_IGNORED);
+    var ringBefore = c.ringTimer;
+    c.update(cfg.strikeSec * 0.5);
+    check('진행: 처치 타격 연출 중 적 공격 타이머 정지', approx(c.ringTimer, ringBefore));
+    c.update(cfg.strikeSec);
+    check('진행: 모스 페블(0.5) 1타 처치 후 등장 대기', c.state === SC.STATE_SPAWN && killCount === 1);
     c.update(scfg.spawnDelaySec + 0.01);
     check('진행: 대기 후 다음 웨이브 등장', c.state === SC.STATE_BATTLE && c.waveIndex === 1);
     check('진행: 대기 시간도 경과 시간에 포함', c.elapsed > scfg.spawnDelaySec);
@@ -313,6 +393,7 @@
     c.update(0.5);
     c.hp = 0.5;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.update(cfg.strikeSec + 0.01);
     check('진행: 보스 처치 시 스테이지 클리어 + 클리어 시간 전달', c.state === SC.STATE_CLEAR && approx(clearTime, c.elapsed) && clearTime > 0);
 
     c = newCombat(1);
@@ -326,20 +407,25 @@
     var pat0 = c.currentPattern();
     queueRandom(c, [0.6, 0]);
     c.judgeStroke(pat0, pat0.length);
+    check('모핑: 타격 연출 중에는 폼 유지', c.formIndex === 0 && !c.holdWarning());
+    c.update(cfg.strikeSec);
     check('모핑: 최초 유지 확률 0.5 초과 시 전환', c.formIndex === 1 && c.formStreak === 0);
     check('모핑: 폼 전환 시 홀딩 붉은 경고', c.holdWarning());
     c.cancelHold();
     queueRandom(c, [0.1]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.update(cfg.strikeSec);
     check('모핑: 유지 1회 (확률 0.5)', c.formIndex === 1 && c.formStreak === 1);
     check('모핑: 같은 폼 유지 시 경고 없음', !c.holdWarning());
     c.cancelHold();
     queueRandom(c, [0.2]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.update(cfg.strikeSec);
     check('모핑: 연속 유지 2회 (확률 0.25)', c.formIndex === 1 && c.formStreak === 2);
     c.cancelHold();
     queueRandom(c, [0, 0]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.update(cfg.strikeSec);
     check('모핑: 2회 연속 유지 후 강제 전환', c.formIndex === 0 && c.formStreak === 0);
 
     // 폼 3종 - 스테이지 5 공허 갑주 망령 (HP 5.0)
@@ -348,7 +434,17 @@
     spawnKind(c, SC.KIND_ELITE);
     queueRandom(c, [0.5, 0.99]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.update(cfg.strikeSec);
     check('모핑(3종): 전환 시 현재 폼 제외 추첨', c.formIndex === 2);
+    queueRandom(c, [0.9, 0]);
+    c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    var pending = c.currentPattern();
+    c.cancelHold();
+    queueRandom(c, [0.9, 0, 0.9, 0]);
+    var hitBus = 0;
+    c.bus.on(POF.Events.MONSTER_REACT, function () { hitBus++; });
+    c.judgeStroke(pending, pending.length);
+    check('모핑: 연출 중 연속 타격 시 이전 반응 먼저 처리', hitBus === 1 && c.strikeTimer > 0);
 
     // 10. 보스 위치 이동
     c = bossCombat(0);
@@ -357,7 +453,12 @@
     c = bossCombat(1);
     var beforeCol = c.posCol;
     var wyvernP1 = c.currentPattern();
+    var hitNode = -1;
+    c.bus.on(POF.Events.PATTERN_HIT, function (d, node) { hitNode = node; });
     c.judgeStroke(wyvernP1, wyvernP1.length);
+    check('이동: 타격 이벤트에 시작 노드 전달', hitNode === wyvernP1[0]);
+    check('이동: 타격 연출 중에는 위치 유지', c.posCol === beforeCol);
+    c.update(cfg.strikeSec);
     check('이동: 4x3 그리드 보스는 피격 시 다른 위치로 이동', c.posCol !== beforeCol && c.posRow === 0);
     check('이동: 위치만 바뀌면 홀딩 경고 없음', c.isHolding() && !c.holdWarning());
     var posOk = true;
@@ -389,16 +490,62 @@
       return keyLog.join(',');
     }
 
+    var keyNodes = [7, 8, 9, 4, 5, 6, 1, 2, 3];
     var keyRows = [
       ['Numpad7', 'Numpad8', 'Numpad9', 'Numpad4', 'Numpad5', 'Numpad6', 'Numpad1', 'Numpad2', 'Numpad3'],
       ['KeyQ', 'KeyW', 'KeyE', 'KeyA', 'KeyS', 'KeyD', 'KeyZ', 'KeyX', 'KeyC']
     ];
     for (var kr = 0; kr < keyRows.length; kr++) {
       for (var kn = 0; kn < 9; kn++) {
-        check('키보드: ' + keyRows[kr][kn] + ' = 노드 ' + (kn + 1), fireKey('keydown', keyRows[kr][kn]) === 'D' + (kn + 1));
+        check('키보드: ' + keyRows[kr][kn] + ' = 노드 ' + keyNodes[kn], fireKey('keydown', keyRows[kr][kn]) === 'D' + keyNodes[kn]);
       }
     }
-    check('키보드: 키를 떼면 노드 릴리즈 전달', fireKey('keyup', 'Numpad7') === 'U1');
+    check('키보드: 키를 떼면 노드 릴리즈 전달', fireKey('keyup', 'Numpad7') === 'U7');
+    var lastCode = '';
+    new POF.KeyboardInput({
+      addEventListener: function (type, fn) { if (type === 'keydown') keyListeners.codeDown = fn; }
+    }, {
+      onNodeDown: function (node, ts, code) { lastCode = code; },
+      onNodeUp: function () {},
+      onCancel: function () {}
+    }, POF.Balance.input.keyMap);
+    keyListeners.codeDown({ code: 'KeyQ', timeStamp: 0, preventDefault: function () {} });
+    check('키보드: 키 표시 전환용 물리 키 코드 전달', lastCode === 'KeyQ');
+    var labels = POF.Balance.input.keyLabels;
+    var labelOk = true;
+    for (var kc in POF.Balance.input.keyMap) {
+      var kNode = POF.Balance.input.keyMap[kc];
+      var expect = kc.indexOf('Numpad') === 0 ? kc.charAt(6) : kc.charAt(3);
+      var table = kc.indexOf('Numpad') === 0 ? labels.digit : labels.letter;
+      if (table[kNode] !== expect) labelOk = false;
+    }
+    check('키 표시: 노드별 숫자/글자 표기가 키 매핑과 일치', labelOk);
+
+    // 12. 무리 대형 이동 연출 (SwarmView)
+    var fcfg = scfg.formation;
+    var sv = new POF.SwarmView(fcfg, function () { return 0.5; });
+    function svNodes() {
+      var out = [];
+      for (var q = 0; q < sv.count; q++) out.push(sv.node[q]);
+      return out.sort().join(',');
+    }
+    sv.reset([1, 2, 3]);
+    sv.shiftTo([1, 5, 3]);
+    check('대형 이동: 새 대형 노드로 배치 {1,5,3}', svNodes() === '1,3,5');
+    check('대형 이동: 남는 몬스터는 제자리 (1, 3)', sv.node[0] === 1 && sv.node[2] === 3 && sv.node[1] === 5);
+    sv.update(5);
+    check('대형 이동: 연출 종료 후 목표 칸 도착 (5 = 가운데)', approx(sv.x[1], 1) && approx(sv.y[1], 1) && sv.lift[1] === 0);
+    sv.reset([7, 4, 1, 2]);
+    sv.shiftTo([7, 8, 9, 6]);
+    check('대형 이동: 4마리 대형 전환 {7,8,9,6}', svNodes() === '6,7,8,9' && sv.node[0] === 7);
+    // 최소 거리 짝짓기: 4->8(대각), 1->?, 2->? 중 총 거리 최소
+    check('대형 이동: 최소 거리 짝짓기 (4번 몬스터 -> 8번)', sv.node[1] === 8);
+    sv.update(fcfg.staggerSec * 0.5);
+    check('대형 이동: 출발 시점 어긋남 (첫 몬스터만 출발)', sv.lift[1] > 0 && sv.lift[3] === 0);
+    sv.kill();
+    check('처치: 무리 숨김 + 입자 생성', !sv.visible && sv.pCount === 48);
+    sv.update(fcfg.dissolveSec + 0.01);
+    check('처치: 입자 소멸', sv.pCount === 0);
     check('키보드: 자동 반복 무시', fireKey('keydown', 'Numpad7', { repeat: true }) === '');
     check('키보드: Ctrl 조합 무시', fireKey('keydown', 'KeyC', { ctrlKey: true }) === '');
     check('키보드: 미지정 키 무시', fireKey('keydown', 'Numpad0') === '');

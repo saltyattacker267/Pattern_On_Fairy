@@ -2,7 +2,8 @@
 // - 물리 키 위치(KeyboardEvent.code)를 3x3 노드 번호로 변환해 handler에 전달한다. NumLock/한영 상태와 무관하다.
 // - 키를 누르고 있을 때의 자동 반복 입력과 Ctrl/Alt/Meta 조합 키는 무시한다.
 // - 창 포커스를 잃으면 keyup을 받을 수 없으므로 onCancel로 알린다.
-// handler: { onNodeDown(node, timeStamp), onNodeUp(node), onCancel() }
+// handler: { onNodeDown(node, timeStamp, code), onNodeUp(node), onCancel() }
+//   code: 물리 키 코드 (키 표시 방식 전환용, 기획서 4.1)
 (function (POF) {
   'use strict';
 
@@ -25,7 +26,7 @@
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     e.preventDefault(); // NumLock 해제 시 방향키 스크롤 방지
     if (e.repeat) return;
-    this.handler.onNodeDown(node, e.timeStamp);
+    this.handler.onNodeDown(node, e.timeStamp, e.code);
   };
 
   KeyboardInput.prototype._onKeyUp = function (e) {

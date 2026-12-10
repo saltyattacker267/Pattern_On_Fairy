@@ -1,0 +1,61 @@
+// 몬스터 / 보스 스프라이트 로더
+// - 경로는 Balance.assets에서 조합하며, 스테이지 시작 시 1회만 문자열을 만든다 (프레임 내 결합 없음).
+// - 파일이 없거나 로드 전이면 null을 반환하고, 그리는 쪽이 임시 벡터 그림으로 대체한다.
+//   assets/ 폴더에 규격 파일명으로 이미지를 넣으면 코드 수정 없이 교체된다.
+(function (POF) {
+  'use strict';
+
+  function SpriteCache(assetsCfg) {
+    this.cfg = assetsCfg;
+    this._monsters = {};  // 아이디 -> 항목
+    this._bosses = {};    // 스테이지번호 -> [페이즈별 항목]
+    this._hero = null;    // 주인공 백뷰 (최초 요청 시 로드)
+  }
+
+  function load(path) {
+    var entry = { img: null, ok: false };
+    if (typeof Image === 'undefined') return entry;
+    var img = new Image();
+    img.onload = function () { entry.ok = img.naturalWidth > 0; };
+    img.onerror = function () { entry.ok = false; };
+    img.src = path;
+    entry.img = img;
+    return entry;
+  }
+
+  // 스테이지에 등장하는 몬스터 3종과 보스 페이즈 이미지를 미리 요청한다 (이미 요청한 것은 건너뜀)
+  SpriteCache.prototype.preloadStage = function (stage, boss) {
+    var c = this.cfg;
+    var keys = ['normal', 'elite', 'assault'];
+    for (var i = 0; i < keys.length; i++) {
+      var id = stage[keys[i]].id;
+      if (!this._monsters[id]) this._monsters[id] = load(c.monsterPrefix + id + c.ext);
+    }
+    if (!this._bosses[boss.stage]) {
+      var list = [];
+      for (var p = 0; p < boss.phases.length; p++) {
+        list.push(load(c.bossPrefix + boss.stage + '_phase_' + (p + 1) + c.ext));
+      }
+      this._bosses[boss.stage] = list;
+    }
+  };
+
+  SpriteCache.prototype.hero = function () {
+    if (!this._hero) this._hero = load(this.cfg.hero);
+    return this._hero.ok ? this._hero.img : null;
+  };
+
+  SpriteCache.prototype.monster = function (id) {
+    var e = this._monsters[id];
+    return e && e.ok ? e.img : null;
+  };
+
+  SpriteCache.prototype.boss = function (stageNo, phaseIndex) {
+    var list = this._bosses[stageNo];
+    if (!list) return null;
+    var e = list[phaseIndex];
+    return e && e.ok ? e.img : null;
+  };
+
+  POF.SpriteCache = SpriteCache;
+})(window.POF = window.POF || {});

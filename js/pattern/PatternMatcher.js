@@ -83,12 +83,29 @@
     return DEVIATE;
   }
 
+  // 무리 대형 드로잉 중 판정 (기획서 4.1, 순서 무관)
+  // 입력 노드가 모두 대형(target)에 속하면 진행, 대형의 노드를 빠짐없이 모두 이으면 완성.
+  // 입력 노드는 PatternPath 규칙상 중복이 없다.
+  function progressSet(input, inLen, target) {
+    var tLen = target.length;
+    if (inLen > tLen) return DEVIATE;
+    for (var k = 0; k < inLen; k++) {
+      var found = false;
+      for (var j = 0; j < tLen; j++) {
+        if (input[k] === target[j]) { found = true; break; }
+      }
+      if (!found) return DEVIATE;
+    }
+    return inLen === tLen ? COMPLETE : PROGRESS;
+  }
+
   POF.PatternMatcher = {
     PROGRESS: PROGRESS,
     COMPLETE: COMPLETE,
     DEVIATE: DEVIATE,
     isClosed: isClosed,
     matches: matches,
-    progress: progress
+    progress: progress,
+    progressSet: progressSet
   };
 })(window.POF = window.POF || {});

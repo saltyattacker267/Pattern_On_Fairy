@@ -13,7 +13,8 @@
     MONSTER_PATTERN: 'monsterPattern', // (formIndex 또는 보스 phaseIndex) 목표 궤적 변경
     MONSTER_ATTACK: 'monsterAttack', // (damage)
     MONSTER_KILLED: 'monsterKilled', // (waveIndex)
-    PATTERN_HIT: 'patternHit',       // (damage)
+    PATTERN_HIT: 'patternHit',       // (damage, 타격 시작 노드) 섬광 돌진 시작
+    MONSTER_REACT: 'monsterReact',   // () 타격 연출 종료 후 생존한 적의 반응 시점 (모핑/이동 직전)
     PATTERN_MISS: 'patternMiss'      // (penalty)
   };
 

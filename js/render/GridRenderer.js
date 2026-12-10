@@ -1,5 +1,7 @@
 // 하단 3x3 드로잉 그리드 및 상단 실시간 미러링 궤적 렌더링
 // 모델(PatternPath, 드래그 상태, 전투 홀딩 상태)은 읽기 전용으로만 참조한다.
+// PC 키보드 키 표시(기획서 4.1): keyLabels(노드 번호 인덱스 문자열 배열)가 있고 showKeyLabels가 true이면
+// 각 노드 우측 하단에 작게 표시한다. 값은 main.js가 입력 방식에 따라 바꾼다.
 (function (POF) {
   'use strict';
 
@@ -14,6 +16,8 @@
     this.path = path;
     this.drag = drag; // { active, x, y }
     this.combat = combat;
+    this.keyLabels = null;
+    this.showKeyLabels = false;
   }
 
   GridRenderer.prototype._strokePath = function (ctx, grid, lineWidth) {
@@ -72,6 +76,17 @@
       ctx.beginPath();
       ctx.arc(g.x[n], g.y[n], 26, 0, Math.PI * 2);
       ctx.stroke();
+    }
+
+    // 키 표시 (숫자패드 숫자 또는 QWE 글자)
+    if (this.showKeyLabels && this.keyLabels) {
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      for (n = 1; n <= 9; n++) {
+        ctx.fillText(this.keyLabels[n], g.x[n] + 27, g.y[n] + 27);
+      }
     }
 
     // 홀딩 연타 차징 게이지 (패턴 변경 시 붉은 경고)

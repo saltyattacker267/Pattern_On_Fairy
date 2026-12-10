@@ -27,8 +27,37 @@
   var strokeLocked = false; // 정타/Miss 판정 후 릴리즈 전까지 추가 드로잉 차단
 
   // 뷰 (이벤트 구독을 위해 전투 시작 전에 생성)
-  var fieldRenderer = new POF.FieldRenderer(V, combat, mirrorGrid, bus, B.stage.moveSec);
+  var sprites = new POF.SpriteCache(B.assets);
+  var fieldRenderer = new POF.FieldRenderer(V, combat, mirrorGrid, bus, B.stage.moveSec, {
+    ropeWarnSec: B.combat.ropeWarnSec,
+    formation: B.stage.formation,
+    sprites: sprites,
+    path: path,
+    strikeSec: B.combat.strikeSec,
+    strikeDashRatio: B.combat.strikeDashRatio,
+    strikeReturnSec: B.combat.strikeReturnSec
+  });
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
+
+  // 키 표시 (기획서 4.1): 마지막에 누른 키 종류로 숫자/글자 전환, 로컬 저장. 기본값 숫자.
+  // 터치 전용 기기(정밀 포인터 없음)에서는 키보드를 한 번 누르기 전까지 표시하지 않는다.
+  var keyLabelMode = 'digit';
+  try {
+    if (window.localStorage.getItem(B.input.keyLabelStorageKey) === 'letter') keyLabelMode = 'letter';
+  } catch (e) { /* 저장소 사용 불가 시 기본값 */ }
+  gridRenderer.keyLabels = B.input.keyLabels[keyLabelMode];
+  gridRenderer.showKeyLabels = !!(window.matchMedia && window.matchMedia('(any-pointer: fine)').matches);
+
+  function updateKeyLabelMode(code) {
+    gridRenderer.showKeyLabels = true;
+    var mode = code.indexOf('Numpad') === 0 ? 'digit' : 'letter';
+    if (mode === keyLabelMode) return;
+    keyLabelMode = mode;
+    gridRenderer.keyLabels = B.input.keyLabels[mode];
+    try {
+      window.localStorage.setItem(B.input.keyLabelStorageKey, mode);
+    } catch (e) { /* 저장 실패는 무시 */ }
+  }
 
   var renderScale = 1;
 
@@ -46,6 +75,7 @@
 
   // 노드 1개를 궤적에 반영하고 즉시 판정한다 (터치/키보드 공용). 궤적 변화가 없으면 STROKE_PROGRESS.
   function feedNode(node) {
+    path.allowClose = combat.allowsClose(); // 닫힌 궤적은 보스 전용 (기획서 4.1)
     if (!path.tryAdd(node)) return POF.StageCombat.STROKE_PROGRESS;
     var result = combat.judgeStroke(path.nodes, path.length);
     if (result === POF.StageCombat.STROKE_PROGRESS) return result;
@@ -118,7 +148,8 @@
   var keyLockUntil = 0;
 
   new POF.KeyboardInput(window, {
-    onNodeDown: function (node, timeStamp) {
+    onNodeDown: function (node, timeStamp, code) {
+      updateKeyLabelMode(code);
       if (drag.active) return; // 터치/마우스 드로잉 중에는 무시
       if (timeStamp < keyLockUntil) return;
       if (strokeLocked) endDrag(); // 직전 판정이 끝난 상태면 홀딩을 취소하고 새 궤적 시작

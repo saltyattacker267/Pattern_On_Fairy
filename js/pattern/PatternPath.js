@@ -3,6 +3,7 @@
 //   1) 두 노드 사이 직선 위의 중간 노드는 미방문 상태이면 항상 자동 포함한다.
 //   2) 이미 방문한 노드는 다시 추가하지 않는다 (지나가도 무시).
 //   3) 단, 시작 노드로 복귀하는 경우는 허용하며 궤적이 닫힌다. 닫힌 이후 추가 입력은 무시한다.
+//      allowClose가 false이면(무리 대형, 기획서 4.1) 시작점 복귀도 일반 재방문처럼 무시한다.
 // 의존: PatternGrid.middleOf
 (function (POF) {
   'use strict';
@@ -14,6 +15,7 @@
     this.nodes = new Int8Array(CAPACITY);
     this.length = 0;
     this.closed = false;
+    this.allowClose = true;
     this._visited = new Uint8Array(10);
   }
 
@@ -59,7 +61,7 @@
 
     if (this._visited[node] === 1) {
       // 시작점 복귀만 허용
-      if (node !== this.nodes[0]) return false;
+      if (!this.allowClose || node !== this.nodes[0]) return false;
       var distinct = this.length + ((mid !== 0 && this._visited[mid] === 0) ? 1 : 0);
       if (distinct < this.closeMinNodes) return false;
       if (mid !== 0 && this._visited[mid] === 0) this._push(mid);
