@@ -1,12 +1,29 @@
 // 스테이지 전투 로직 (10웨이브: 일반 / 중갑·암살 / 강습 9마리 무작위 순서 + 보스)
 // - 활성 몬스터는 한 번에 1마리. 처치 시 spawnDelaySec 후 다음 웨이브 등장.
 // - 일반/중갑/암살/강습: 소형 몬스터 무리 대형(기획서 6.1). 순서 무관 판정, 피격 시 대형 재추첨 (Soft Pity 가중치, 기획서 4.3)
+//   몬스터 데이터에 formation 키가 있으면 고정 forms 대신 FormationGen 무작위 대형을 쓴다 (formIndex = 프로필 sets 인덱스)
 // - 보스: HP 구간에 따라 페이즈 궤적 전환, 피격 시 필드 그리드 내 다른 위치로 이동
+//   보스 데이터 shift: true 이면 궤적을 3x3 안에서 평행이동한 후보(모양·순서 유지)도 함께 추첨하여, 필드에서 실제로 밟는
+//   칸이 직전과 달라지도록 배치한다 (2026-12-12 사용자 결정, 와이번). 후보는 로드 시 미리 계산한다.
 // - 드로잉 중 판정(기획서 4.1): 무리는 대형의 모든 노드, 보스는 궤적의 마지막 노드 도달 즉시 타격(On-Reach), 경로 이탈 즉시 Miss,
 //   완성 전 릴리즈 Miss, 타격 후 홀딩 시 holdRepeatSec 주기 자동 재타격.
 // - 타격 반응 지연(기획서 4.3): 정타 시 피해·공격 딜레이 보상은 즉시 적용하고, 모핑/보스 이동/페이즈 전환/처치는
 //   섬광 돌진(strikeSec)이 끝난 뒤 적용한다. 그동안 판정 기준은 화면에 보이는 이전 궤적이다.
 // - 스테이지 타이머는 경과 시간 기록만 한다 (제한 시간 규칙 미정).
+// - 보스 등장 연출(introSec) / 페이즈 전환 연출(phaseShiftSec) 중에는 스테이지 타이머·공격 타이머·홀딩 타이머 정지 및
+//   입력 잠금 (기획서 3.5 공정성 규칙). 페이즈 전환 중 유지한 홀딩은 연출 후 붉은 경고 상태로 이어진다.
+// - 형태 변환 기믹(기획서 6.3): 보스는 페이즈별 everyHits 타격마다 예고(gimmickWarnSec) 후 궤적 노드 변환 + 밧줄 초기화.
+//   강습 몬스터(기믹 예습)는 everyHits 타격마다 예고 없이 즉시 변환 대형(FormationGen xformMap)으로 이동한다
+//   (무리는 대형 변화가 눈에 잘 보이므로, 2026-12-12 사용자 결정). 기믹 발동 타격에서는 대형 재추첨을 건너뛴다.
+// - 측면 강습 기믹(sideAssault, 2스테이지): 보스는 화면 밖 이탈·반대쪽 진입 연출(입력 잠금, 타이머 정지) 후,
+//   무리는 즉시 반대편으로 돌진한 뒤 "발톱 방어"를 시작한다. 보스는 진입 구간에 다시 나타나지 않고
+//   도착 위치에 발톱 자국이 먼저 그어진다 (입력은 진입 종료 후, 2026-12-12 사용자 결정). 방어 중 목표 궤적은 진행 방향의 대각선 3노드
+//   (오른쪽으로 이동 7-5-3 / 왼쪽으로 이동 9-5-1), 밧줄은 짧은 방어 시간으로 채운다.
+//   한 번 그으면 막기 성공(적 체력 변화 없음, 밧줄 최대치 복귀), 밧줄이 다 타면 공격을 맞고 방어 종료. 방어는 홀딩 연타 없음.
+//   변환 궤적은 로드 시 미리 계산하고, 페이즈 전환 시 원래 형태로 돌아간다. 판정 로직은 그대로 두고 목표 궤적만 바꾼다.
+//   타격 횟수는 페이즈가 바뀌어도 보스전 전체로 누적한다 (페이즈를 넘기는 타격 포함, 2026-12-12 사용자 결정).
+//   페이즈를 넘기는 타격에서 조건이 차면 페이즈 전환 연출이 끝난 직후 발동한다.
+//   예고 중에는 몬스터 필드가 연출로 가려지므로 입력 잠금 + 밧줄·스테이지·홀딩 타이머 정지 (2026-12-12 사용자 결정).
 // 뷰 제어 없이 EventBus로만 상태를 전파한다.
 (function (POF) {
   'use strict';
@@ -19,6 +36,35 @@
   var STATE_CLEAR = 3;
   var STATE_DEAD = 4;
   var STATE_FINISH = 5;  // 처치 타격 연출 중 (strikeSec 후 처치 처리)
+  var STATE_INTRO = 6;   // 보스 등장 연출 중 (기획서 3.5)
+  var STATE_PHASE = 7;   // 보스 페이즈 전환 연출 중 (기획서 3.5)
+  var STATE_ASSAULT = 8; // 보스 측면 강습 이탈·진입 연출 중 (입력 잠금, 타이머 정지)
+
+  // 발톱 방어 궤적 (진행 방향별 대각선)
+  var GUARD_RIGHT = [7, 5, 3]; // 오른쪽으로 내리꽂는 발톱
+  var GUARD_LEFT = [9, 5, 1];  // 왼쪽으로 내리꽂는 발톱
+
+  // 궤적을 3x3 안에서 평행이동한 후보 목록 (원래 위치가 0번). 숫자패드 번호: 열 (n-1)%3, 아래에서부터 행 (n-1)/3
+  function buildShifts(src) {
+    var out = { nodes: [src], col: [0], row: [0] };
+    for (var dr = -2; dr <= 2; dr++) {
+      for (var dc = -2; dc <= 2; dc++) {
+        if (dc === 0 && dr === 0) continue;
+        var dst = [];
+        for (var i = 0; i < src.length; i++) {
+          var c = (src[i] - 1) % 3 + dc;
+          var r = ((src[i] - 1) / 3 | 0) - dr; // 화면 아래(+dr)는 숫자패드 행 감소
+          if (c < 0 || c > 2 || r < 0 || r > 2) break;
+          dst.push(r * 3 + c + 1);
+        }
+        if (dst.length !== src.length) continue;
+        out.nodes.push(dst);
+        out.col.push(dc);
+        out.row.push(dr);
+      }
+    }
+    return out;
+  }
 
   // 웨이브 몬스터 종류
   var KIND_NORMAL = 0;
@@ -31,6 +77,7 @@
   var STROKE_HIT = 1;      // 정타 발동, 홀딩 시작
   var STROKE_MISS = 2;     // 오입력 처리됨
   var STROKE_IGNORED = 3;  // 전투 중이 아니어서 판정 없음
+  var STROKE_BLOCK = 4;    // 발톱 방어 성공 (타격 없음)
 
   function round2(v) {
     return Math.round(v * 100) / 100;
@@ -40,11 +87,69 @@
   function StageCombat(balance, stages, bosses, bus, random) {
     this.cfg = balance.combat;
     this.stageCfg = balance.stage;
+    this.bossCfg = balance.boss;
     this.grades = balance.grades;
     this.stages = stages;
     this.bosses = bosses;
     this.bus = bus;
     this.random = random || Math.random;
+
+    // 무작위 대형 프로필 (로드 시 1회 생성)
+    // 기믹이 있는 몬스터는 '프로필키:기믹' 키로 대칭 대형을 뺀 별도 프로필을 쓴다
+    this.formationProfiles = {};
+    var fcfg = this.stageCfg.formations;
+    for (var key in fcfg) {
+      if (Object.prototype.hasOwnProperty.call(fcfg, key)) {
+        this.formationProfiles[key] = POF.FormationGen.createProfile(fcfg[key]);
+      }
+    }
+    var KINDS = ['normal', 'elite', 'assault'];
+    for (var si = 0; si < stages.length; si++) {
+      for (var ki = 0; ki < KINDS.length; ki++) {
+        var md = stages[si][KINDS[ki]];
+        if (!md.formation || !md.gimmick || !POF.FormationGen.XFORMS[md.gimmick.type]) continue;
+        var gkey = md.formation + ':' + md.gimmick.type;
+        if (!this.formationProfiles[gkey]) {
+          this.formationProfiles[gkey] = POF.FormationGen.createProfile(fcfg[md.formation], md.gimmick.type);
+        }
+      }
+    }
+
+    // 보스 기믹 변환 궤적 (로드 시 1회). [보스][페이즈] = 변환된 노드 배열 (기믹 없으면 null)
+    this._bossXform = [];
+    for (var b = 0; b < bosses.length; b++) {
+      var gm = bosses[b].gimmick;
+      var arr = [];
+      for (var p = 0; p < bosses[b].phases.length; p++) {
+        if (!gm) {
+          arr.push(null);
+          continue;
+        }
+        var table = POF.FormationGen.XFORMS[gm.type];
+        if (!table) {
+          // 모양 변환이 아닌 기믹 (측면 강습 등)
+          if (gm.type !== 'sideAssault') throw new Error('StageCombat: 알 수 없는 보스 기믹 ' + gm.type);
+          arr.push(null);
+          continue;
+        }
+        var src = bosses[b].phases[p].nodes;
+        var dst = [];
+        for (var q = 0; q < src.length; q++) dst.push(table[src[q]]);
+        arr.push(dst);
+      }
+      this._bossXform.push(arr);
+    }
+
+    // 보스 궤적 평행이동 후보 (로드 시 1회). [보스][페이즈] = { nodes: [후보 궤적...], col: [], row: [] } (shift 없으면 null)
+    // 후보 0번은 원래 위치. col: 오른쪽 +, row: 아래쪽 +
+    this._bossShift = [];
+    for (b = 0; b < bosses.length; b++) {
+      var sarr = [];
+      for (p = 0; p < bosses[b].phases.length; p++) {
+        sarr.push(bosses[b].shift ? buildShifts(bosses[b].phases[p].nodes) : null);
+      }
+      this._bossShift.push(sarr);
+    }
 
     var mix = this.stageCfg.waveMix;
     this.waveCount = mix.normal + mix.elite + mix.assault + 1;
@@ -68,13 +173,26 @@
     this.maxHp = 0;
     this.formIndex = 0;
     this.formStreak = 0;     // 현재 폼 연속 유지 횟수
+    this.profile = null;     // 무작위 대형 프로필 (고정 forms 몬스터와 보스는 null)
+    this.gimmick = null;     // 현재 몬스터의 형태 변환 기믹 설정 (보스 gimmick / 강습 gimmick, 없으면 null)
     this.phaseIndex = 0;
+    this.shiftIndex = 0;     // 보스 궤적 평행이동 후보 인덱스 (0: 원래 위치)
     this.posCol = 0;         // 필드 그리드 내 3x3 블록 좌상단 칸
     this.posRow = 0;
     this.ringMax = 0;
     this.ringTimer = 0;
     this.strikeTimer = 0;    // > 0: 타격 반응 대기 중
     this.strikeNode = 0;     // 타격 시작 노드 (홀딩 연타 시 재사용)
+    this.directTimer = 0;    // 보스 등장 / 페이즈 전환 연출 경과 시간
+    this.bossXformed = false; // 보스 형태 변환 기믹 적용 중 (좌우 반전 등)
+    this.gimmickHits = 0;     // 현재 페이즈에서 기믹 발동 후 누적 타격 수
+    this.gimmickWarn = -1;    // 기믹 예고 경과 시간 (-1: 예고 없음)
+    this.gimmickPending = false; // 페이즈 전환 연출 후 발동할 기믹
+    this.guarding = false;    // 발톱 방어 중
+    this.guardNodes = null;   // 방어 궤적 (GUARD_RIGHT / GUARD_LEFT)
+    this.assaultDir = 0;      // 측면 강습 진행 방향 (+1 오른쪽 / -1 왼쪽)
+    this.assaultFromCol = 0;  // 측면 강습 시작 위치 칸
+    this.assaultToCol = 0;    // 측면 강습 도착 위치 칸 (보스는 진입 완료 시 posCol에 반영)
 
     // 홀딩 연타 상태
     this.holding = false;
@@ -88,6 +206,9 @@
   StageCombat.STATE_CLEAR = STATE_CLEAR;
   StageCombat.STATE_DEAD = STATE_DEAD;
   StageCombat.STATE_FINISH = STATE_FINISH;
+  StageCombat.STATE_INTRO = STATE_INTRO;
+  StageCombat.STATE_PHASE = STATE_PHASE;
+  StageCombat.STATE_ASSAULT = STATE_ASSAULT;
   StageCombat.KIND_NORMAL = KIND_NORMAL;
   StageCombat.KIND_ELITE = KIND_ELITE;
   StageCombat.KIND_ASSAULT = KIND_ASSAULT;
@@ -96,6 +217,7 @@
   StageCombat.STROKE_HIT = STROKE_HIT;
   StageCombat.STROKE_MISS = STROKE_MISS;
   StageCombat.STROKE_IGNORED = STROKE_IGNORED;
+  StageCombat.STROKE_BLOCK = STROKE_BLOCK;
 
   StageCombat.prototype.startStage = function (index) {
     this.stageIndex = index;
@@ -112,6 +234,7 @@
   };
 
   // 1 ~ 9 웨이브: 등급 비율대로 채운 뒤 무작위 섞기, 마지막은 보스
+  // 첫 openingNormal 웨이브는 일반 몬스터로 고정하고 그 뒤만 섞는다 (시작부터 강습 등장 방지)
   StageCombat.prototype._buildWaves = function () {
     var mix = this.stageCfg.waveMix;
     var kinds = this.waveKinds;
@@ -120,8 +243,10 @@
     for (i = 0; i < mix.normal; i++) kinds[n++] = KIND_NORMAL;
     for (i = 0; i < mix.elite; i++) kinds[n++] = KIND_ELITE;
     for (i = 0; i < mix.assault; i++) kinds[n++] = KIND_ASSAULT;
-    for (i = n - 1; i > 0; i--) {
-      var j = (this.random() * (i + 1)) | 0;
+    var opening = this.stageCfg.openingNormal;
+    if (opening > mix.normal) opening = mix.normal;
+    for (i = n - 1; i > opening; i--) {
+      var j = opening + ((this.random() * (i - opening + 1)) | 0);
       var t = kinds[i];
       kinds[i] = kinds[j];
       kinds[j] = t;
@@ -154,15 +279,28 @@
     this.ringMax = this.grade.ringSec;
     this.ringTimer = this.ringMax;
     this.formStreak = 0;
+    this._resetGimmick();
+    this.gimmick = this.def.gimmick || null;
+    this.profile = null;
+    if (this.kind !== KIND_BOSS && this.def.formation) {
+      var xformGimmick = this.gimmick && POF.FormationGen.XFORMS[this.gimmick.type];
+      this.profile = this.formationProfiles[xformGimmick ? this.def.formation + ':' + this.gimmick.type : this.def.formation];
+    }
     if (this.kind === KIND_BOSS) {
       this.formIndex = 0;
       this.phaseIndex = this._calcPhase();
+    } else if (this.profile) {
+      this.formIndex = POF.FormationGen.pick(this.profile, this.random, -1);
+      this.phaseIndex = 0;
     } else {
       this.formIndex = (this.random() * this.def.forms.length) | 0;
       this.phaseIndex = 0;
     }
-    this._placeRandom(-1);
-    this.state = STATE_BATTLE;
+    this.shiftIndex = 0;
+    if (this._shifts()) this._placeBossShift(false);
+    else this._placeRandom(-1);
+    this.directTimer = 0;
+    this.state = this.kind === KIND_BOSS ? STATE_INTRO : STATE_BATTLE;
 
     this.bus.emit(E.MONSTER_SPAWNED, waveIndex, this.kind);
     this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
@@ -192,6 +330,67 @@
     this.posRow = (idx / cols) | 0;
   };
 
+  // 현재 보스 페이즈의 평행이동 후보 (없으면 null)
+  StageCombat.prototype._shifts = function () {
+    if (this.kind !== KIND_BOSS) return null;
+    return this._bossShift[this.stageIndex][this.phaseIndex];
+  };
+
+  // 현재 배치(프레임 위치 + 평행이동 후보)가 필드에서 차지하는 칸 비트마스크 (필드 최대 6x4 = 24칸)
+  StageCombat.prototype._fieldMask = function (pos, shift) {
+    var sh = this._shifts();
+    var cols = this.stage.grid.cols;
+    var pc = pos % (cols - 2);
+    var pr = (pos / (cols - 2)) | 0;
+    var nodes = sh.nodes[shift];
+    var mask = 0;
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i] - 1;
+      mask |= 1 << ((pr + 2 - ((n / 3) | 0)) * cols + pc + (n % 3));
+    }
+    return mask;
+  };
+
+  // 프레임 위치와 평행이동 후보를 함께 무작위 추첨. different: 필드에서 밟는 칸이 직전 배치와 달라야 함
+  StageCombat.prototype._placeBossShift = function (different) {
+    var sh = this._shifts();
+    var posCount = this.positionCount();
+    var shiftCount = sh.nodes.length;
+    var cur = this.posRow * (this.stage.grid.cols - 2) + this.posCol;
+    var curMask = different ? this._fieldMask(cur, this.shiftIndex) : -1;
+    var valid = 0;
+    var pos, s;
+    for (pos = 0; pos < posCount; pos++) {
+      for (s = 0; s < shiftCount; s++) {
+        if (this._fieldMask(pos, s) !== curMask) valid++;
+      }
+    }
+    if (valid === 0) return;
+    var k = (this.random() * valid) | 0;
+    for (pos = 0; pos < posCount; pos++) {
+      for (s = 0; s < shiftCount; s++) {
+        if (this._fieldMask(pos, s) === curMask) continue;
+        if (k === 0) {
+          this.posCol = pos % (this.stage.grid.cols - 2);
+          this.posRow = (pos / (this.stage.grid.cols - 2)) | 0;
+          this.shiftIndex = s;
+          return;
+        }
+        k--;
+      }
+    }
+  };
+
+  // 보스 궤적 평행이동 오프셋 (렌더러가 보스 그림을 같은 만큼 밀어 그릴 때 사용, 노드 간격 단위)
+  StageCombat.prototype.bossShiftCol = function () {
+    var sh = this._shifts();
+    return sh ? sh.col[this.shiftIndex] : 0;
+  };
+  StageCombat.prototype.bossShiftRow = function () {
+    var sh = this._shifts();
+    return sh ? sh.row[this.shiftIndex] : 0;
+  };
+
   StageCombat.prototype._calcPhase = function () {
     var phases = this.boss.phases;
     for (var i = 0; i < phases.length; i++) {
@@ -209,16 +408,59 @@
     return this.kind === KIND_BOSS;
   };
 
+  // 목표 궤적: 발톱 방어 중이면 방어 궤적, 아니면 적 본래 궤적(basePattern)
   StageCombat.prototype.currentPattern = function () {
+    if (this.guarding) return this.guardNodes;
+    return this.basePattern();
+  };
+
+  // 적 본래 궤적 (보스 페이즈 궤적·기믹 변환 반영 / 무리 대형). 방어와 무관하게 화면의 몬스터 배치에 쓴다.
+  StageCombat.prototype.basePattern = function () {
     if (!this.def) return null;
-    if (this.kind === KIND_BOSS) return this.def.phases[this.phaseIndex].nodes;
+    if (this.kind === KIND_BOSS) {
+      if (this.bossXformed) return this._bossXform[this.stageIndex][this.phaseIndex];
+      var sh = this._shifts();
+      if (sh) return sh.nodes[this.shiftIndex];
+      return this.def.phases[this.phaseIndex].nodes;
+    }
+    if (this.profile) return this.profile.sets[this.formIndex];
     return this.def.forms[this.formIndex].nodes;
   };
 
   StageCombat.prototype.currentPatternName = function () {
     if (!this.def) return '';
+    if (this.guarding) return '발톱 방어';
     if (this.kind === KIND_BOSS) return this.def.phases[this.phaseIndex].name;
+    if (this.profile) return this.profile.labels[this.profile.setShape[this.formIndex]];
     return this.def.forms[this.formIndex].name;
+  };
+
+  StageCombat.prototype._resetGimmick = function () {
+    this.bossXformed = false;
+    this.gimmickHits = 0;
+    this.gimmickWarn = -1;
+    this.gimmickPending = false;
+    this.guarding = false;
+    this.guardNodes = null;
+  };
+
+  StageCombat.prototype.isGuarding = function () {
+    return this.guarding;
+  };
+
+  // 기믹 발동 예고 경과 시간 (초). 예고 중이 아니면 -1.
+  StageCombat.prototype.gimmickWarnTime = function () {
+    return this.gimmickWarn;
+  };
+
+  // 현재 몬스터 기믹 종류 (없으면 '')
+  StageCombat.prototype.gimmickType = function () {
+    return this.gimmick ? this.gimmick.type : '';
+  };
+
+  // 보스 등장 / 페이즈 전환 연출 경과 시간 (초). 연출 중이 아니면 -1.
+  StageCombat.prototype.directionTime = function () {
+    return this.state === STATE_INTRO || this.state === STATE_PHASE || this.state === STATE_ASSAULT ? this.directTimer : -1;
   };
 
   StageCombat.prototype.ringRatio = function () {
@@ -227,18 +469,49 @@
 
   StageCombat.prototype.update = function (dt) {
     if (this.state === STATE_BATTLE) {
-      this.elapsed += dt;
-      this.ringTimer -= dt;
+      // 기믹 예고 중에는 스테이지·밧줄 공격 타이머 정지
+      if (this.gimmickWarn < 0) {
+        this.elapsed += dt;
+        this.ringTimer -= dt;
+      }
       if (this.ringTimer <= 0) {
         this.ringTimer = this.ringMax;
         this.bus.emit(E.MONSTER_ATTACK, this.grade.attackDamage);
         this._damagePlayer(this.grade.attackDamage);
+        // 발톱 방어 실패: 공격을 맞고 본래 궤적으로 복귀
+        if (this.guarding && this.state === STATE_BATTLE) this._endGuard();
+      }
+      // 기믹 예고는 타격 반응보다 먼저 진행한다 (반응에서 시작된 예고는 다음 프레임부터 흐름)
+      if (this.gimmickWarn >= 0 && this.state === STATE_BATTLE) {
+        this.gimmickWarn += dt;
+        if (this.gimmickWarn >= this.bossCfg.gimmickWarnSec) this._applyGimmick();
       }
       if (this.strikeTimer > 0 && this.state === STATE_BATTLE) {
         this.strikeTimer -= dt;
         if (this.strikeTimer <= 0) this._react();
       }
-      if (this.holding && this.state === STATE_BATTLE) this._updateHold(dt);
+      if (this.holding && this.state === STATE_BATTLE && this.gimmickWarn < 0) this._updateHold(dt);
+    } else if (this.state === STATE_INTRO) {
+      // 연출 종료 시 남은 dt는 버린다 (전투 첫 프레임부터 공격 타이머 시작)
+      this.directTimer += dt;
+      if (this.directTimer >= this.bossCfg.introSec) this.state = STATE_BATTLE;
+    } else if (this.state === STATE_PHASE) {
+      this.directTimer += dt;
+      if (this.directTimer >= this.bossCfg.phaseShiftSec) {
+        this.state = STATE_BATTLE;
+        if (this.gimmickPending) {
+          this.gimmickPending = false;
+          this._fireGimmick();
+        }
+      }
+    } else if (this.state === STATE_ASSAULT) {
+      this.directTimer += dt;
+      var sa = this.bossCfg.sideAssault;
+      if (this.directTimer >= sa.exitSec + sa.enterSec) {
+        this.posCol = this.assaultToCol;
+        this.state = STATE_BATTLE;
+        this._startGuard(sa.guardRingSec);
+      }
     } else if (this.state === STATE_FINISH) {
       this.elapsed += dt;
       this.strikeTimer -= dt;
@@ -261,7 +534,7 @@
 
   // 드로잉 중 궤적이 바뀔 때마다 호출 (nodes: 궤적 버퍼, len: 유효 길이)
   StageCombat.prototype.judgeStroke = function (nodes, len) {
-    if (this.state !== STATE_BATTLE) return STROKE_IGNORED;
+    if (this.state !== STATE_BATTLE || this.gimmickWarn >= 0) return STROKE_IGNORED;
 
     var M = POF.PatternMatcher;
     // 보스: 궤적 순서 판정(정/역방향), 무리 대형: 순서 무관 판정
@@ -272,6 +545,12 @@
     if (r === M.DEVIATE) {
       this._miss();
       return STROKE_MISS;
+    }
+
+    // 발톱 방어 성공: 타격·홀딩 없음, 적 체력 변화 없음
+    if (this.guarding) {
+      this._blockGuard();
+      return STROKE_BLOCK;
     }
 
     // On-Reach: 마지막 노드 도달 즉시 타격 후 홀딩 대기
@@ -287,7 +566,7 @@
 
   // 목표 궤적 완성 전 릴리즈 (len: 릴리즈 시점 궤적 길이). 노드를 하나라도 거쳤으면 Miss.
   StageCombat.prototype.releaseStroke = function (len) {
-    if (this.state !== STATE_BATTLE) return;
+    if (this.state !== STATE_BATTLE || this.gimmickWarn >= 0) return;
     if (len > 0) this._miss();
   };
 
@@ -369,35 +648,164 @@
       var phase = this._calcPhase();
       if (phase !== this.phaseIndex) {
         this.phaseIndex = phase;
+        this.shiftIndex = 0;
+        // 새 페이즈는 원래 형태로 시작. 기믹 타격 횟수는 누적 유지하며, 이 타격도 센다 (조건 충족 시 연출 후 발동)
+        this.bossXformed = false;
+        this.gimmickWarn = -1;
+        this.gimmickPending = this._addGimmickHit();
+        // 모양이 강제로 바뀌므로 대비할 시간을 주도록 밧줄 공격 타이머 초기화 (2026-12-12 사용자 결정)
+        this.ringTimer = this.ringMax;
+        // 페이즈 전환 연출: 입력 잠금, 타이머 정지 (홀딩은 유지한 채 정지)
+        this.state = STATE_PHASE;
+        this.directTimer = 0;
         this.bus.emit(E.MONSTER_PATTERN, phase);
+      } else {
+        this._countGimmickHit();
       }
-      // 피격 시마다 다른 위치로 이동 (배치 가능 위치가 1곳이면 고정)
-      this._placeRandom(this.posRow * (this.stage.grid.cols - 2) + this.posCol);
-    } else {
+      // 피격 시마다 다른 위치로 이동 (배치 가능 위치가 1곳이면 고정). 측면 강습 중에는 강습 이동이 대신한다.
+      if (this.state !== STATE_ASSAULT) {
+        if (this._shifts()) this._placeBossShift(true);
+        else this._placeRandom(this.posRow * (this.stage.grid.cols - 2) + this.posCol);
+      }
+    } else if (!this._countGimmickHit()) {
+      // 기믹이 발동한 타격에서는 대형 재추첨을 건너뛴다 (반전만 보여주기)
       this._rollForm();
     }
   };
 
+  // 기믹 타격 누적: everyHits(보스는 현재 페이즈 값, 무리는 숫자)에 도달하면 true (횟수는 0으로)
+  // 보스의 누적 횟수는 페이즈가 바뀌어도 유지된다. 기믹이 없는 페이즈(everyHits 0)에서는 세지 않는다.
+  StageCombat.prototype._addGimmickHit = function () {
+    var gm = this.gimmick;
+    if (!gm || this.gimmickWarn >= 0) return false;
+    var every = this.kind === KIND_BOSS ? gm.everyHits[this.phaseIndex] : gm.everyHits;
+    if (!every) return false;
+    this.gimmickHits++;
+    if (this.gimmickHits < every) return false;
+    this.gimmickHits = 0;
+    return true;
+  };
+
+  // 타격을 세고 조건이 차면 바로 발동. 발동하면 true.
+  StageCombat.prototype._countGimmickHit = function () {
+    if (!this._addGimmickHit()) return false;
+    this._fireGimmick();
+    return true;
+  };
+
+  // 기믹 발동: 측면 강습 / 무리 대형 변환(즉시) / 보스 형태 변환 예고 시작
+  StageCombat.prototype._fireGimmick = function () {
+    var gm = this.gimmick;
+    if (gm.type === 'sideAssault') {
+      this._startSideAssault();
+      return;
+    }
+    if (this.kind !== KIND_BOSS) {
+      // 무리: 변환된 대형으로 즉시 이동 (밧줄 유지, 일반 대형 변화와 같은 규칙)
+      this.formIndex = this.profile.xformMap[this.formIndex];
+      this.formStreak = 0;
+      this.bus.emit(E.SWARM_GIMMICK);
+      this.bus.emit(E.MONSTER_PATTERN, this.formIndex);
+      return;
+    }
+    this.gimmickWarn = 0;
+    this.bus.emit(E.BOSS_GIMMICK_WARN, this.bossCfg.gimmickWarnSec);
+  };
+
+  // 측면 강습 시작: 가까운 쪽 가장자리로 빠져 반대편 위치로 이동한다.
+  // 보스는 이탈·진입 연출 후 방어 시작, 무리는 즉시 반대편으로 돌진하고 방어 시작.
+  StageCombat.prototype._startSideAssault = function () {
+    var maxCol = this.stage.grid.cols - 3;
+    this.cancelHold();
+    this.assaultFromCol = this.posCol;
+    if (maxCol <= 0) {
+      this.assaultToCol = this.posCol;
+      this.assaultDir = 1;
+    } else if (this.posCol * 2 <= maxCol) {
+      // 왼쪽에 있으면 왼쪽으로 빠져 오른쪽에서 왼쪽 방향으로 진입 (보스) / 무리는 오른쪽으로 돌진
+      this.assaultToCol = maxCol;
+      this.assaultDir = this.kind === KIND_BOSS ? -1 : 1;
+    } else {
+      this.assaultToCol = 0;
+      this.assaultDir = this.kind === KIND_BOSS ? 1 : -1;
+    }
+    // 방어 궤적은 강습 시작 시 정해 둔다 (보스는 진입 연출 동안 발톱 자국을 미리 보여준다)
+    this.guardNodes = this.assaultDir > 0 ? GUARD_RIGHT : GUARD_LEFT;
+    this.bus.emit(E.SIDE_ASSAULT, this.assaultDir);
+    if (this.kind === KIND_BOSS) {
+      this.state = STATE_ASSAULT;
+      this.directTimer = 0;
+      return;
+    }
+    this.posCol = this.assaultToCol;
+    this._startGuard(this.bossCfg.sideAssault.swarmGuardRingSec);
+  };
+
+  StageCombat.prototype._startGuard = function (ringSec) {
+    this.guarding = true;
+    this.ringTimer = ringSec < this.ringMax ? ringSec : this.ringMax;
+    this.bus.emit(E.GUARD_START, this.assaultDir);
+    this.bus.emit(E.MONSTER_PATTERN, this.kind === KIND_BOSS ? this.phaseIndex : this.formIndex);
+  };
+
+  // 방어 성공: 적 체력 변화 없이 본래 궤적으로 복귀, 밧줄 최대치
+  StageCombat.prototype._blockGuard = function () {
+    this.ringTimer = this.ringMax;
+    this.bus.emit(E.GUARD_BLOCK, this.guardNodes[1]);
+    this._endGuard();
+  };
+
+  StageCombat.prototype._endGuard = function () {
+    this.guarding = false;
+    this.guardNodes = null;
+    this.bus.emit(E.MONSTER_PATTERN, this.kind === KIND_BOSS ? this.phaseIndex : this.formIndex);
+  };
+
+  // 보스 예고 종료: 형태 변환 적용 (좌우 반전은 다시 발동하면 원래대로 돌아온다)
+  StageCombat.prototype._applyGimmick = function () {
+    this.gimmickWarn = -1;
+    this.bossXformed = !this.bossXformed;
+    // 모양이 강제로 바뀌므로 대비할 시간을 주도록 밧줄 공격 타이머 초기화 (2026-12-12 사용자 결정)
+    this.ringTimer = this.ringMax;
+    this.bus.emit(E.MONSTER_PATTERN, this.phaseIndex);
+  };
+
   // 피격 시 폼 모핑 추첨 (Soft Pity): 연속 유지 횟수가 늘수록 유지 확률 감소
+  // 무작위 대형은 프로필의 stayProb를 쓰고, 바뀔 때는 직전 대형을 제외하고 새로 추첨한다
   StageCombat.prototype._rollForm = function () {
-    var n = this.def.forms.length;
-    if (n <= 1) return;
-    var table = this.stageCfg.formStayProb[n];
+    var n = 0;
+    var table;
+    if (this.profile) {
+      table = this.profile.stayProb;
+    } else {
+      n = this.def.forms.length;
+      if (n <= 1) return;
+      table = this.stageCfg.formStayProb[n];
+    }
     var k = this.formStreak < table.length ? this.formStreak : table.length - 1;
     if (this.random() < table[k]) {
       this.formStreak++;
       return;
     }
-    var idx = (this.random() * (n - 1)) | 0;
-    if (idx >= this.formIndex) idx++;
+    var idx;
+    if (this.profile) {
+      idx = POF.FormationGen.pick(this.profile, this.random, this.formIndex);
+    } else {
+      idx = (this.random() * (n - 1)) | 0;
+      if (idx >= this.formIndex) idx++;
+    }
     this.formIndex = idx;
     this.formStreak = 0;
     this.bus.emit(E.MONSTER_PATTERN, idx);
   };
 
+  // 오입력 페널티: 하트 차감 대신 밧줄 공격 타이머를 태운다 (2026-12-12 사용자 결정, 기획서 4.1은 하트 1.0)
+  // 0까지 타면 다음 update에서 적 공격이 즉시 발동한다.
   StageCombat.prototype._miss = function () {
-    this.bus.emit(E.PATTERN_MISS, this.cfg.missPenalty);
-    this._damagePlayer(this.cfg.missPenalty);
+    var burn = this.cfg.missRopeBurnSec;
+    this.ringTimer -= burn;
+    if (this.ringTimer < 0) this.ringTimer = 0;
+    this.bus.emit(E.PATTERN_MISS, burn);
   };
 
   StageCombat.prototype._damagePlayer = function (amount) {
@@ -415,7 +823,8 @@
 
   // 디버그: 현재 스테이지의 보스 웨이브로 바로 이동
   StageCombat.prototype.debugSkipToBoss = function () {
-    if (this.state !== STATE_BATTLE && this.state !== STATE_SPAWN && this.state !== STATE_FINISH) return;
+    if (this.state !== STATE_BATTLE && this.state !== STATE_SPAWN && this.state !== STATE_FINISH &&
+        this.state !== STATE_INTRO && this.state !== STATE_PHASE && this.state !== STATE_ASSAULT) return;
     this._spawn(this.waveCount - 1);
   };
 

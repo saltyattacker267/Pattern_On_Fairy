@@ -35,7 +35,8 @@
     path: path,
     strikeSec: B.combat.strikeSec,
     strikeDashRatio: B.combat.strikeDashRatio,
-    strikeReturnSec: B.combat.strikeReturnSec
+    strikeReturnSec: B.combat.strikeReturnSec,
+    boss: B.boss
   });
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
 

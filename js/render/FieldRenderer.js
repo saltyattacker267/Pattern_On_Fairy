@@ -8,6 +8,13 @@
 //   이후 원위치 점멸 복귀 (기획서 4.3)
 // - 필드 그리드 위치에 따라 미러 그리드(mirrorGrid) 레이아웃을 갱신하고, 위치 변경은 미끄러지듯 보간한다
 // - 플레이어 HP, 경과 시간, 주인공 플레이스홀더, 피격/정타 플래시
+// - 보스 등장 연출 (기획서 3.5): ① 경보(Dim, 룬 문양 띠, WARNING 점멸, 미세 진동) ② 확대 등장 + 이름 카드 슬라이드 인
+//   ③ 이름 카드 퇴장, 3x3 룬 프레임 조립, 밧줄 점화. 페이즈 전환 연출: 섬광 + PHASE N. 사운드는 미구현.
+// - 보스 형태 변환 기믹 (기획서 6.3): 예고 중 몬스터 필드를 가림막으로 덮고 순환 아이콘 회전 (입력 잠금, 밧줄 정지 표시),
+//   좌우 반전 적용 시 보스 이미지가 가로로 뒤집힌다 (페이즈당 이미지 1장 유지, Canvas 변환)
+// - 측면 강습: 보스는 화면 밖으로 빠졌다가 반대쪽에서 진입, 무리는 반대편으로 돌진(프레임 잔상).
+//   발톱 방어 중에는 방어 대각선을 따라 붉은 세 줄 발톱 자국(Canvas 효과), 막기 성공 시 방패 섬광 + BLOCK!
+//   방어 중에는 "발톱대로 그어야 한다"는 것만 보이도록 보스 그림·궤적 마커를 숨기고 무리는 옅게 표시한다.
 // 텍스트는 이벤트 수신 시점에만 문자열을 생성해 캐싱한다 (프레임 내 문자열 결합 금지).
 (function (POF) {
   'use strict';
@@ -22,6 +29,15 @@
   var HUE_STEPS = 36;
   var MAX_TIME_TEXT = 1000;
   var FORM_LETTERS = 'ABCDEFGHI';
+  var PHASE_TEXTS = ['PHASE 1', 'PHASE 2', 'PHASE 3', 'PHASE 4', 'PHASE 5'];
+  var BAND_COLORS = ['#C8143C', '#7A2CFF']; // 룬 문양 띠 진홍 / 공허 보라
+  var FRAME_GHOSTS = 16;
+  var CLAW_COLOR = '#FF3A3A';
+  var BLOCK_COLOR = '#7FE7FF';
+
+  function clamp01(v) {
+    return v < 0 ? 0 : (v > 1 ? 1 : v);
+  }
 
   // 등급별 마력 속성 색상 (기획서 1.2)
   var GRADE_COLORS = {
@@ -35,7 +51,8 @@
     return n < 10 ? '0' + n : String(n);
   }
 
-  // opts: { ropeWarnSec, formation, sprites(SpriteCache), path(PatternPath, 읽기 전용), strikeSec, strikeDashRatio, strikeReturnSec }
+  // opts: { ropeWarnSec, formation, sprites(SpriteCache), path(PatternPath, 읽기 전용), strikeSec, strikeDashRatio, strikeReturnSec,
+  //         boss(Balance.boss 연출 시간) }
   function FieldRenderer(view, combat, mirrorGrid, bus, moveSec, opts) {
     this.view = view;
     this.combat = combat;
@@ -45,12 +62,29 @@
     this.sprites = opts.sprites;
     this.path = opts.path;
     this.swarm = new POF.SwarmView(opts.formation);
+    this.formationCfg = opts.formation;
+    this._gimmickShift = false; // 다음 대형 변경이 기믹 변환 (고속 이동 + 잔상)
+    this._frameDash = false;    // 다음 위치 이동이 무리 측면 강습 돌진 (프레임 잔상)
+    this._dashing = false;      // 무리 측면 강습 돌진 이동 중
+    this._fgCol = new Float32Array(FRAME_GHOSTS); // 돌진 프레임 잔상 풀 (칸 단위 위치, 수명)
+    this._fgRow = new Float32Array(FRAME_GHOSTS);
+    this._fgLife = new Float32Array(FRAME_GHOSTS);
+    this._fgHead = 0;
+    this._assaultFromCol = 0;   // 보스 측면 강습 이탈 시작 위치
+    this._guardT = 0;           // 발톱 방어 경과 시간
+    this._blockT = -1;          // 방어 성공 연출 경과 시간 (-1: 없음)
+    this._blockNode = 5;
     this._swarmPattern = null; // 무리가 현재 서 있는 대형 (대형 변경 감지용)
     this._hitPending = false;  // 피격 후 대형 변경이 없으면 제자리 점프
     this._ropeDisp = 1;        // 도화선 표시 비율 (늘어나는 연출 보간)
     this.strikeSec = opts.strikeSec;
     this.strikeReturnSec = opts.strikeReturnSec;
     this.strikeDashRatio = opts.strikeDashRatio;
+    this.bossCfg = opts.boss;
+    this.bossNameText = '';
+    this.bossTitleText = '';
+    this._flipDisp = 1;        // 보스 이미지 가로 배율 표시값 (-1: 좌우 반전, 보간)
+    this._bossSwayX = 0;       // 기믹 예고 흔들림 오프셋
     this._heroImg = null;
     this._heroW = 0;
     this._heroH = 0;
@@ -117,11 +151,18 @@
         self.swarm.hide();
         self._swarmPattern = null;
       } else {
-        self._swarmPattern = combat.currentPattern();
+        self._swarmPattern = combat.basePattern();
         self.swarm.reset(self._swarmPattern);
       }
+      self._blockT = -1;
+      for (var g = 0; g < FRAME_GHOSTS; g++) self._fgLife[g] = 0;
       self.targetText = 'TARGET: [ ' + pad2(waveIndex + 1) + ' / ' + pad2(combat.waveCount) + ' ]';
       self.warningText = combat.isBoss() ? 'WARNING: BOSS' : '';
+      if (combat.isBoss()) {
+        self.bossNameText = combat.boss.name;
+        self.bossTitleText = combat.boss.title || '';
+        self._flipDisp = 1;
+      }
       self.patternColor = combat.isBoss() ? '' : GRADE_COLORS[combat.def.grade];
       // 등장 위치는 보간 없이 즉시 배치
       self._dispCol = self._fromCol = self._toCol = combat.posCol;
@@ -130,15 +171,19 @@
     });
     bus.on(E.MONSTER_PATTERN, function (index) {
       var pattern = combat.currentPattern();
-      // 무리 대형 변경: 작은 몬스터들이 새 노드로 일제히 이동 (기획서 4.3)
-      if (!combat.isBoss() && self._swarmPattern !== null && pattern !== self._swarmPattern) {
-        self._swarmPattern = pattern;
-        self.swarm.shiftTo(pattern);
+      // 무리 대형 변경: 작은 몬스터들이 새 노드로 일제히 이동 (기획서 4.3). 발톱 방어 궤적은 무리 배치와 무관.
+      var base = combat.basePattern();
+      if (!combat.isBoss() && self._swarmPattern !== null && base !== self._swarmPattern) {
+        self._swarmPattern = base;
+        self.swarm.shiftTo(base, self._gimmickShift ? self.formationCfg.gimmickSpeed : 1);
         self._hitPending = false;
       }
+      self._gimmickShift = false;
       self.typeText = 'TYPE: [' + combat.grade.label + '] ' + combat.def.name + ' (' + pattern.length + ' NODES)';
       if (combat.isBoss()) {
         self.patternText = 'Phase ' + (index + 1) + ' · ' + combat.currentPatternName();
+      } else if (combat.profile) {
+        self.patternText = combat.currentPatternName(); // 무작위 대형: 모양 종류 이름
       } else {
         self.patternText = 'Form ' + FORM_LETTERS.charAt(index) + ' · ' + combat.currentPatternName();
       }
@@ -156,6 +201,22 @@
       self._strikeT = 0;
       self._strikeNode = node;
       if (!combat.isBoss()) self.swarm.hit();
+    });
+    bus.on(E.SWARM_GIMMICK, function () {
+      self._gimmickShift = true;
+    });
+    bus.on(E.SIDE_ASSAULT, function () {
+      if (combat.isBoss()) self._assaultFromCol = self._dispCol;
+      else self._frameDash = true;
+    });
+    bus.on(E.GUARD_START, function () {
+      // 보스는 진입 연출 동안 이미 발톱을 그리기 시작했으므로 이어서 진행 (무리만 새로 시작)
+      if (!combat.isBoss()) self._guardT = 0;
+    });
+    bus.on(E.GUARD_BLOCK, function (node) {
+      self._blockT = 0;
+      self._blockNode = node;
+      self._flash(BLOCK_COLOR, 0.2);
     });
     // 타격 연출 종료 후 반응: 대형 변경이 없으면(MONSTER_PATTERN 미수신) 렌더 시 제자리 점프
     bus.on(E.MONSTER_REACT, function () {
@@ -196,6 +257,8 @@
       this._toCol = combat.posCol;
       this._toRow = combat.posRow;
       this._moveT = 0;
+      this._dashing = this._frameDash;
+      this._frameDash = false;
     }
     if (this._moveT < 1) {
       this._moveT += this.moveSec > 0 ? realDt / this.moveSec : 1;
@@ -204,7 +267,47 @@
       var e = t * (2 - t); // ease-out
       this._dispCol = this._fromCol + (this._toCol - this._fromCol) * e;
       this._dispRow = this._fromRow + (this._toRow - this._fromRow) * e;
+      // 무리 측면 강습 돌진: 지나간 프레임 위치에 잔상을 찍는다
+      if (this._dashing) {
+        var g = this._fgHead;
+        this._fgCol[g] = this._dispCol;
+        this._fgRow[g] = this._dispRow;
+        this._fgLife[g] = this.formationCfg.ghostLifeSec;
+        this._fgHead = (g + 1) % FRAME_GHOSTS;
+        if (this._moveT >= 1) this._dashing = false;
+      }
     }
+    for (var k = 0; k < FRAME_GHOSTS; k++) {
+      if (this._fgLife[k] > 0) this._fgLife[k] -= realDt;
+    }
+    // 보스 측면 강습: 가까운 가장자리로 빠졌다가(ease-in) 반대쪽 화면 밖에서 도착 위치로 진입(ease-out)
+    if (combat.state === StageCombat.STATE_ASSAULT) {
+      var sa = this.bossCfg.sideAssault;
+      var dt = combat.directionTime();
+      var exitLeft = combat.assaultDir < 0; // 왼쪽으로 진행 = 왼쪽으로 빠져 오른쪽에서 진입
+      var p;
+      if (dt < sa.exitSec) {
+        p = dt / sa.exitSec;
+        this._dispCol = this._assaultFromCol + (this._offCol(exitLeft) - this._assaultFromCol) * p * p;
+      } else {
+        // 진입 구간: 보스는 다시 나타나지 않고 도착 위치에 룬 프레임과 발톱 자국이 먼저 나타난다
+        this._dispCol = combat.assaultToCol;
+        this._guardT = dt - sa.exitSec;
+      }
+      // 진입 완료 시 posCol 변경으로 미끄러짐 보간이 다시 일어나지 않게 맞춰 둔다
+      this._fromCol = this._toCol = combat.assaultToCol;
+      this._moveT = 1;
+    }
+  };
+
+  // 3x3 프레임이 화면 밖에 완전히 나가는 위치 칸 (left: 왼쪽 밖 / 오른쪽 밖)
+  FieldRenderer.prototype._offCol = function (left) {
+    var v = this.view;
+    var g = this.combat.stage.grid;
+    var fieldH = v.fieldBottom - v.fieldTop;
+    var cell = Math.min(v.width / g.cols, fieldH / g.rows);
+    var offX = (v.width - cell * g.cols) / 2;
+    return left ? -offX / cell - 3.3 : (v.width - offX) / cell + 0.3;
   };
 
   // 필드 그리드 칸 크기 및 몬스터 3x3 프레임 위치로 미러 그리드 레이아웃 갱신. 칸 크기 반환.
@@ -258,10 +361,52 @@
     ctx.lineTo(w, this.topH + this.midH);
     ctx.stroke();
 
-    // 처치 타격 연출 중에도 몬스터와 프레임을 표시한다
-    var battle = combat.state === StageCombat.STATE_BATTLE || combat.state === StageCombat.STATE_FINISH;
+    // 처치 타격 연출 / 페이즈 전환 연출 중에도 몬스터와 프레임을 표시한다
+    var battle = combat.state === StageCombat.STATE_BATTLE || combat.state === StageCombat.STATE_FINISH ||
+      combat.state === StageCombat.STATE_PHASE || combat.state === StageCombat.STATE_ASSAULT;
+    var intro = combat.state === StageCombat.STATE_INTRO;
+    var dirT = combat.directionTime();
+    var bc = this.bossCfg;
 
-    if (battle && combat.isBoss()) this._drawBossBody(ctx, cell);
+    // 보스 등장 ① 경보 구간 미세 화면 진동
+    var shakeX = 0;
+    if (intro && dirT < bc.introAlertSec) {
+      shakeX = Math.sin(this._time * 90) * bc.introShakePx * (1 - dirT / bc.introAlertSec);
+      ctx.translate(shakeX, 0);
+    }
+
+    if (intro) this._drawIntroBack(ctx, dirT);
+
+    // 보스 기믹: 좌우 반전 표시 보간 + 예고 흔들림
+    var warnT = combat.gimmickWarnTime();
+    this._bossSwayX = 0;
+    if (combat.isBoss()) {
+      var flipTarget = combat.bossXformed && combat.gimmickType() === 'flipH' ? -1 : 1;
+      var fstep = bc.gimmickFlipSec > 0 ? realDt * 2 / bc.gimmickFlipSec : 2;
+      if (this._flipDisp < flipTarget) this._flipDisp = Math.min(flipTarget, this._flipDisp + fstep);
+      else if (this._flipDisp > flipTarget) this._flipDisp = Math.max(flipTarget, this._flipDisp - fstep);
+      if (warnT >= 0) {
+        // 무게 중심을 반대쪽으로 옮기듯 기울며 점점 크게 흔들린다
+        var wk = clamp01(warnT / bc.gimmickWarnSec);
+        this._bossSwayX = cell * (Math.sin(this._time * 30) * 0.04 * (0.5 + wk) - flipTarget * 0.12 * wk);
+      }
+    }
+
+    // 측면 강습 진입 구간 (보스 숨김, 발톱 선행 표시)
+    var assaultEnter = combat.state === StageCombat.STATE_ASSAULT && dirT >= bc.sideAssault.exitSec;
+    if (battle && combat.isBoss() && !assaultEnter) {
+      // 발톱 방어 중에는 보스를 숨긴다 (발톱 자국만 남김)
+      var sa = bc.sideAssault;
+      var bodyAlpha = combat.isGuarding() ? 1 - clamp01(this._guardT / sa.guardHideSec) : 1;
+      if (bodyAlpha > 0) this._drawBossBody(ctx, cell, 1, bodyAlpha);
+    }
+    if (intro && dirT >= bc.introAlertSec) {
+      // ② 어둠 속에서 확대 상태로 나타나 원래 크기로 안착
+      var ap = clamp01((dirT - bc.introAlertSec) / (bc.introAppearSec - bc.introAlertSec));
+      var ae = ap * (2 - ap);
+      this._drawBossBody(ctx, cell, bc.introZoom - (bc.introZoom - 1) * ae, ap);
+    }
+    if (intro && dirT >= bc.introAppearSec) this._drawRuneFrameAssemble(ctx, cell, dirT);
 
     if (battle) {
       // 3x3 룬 프레임
@@ -275,11 +420,20 @@
       }
       ctx.setLineDash(NO_DASH);
 
-      if (combat.isBoss()) this._drawBossMarkers(ctx, cell);
+      if (combat.isGuarding()) {
+        this._guardT += realDt;
+      } else if (combat.isBoss() && combat.state !== StageCombat.STATE_ASSAULT) {
+        this._drawBossMarkers(ctx, cell);
+      }
+      if (warnT >= 0) this._drawGimmickWarn(ctx, cell, warnT);
     }
 
     // 무리 (처치 입자는 등장 대기 중에도 재생)
     this._drawSwarm(ctx, cell);
+
+    // 발톱 방어 자국 / 방어 성공 연출 (무리 위에 표시)
+    if (battle && (combat.isGuarding() || assaultEnter)) this._drawClaws(ctx, cell);
+    if (this._blockT >= 0) this._drawBlock(ctx, cell, realDt);
 
     // 진행 헤더
     ctx.textBaseline = 'middle';
@@ -311,8 +465,18 @@
     ctx.font = '13px sans-serif';
     ctx.fillText(this.hpText, w / 2, barY - 9);
 
-    // 밧줄 공격 타이머 (HP 바 바로 아래 고정 위치)
-    if (battle) this._drawRope(ctx, barX, barY + 18, barW, realDt);
+    // 밧줄 공격 타이머 (HP 바 바로 아래 고정 위치). 등장 ③ 준비 구간에서 점화되며 늘어난다.
+    if (battle) {
+      this._drawRope(ctx, barX, barY + 18, barW, realDt, 1);
+    } else if (intro && dirT >= bc.introAppearSec) {
+      this._drawRope(ctx, barX, barY + 18, barW, realDt,
+        clamp01((dirT - bc.introAppearSec) / (bc.introSec - bc.introAppearSec)));
+    }
+
+    // 보스 등장 연출 전경 (WARNING, 이름 카드) / 페이즈 전환 연출
+    if (intro) this._drawIntroFront(ctx, dirT);
+    if (combat.state === StageCombat.STATE_PHASE) this._drawPhaseShift(ctx, dirT);
+    if (shakeX !== 0) ctx.translate(-shakeX, 0);
 
     // 중단: 현재 폼/페이즈(좌상단), 경과 시간(우상단) - 가운데 주인공과 겹치지 않게 양옆 배치
     ctx.font = 'bold 16px sans-serif';
@@ -479,18 +643,38 @@
   };
 
   // 보스 페이즈 일러스트 (3x3 칸 크기). 파일이 없으면 [임시] 반투명 무지개 궤적 선.
-  FieldRenderer.prototype._drawBossBody = function (ctx, cell) {
+  // scale: 3x3 프레임 중심 기준 확대 배율, alpha: 투명도 (등장 연출용, 평소 1 / 1)
+  // 좌우 반전 기믹은 _flipDisp(가로 배율)로 이미지를 뒤집고, 예고 중에는 _bossSwayX만큼 흔든다.
+  FieldRenderer.prototype._drawBossBody = function (ctx, cell, scale, alpha) {
     var combat = this.combat;
     var grid = this.grid;
     var img = this.sprites ? this.sprites.boss(combat.boss.stage, combat.phaseIndex) : null;
     if (img) {
       var s = cell * this.view.bossSpriteRatio;
-      ctx.drawImage(img, grid.cx - s / 2, grid.cy - s / 2, s, s);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      // 궤적 평행이동(와이번 등)만큼 보스 그림도 노드 간격 단위로 밀어 그린다 (페이즈당 이미지 1장 유지)
+      var shX = combat.bossShiftCol() * (grid.x[2] - grid.x[1]);
+      var shY = combat.bossShiftRow() * (grid.y[1] - grid.y[4]);
+      ctx.translate(grid.cx + this._bossSwayX + shX, grid.cy + shY);
+      ctx.scale(scale * this._flipDisp, scale);
+      ctx.drawImage(img, -s / 2, -s / 2, s, s);
+      ctx.restore();
+      ctx.globalAlpha = 1;
       return;
     }
-    var pattern = combat.currentPattern();
+    // [임시] 궤적 선은 이미 변환된 노드로 그리므로 반전 시 가로 배율의 크기만 써서 뒤집히는 느낌만 준다
+    var sx = scale * Math.abs(this._flipDisp);
+    var scaled = sx !== 1 || scale !== 1 || this._bossSwayX !== 0;
+    if (scaled) {
+      ctx.save();
+      ctx.translate(grid.cx + this._bossSwayX, grid.cy);
+      ctx.scale(sx, scale);
+      ctx.translate(-grid.cx, -grid.cy);
+    }
+    var pattern = combat.basePattern();
     var color = this._hues[((this._time * 12) | 0) % HUE_STEPS];
-    ctx.globalAlpha = 0.45;
+    ctx.globalAlpha = 0.45 * alpha;
     ctx.strokeStyle = color;
     ctx.shadowColor = color;
     ctx.shadowBlur = 18;
@@ -504,6 +688,278 @@
     }
     ctx.stroke();
     ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    if (scaled) ctx.restore();
+  };
+
+  // 발톱 방어: 방어 대각선을 따라 세 줄 할퀸 자국이 빠르게 그어진 뒤 맥동한다 (Canvas 효과)
+  FieldRenderer.prototype._drawClaws = function (ctx, cell) {
+    var nodes = this.combat.guardNodes;
+    if (!nodes) return;
+    var grid = this.grid;
+    var x0 = grid.x[nodes[0]];
+    var y0 = grid.y[nodes[0]];
+    var x1 = grid.x[nodes[2]];
+    var y1 = grid.y[nodes[2]];
+    var dx = x1 - x0;
+    var dy = y1 - y0;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    var nx = -dy / len;
+    var ny = dx / len;
+    var draw = clamp01(this._guardT / 0.15);          // 그어지는 진행도
+    var pulse = 0.75 + 0.25 * Math.sin(this._time * 14);
+    var ext = 0.25;                                   // 양 끝 노드 바깥으로 연장
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = CLAW_COLOR;
+    ctx.shadowColor = CLAW_COLOR;
+    ctx.shadowBlur = 20;
+    for (var k = -1; k <= 1; k++) {
+      var off = k * cell * 0.2;
+      var shrink = k === 0 ? 0 : 0.12;                // 바깥 두 줄은 조금 짧게
+      var a = -ext + shrink;
+      var b = a + (1 + 2 * ext - 2 * shrink) * draw;
+      ctx.globalAlpha = (k === 0 ? 1 : 0.8) * pulse;
+      ctx.lineWidth = k === 0 ? 7 : 5;
+      ctx.beginPath();
+      ctx.moveTo(x0 + dx * a + nx * off, y0 + dy * a + ny * off);
+      ctx.lineTo(x0 + dx * b + nx * off, y0 + dy * b + ny * off);
+      ctx.stroke();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  };
+
+  // 방어 성공: 방어 궤적 가운데 노드에서 방패 섬광 링이 퍼지고 BLOCK! 표기
+  FieldRenderer.prototype._drawBlock = function (ctx, cell, realDt) {
+    var dur = this.bossCfg.sideAssault.blockFxSec;
+    this._blockT += realDt;
+    if (this._blockT >= dur) {
+      this._blockT = -1;
+      return;
+    }
+    var p = this._blockT / dur;
+    var x = this.grid.x[this._blockNode];
+    var y = this.grid.y[this._blockNode];
+    ctx.globalAlpha = 1 - p;
+    ctx.strokeStyle = BLOCK_COLOR;
+    ctx.shadowColor = BLOCK_COLOR;
+    ctx.shadowBlur = 22;
+    ctx.lineWidth = 6 * (1 - p) + 2;
+    ctx.beginPath();
+    ctx.arc(x, y, cell * (0.3 + 0.9 * p), 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('BLOCK!', x, y - cell * 0.2 - p * 20);
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  };
+
+  // 기믹 발동 예고: 몬스터 필드를 어두운 막으로 가리고 가운데에 "패턴이 바뀐다"는 순환 아이콘
+  // (화살표 3개가 원을 따라 회전, 점점 빨라짐). 막이 걷히면 변환된 보스가 드러난다.
+  FieldRenderer.prototype._drawGimmickWarn = function (ctx, cell, t) {
+    var v = this.view;
+    var k = clamp01(t / this.bossCfg.gimmickWarnSec);
+    var cover = clamp01(t / 0.15); // 빠르게 덮기
+    var cx = v.width / 2;
+    var cy = (v.fieldTop + v.fieldBottom) / 2;
+    var r = 52;
+    var head = 20;
+    var ARROWS = 3;
+    var span = Math.PI * 2 / ARROWS * 0.62;           // 화살표 1개 호 길이
+    var base = this._time * (4 + 10 * k);              // 회전 각도 (시계 방향, 점점 빨라짐)
+    var color = ((t * (6 + 10 * k)) | 0) % 2 === 0 ? '#FF2A6A' : '#B36BFF';
+
+    // 몬스터 필드 가림막 (헤더와 HP 바·밧줄은 보이게 둔다)
+    ctx.globalAlpha = 0.93 * cover;
+    ctx.fillStyle = '#0A0618';
+    ctx.fillRect(0, v.fieldTop - 6, v.width, v.fieldBottom - v.fieldTop + 12);
+    ctx.globalAlpha = 0.6 * cover;
+    ctx.strokeStyle = BAND_COLORS[1];
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, v.fieldTop - 6);
+    ctx.lineTo(v.width, v.fieldTop - 6);
+    ctx.moveTo(0, v.fieldBottom + 6);
+    ctx.lineTo(v.width, v.fieldBottom + 6);
+    ctx.stroke();
+
+    ctx.globalAlpha = cover;
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    for (var i = 0; i < ARROWS; i++) {
+      var a0 = base + i * Math.PI * 2 / ARROWS;
+      var a1 = a0 + span;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, a0, a1);
+      ctx.stroke();
+      // 화살촉: 호 끝에서 진행 방향(접선)을 향한 삼각형
+      var ex = cx + Math.cos(a1) * r;
+      var ey = cy + Math.sin(a1) * r;
+      var tx = -Math.sin(a1);
+      var ty = Math.cos(a1);
+      var nx = Math.cos(a1);
+      var ny = Math.sin(a1);
+      ctx.beginPath();
+      ctx.moveTo(ex + tx * head, ey + ty * head);
+      ctx.lineTo(ex + nx * head * 0.7, ey + ny * head * 0.7);
+      ctx.lineTo(ex - nx * head * 0.7, ey - ny * head * 0.7);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  };
+
+  // 보스 등장 연출 배경: 몬스터 필드 Dim + 상하단 룬 문양 띠 (① 경보에 나타나 ②에서 사라짐, Dim은 ③에서 걷힘)
+  FieldRenderer.prototype._drawIntroBack = function (ctx, t) {
+    var v = this.view;
+    var bc = this.bossCfg;
+    var w = v.width;
+    var dim = t < bc.introAppearSec ? 0.7 : 0.7 * (1 - clamp01((t - bc.introAppearSec) / (bc.introSec - bc.introAppearSec)));
+    ctx.globalAlpha = dim;
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, w, this.topH);
+
+    var bandA = t < bc.introAlertSec ? clamp01(t / 0.15)
+      : 1 - clamp01((t - bc.introAlertSec) / (bc.introAppearSec - bc.introAlertSec));
+    if (bandA <= 0) {
+      ctx.globalAlpha = 1;
+      return;
+    }
+    var bh = 20;
+    var step = 28;
+    var scroll = (this._time * 120) % step;
+    for (var b = 0; b < 2; b++) {
+      var y = b === 0 ? v.fieldTop - bh / 2 : v.fieldBottom - bh / 2;
+      var color = BAND_COLORS[b];
+      ctx.globalAlpha = bandA * 0.85;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+      ctx.fillRect(0, y, w, bh);
+      ctx.shadowBlur = 0;
+      // 룬 문양 (마름모), 위 띠는 오른쪽, 아래 띠는 왼쪽으로 흐른다
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.beginPath();
+      var cy = y + bh / 2;
+      var off = b === 0 ? scroll : step - scroll;
+      for (var x = -step + off; x < w + step; x += step) {
+        ctx.moveTo(x, cy - 6);
+        ctx.lineTo(x + 6, cy);
+        ctx.lineTo(x, cy + 6);
+        ctx.lineTo(x - 6, cy);
+        ctx.closePath();
+      }
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  // 보스 등장 ③ 준비: 3x3 룬 프레임이 노드 순서대로 조립된다
+  FieldRenderer.prototype._drawRuneFrameAssemble = function (ctx, cell, t) {
+    var bc = this.bossCfg;
+    var grid = this.grid;
+    var p = clamp01((t - bc.introAppearSec) / (bc.introSec - bc.introAppearSec));
+    ctx.setLineDash(DASH);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    ctx.lineWidth = 2;
+    for (var n = 1; n <= 9; n++) {
+      var k = clamp01((p - (n - 1) * 0.06) / 0.4);
+      if (k <= 0) continue;
+      var e = k * (2 - k);
+      ctx.globalAlpha = k;
+      ctx.beginPath();
+      ctx.arc(grid.x[n], grid.y[n], cell * 0.2 * (0.3 + 0.7 * e), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.setLineDash(NO_DASH);
+    ctx.globalAlpha = 1;
+  };
+
+  // 보스 등장 연출 전경: ① 중앙 WARNING 점멸, ② 이름 + 별칭 카드 슬라이드 인, ③ 카드 퇴장
+  FieldRenderer.prototype._drawIntroFront = function (ctx, t) {
+    var v = this.view;
+    var bc = this.bossCfg;
+    var w = v.width;
+    var midY = (v.fieldTop + v.fieldBottom) / 2;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    if (t < bc.introAlertSec) {
+      if (((t * 8) | 0) % 2 === 0) {
+        ctx.font = 'bold 52px sans-serif';
+        ctx.fillStyle = '#FF2A2A';
+        ctx.shadowColor = '#FF2A2A';
+        ctx.shadowBlur = 24;
+        ctx.fillText('WARNING', w / 2, midY);
+        ctx.shadowBlur = 0;
+      }
+      return;
+    }
+
+    // 카드: ② 시작 introCardInSec 동안 오른쪽에서 슬라이드 인, ③ 시작 introCardOutSec 동안 왼쪽으로 퇴장
+    var cardW = 300;
+    var cardH = 64;
+    var cx = w / 2;
+    var a = 1;
+    if (t < bc.introAppearSec) {
+      var pin = clamp01((t - bc.introAlertSec) / bc.introCardInSec);
+      cx = w / 2 + (1 - pin * (2 - pin)) * w;
+    } else {
+      var pout = clamp01((t - bc.introAppearSec) / bc.introCardOutSec);
+      if (pout >= 1) return;
+      cx = w / 2 - pout * pout * w;
+      a = 1 - pout;
+    }
+    var cy = v.fieldBottom - cardH / 2 - 14;
+    var x0 = cx - cardW / 2;
+    ctx.globalAlpha = a * 0.85;
+    ctx.fillStyle = '#12061E';
+    ctx.fillRect(x0, cy - cardH / 2, cardW, cardH);
+    ctx.globalAlpha = a;
+    ctx.fillStyle = BAND_COLORS[0];
+    ctx.fillRect(x0, cy - cardH / 2, 6, cardH);
+    ctx.fillStyle = BAND_COLORS[1];
+    ctx.fillRect(x0 + cardW - 6, cy - cardH / 2, 6, cardH);
+    ctx.font = '14px sans-serif';
+    ctx.fillStyle = '#C8A8FF';
+    ctx.fillText(this.bossTitleText, cx, cy - 14);
+    ctx.font = 'bold 26px sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(this.bossNameText, cx, cy + 12);
+    ctx.globalAlpha = 1;
+  };
+
+  // 페이즈 전환 연출: 몬스터 필드 섬광 + PHASE N 표기 (페이즈 이미지는 연출 시작 시 교체됨)
+  FieldRenderer.prototype._drawPhaseShift = function (ctx, t) {
+    var v = this.view;
+    var p = clamp01(t / this.bossCfg.phaseShiftSec);
+    ctx.globalAlpha = 0.6 * (1 - p) * (1 - p);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, v.width, this.topH);
+
+    var idx = this.combat.phaseIndex;
+    if (idx >= PHASE_TEXTS.length) idx = PHASE_TEXTS.length - 1;
+    var pop = p < 0.2 ? 1.4 - 2 * p : 1;
+    ctx.globalAlpha = p > 0.75 ? (1 - p) / 0.25 : 1;
+    ctx.save();
+    ctx.translate(v.width / 2, (v.fieldTop + v.fieldBottom) / 2);
+    ctx.scale(pop, pop);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 44px sans-serif';
+    ctx.fillStyle = '#FFE600';
+    ctx.shadowColor = '#FF2A2A';
+    ctx.shadowBlur = 20;
+    ctx.fillText(PHASE_TEXTS[idx], 0, 0);
+    ctx.restore();
     ctx.globalAlpha = 1;
   };
 
@@ -565,6 +1021,43 @@
       var img = this.sprites ? this.sprites.monster(this.combat.def.id) : null;
       var s = cell * this.view.swarmSpriteRatio;
       var color = this.patternColor;
+      // 기믹 대형 변환 잔상 (본체보다 먼저 그림, 남은 수명만큼 옅어짐)
+      for (var g = 0; g < swarm.ghostMax; g++) {
+        if (swarm.ghostLife[g] <= 0) continue;
+        var gx = ox + swarm.ghostX[g] * cell;
+        var gy = oy + swarm.ghostY[g] * cell;
+        ctx.globalAlpha = 0.55 * swarm.ghostAlpha(g);
+        if (img) {
+          ctx.drawImage(img, gx - s / 2, gy - s / 2, s, s);
+        } else {
+          ctx.fillStyle = color;
+          ctx.beginPath();
+          ctx.arc(gx, gy, s * 0.32, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      // 측면 강습 돌진 프레임 잔상 (무리 전체를 지나간 프레임 위치에 옅게)
+      for (var fg = 0; fg < FRAME_GHOSTS; fg++) {
+        if (this._fgLife[fg] <= 0) continue;
+        var fox = ox + (this._fgCol[fg] - this._dispCol) * cell;
+        var foy = oy + (this._fgRow[fg] - this._dispRow) * cell;
+        ctx.globalAlpha = 0.5 * this._fgLife[fg] / this.formationCfg.ghostLifeSec;
+        for (var fm = 0; fm < swarm.count; fm++) {
+          var fx = fox + swarm.x[fm] * cell;
+          var fy = foy + (swarm.y[fm] - swarm.lift[fm]) * cell;
+          if (img) {
+            ctx.drawImage(img, fx - s / 2, fy - s / 2, s, s);
+          } else {
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(fx, fy, s * 0.32, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      }
+      // 발톱 방어 중에는 무리를 옅게 (발톱 자국이 그을 대상임을 분명히)
+      var memberAlpha = this.combat.isGuarding() ? this.bossCfg.sideAssault.swarmGuardAlpha : 1;
+      ctx.globalAlpha = memberAlpha;
       for (i = 0; i < swarm.count; i++) {
         var x = ox + swarm.x[i] * cell;
         var y = oy + (swarm.y[i] - swarm.lift[i]) * cell;
@@ -586,6 +1079,7 @@
         ctx.arc(x + r * 0.35, y - r * 0.1, r * 0.16, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
     }
 
     if (swarm.pCount > 0) {
@@ -609,7 +1103,8 @@
   // 밧줄 공격 타이머 (Burning Rope, 기획서 1.2)
   // 남은 시간 비율만큼 도화선이 남고 오른쪽 끝 불꽃이 왼쪽으로 타들어 간다.
   // 피격 시간 가산 때는 도화선이 다시 늘어나는 연출(보간), 잔여 ropeWarnSec 이하면 붉은 경고.
-  FieldRenderer.prototype._drawRope = function (ctx, x0, y, width, realDt) {
+  // grow: 도화선 점화 연출 비율 (0 ~ 1, 평소 1)
+  FieldRenderer.prototype._drawRope = function (ctx, x0, y, width, realDt, grow) {
     var combat = this.combat;
     var target = combat.ringRatio();
     if (target > this._ropeDisp) {
@@ -619,7 +1114,8 @@
       this._ropeDisp = target;
     }
     var warn = combat.ringTimer <= this.ropeWarnSec;
-    var len = width * this._ropeDisp;
+    var paused = combat.gimmickWarnTime() >= 0; // 기믹 예고 중 밧줄 정지
+    var len = width * this._ropeDisp * grow;
     var endX = x0 + len;
 
     // 타 버린 자리
@@ -652,7 +1148,7 @@
 
     // 별빛 불꽃 (임박 시 빠르게 점멸)
     var freq = warn ? 40 : 16;
-    var flick = 0.65 + 0.35 * Math.sin(this._time * freq);
+    var flick = paused ? 0.45 : 0.65 + 0.35 * Math.sin(this._time * freq); // 정지 중에는 불꽃이 흔들리지 않고 어둡게
     var sparkColor = warn ? '#FF6A4A' : '#FFF3A0';
     ctx.globalAlpha = flick;
     ctx.fillStyle = sparkColor;

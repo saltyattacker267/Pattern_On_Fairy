@@ -22,6 +22,7 @@
   <script src="../js/pattern/PatternGrid.js"></script>
   <script src="../js/pattern/PatternPath.js"></script>
   <script src="../js/pattern/PatternMatcher.js"></script>
+  <script src="../js/pattern/FormationGen.js"></script>
   <script src="../js/combat/StageCombat.js"></script>
   <script src="../js/render/SwarmView.js"></script>
   <script id="testScript">
@@ -158,18 +159,28 @@
     check('같은 노드 다른 순서 오답: 4-6-5 vs 4-5-6', !M.matches([4, 6, 5], 3, [4, 5, 6]));
 
     // 5. 드로잉 중 판정 (On-Reach / 즉시 Miss)
-    var golemP1 = [9, 8, 7, 4, 1, 2, 3];
-    check('골렘 P1 데이터 = 숫자패드 ㄷ자 9-8-7-4-1-2-3', bosses[0].phases[0].nodes.join('-') === golemP1.join('-'));
-    check('진행: 빈 입력은 진행 중', M.progress([], 0, golemP1) === M.PROGRESS);
-    check('진행: 정방향 앞부분 9-8-7', M.progress([9, 8, 7], 3, golemP1) === M.PROGRESS);
-    check('진행: 역방향 앞부분 3-2', M.progress([3, 2], 2, golemP1) === M.PROGRESS);
-    check('진행: 정방향 완성 = COMPLETE', M.progress(golemP1, 7, golemP1) === M.COMPLETE);
-    check('진행: 역방향 완성 = COMPLETE', M.progress([3, 2, 1, 4, 7, 8, 9], 7, golemP1) === M.COMPLETE);
-    check('진행: 시작 노드가 양끝이 아니면 이탈', M.progress([8], 1, golemP1) === M.DEVIATE);
-    check('진행: 중간에 어긋나면 이탈 9-8-5', M.progress([9, 8, 5], 3, golemP1) === M.DEVIATE);
+    // 페이즈 구성 (2026-12-12 변경): 처음엔 노드가 적고 분노할수록 늘어남. ㄷ자는 골렘 P3
+    var golemU = [9, 8, 7, 4, 1, 2, 3];
+    check('골렘 P3 데이터 = 숫자패드 ㄷ자 9-8-7-4-1-2-3', bosses[0].phases[2].nodes.join('-') === golemU.join('-'));
+    var golemP1 = [7, 4, 1];
+    check('골렘 P1 데이터 = ㅣ자 7-4-1 (반전 시 9-6-3)', bosses[0].phases[0].nodes.join('-') === golemP1.join('-'));
+    var nodeCountsOk = true;
+    bosses.forEach(function (bd) {
+      for (var pi = 1; pi < bd.phases.length; pi++) {
+        if (bd.phases[pi].nodes.length <= bd.phases[pi - 1].nodes.length) nodeCountsOk = false;
+      }
+    });
+    check('보스 페이즈: 진행할수록 노드 수 증가 (분노해 몸집을 키움)', nodeCountsOk);
+    check('진행: 빈 입력은 진행 중', M.progress([], 0, golemU) === M.PROGRESS);
+    check('진행: 정방향 앞부분 9-8-7', M.progress([9, 8, 7], 3, golemU) === M.PROGRESS);
+    check('진행: 역방향 앞부분 3-2', M.progress([3, 2], 2, golemU) === M.PROGRESS);
+    check('진행: 정방향 완성 = COMPLETE', M.progress(golemU, 7, golemU) === M.COMPLETE);
+    check('진행: 역방향 완성 = COMPLETE', M.progress([3, 2, 1, 4, 7, 8, 9], 7, golemU) === M.COMPLETE);
+    check('진행: 시작 노드가 양끝이 아니면 이탈', M.progress([8], 1, golemU) === M.DEVIATE);
+    check('진행: 중간에 어긋나면 이탈 9-8-5', M.progress([9, 8, 5], 3, golemU) === M.DEVIATE);
     check('진행: 목표보다 길면 이탈', M.progress([4, 5, 6, 3], 4, [4, 5, 6]) === M.DEVIATE);
     var spider = [8, 4, 1, 2, 3, 6, 8];
-    check('스파이더 퀸 P1 데이터 = 8-4-1-2-3-6-8', bosses[2].phases[0].nodes.join('-') === spider.join('-'));
+    check('스파이더 퀸 P3 데이터 = 8-4-1-2-3-6-8', bosses[2].phases[2].nodes.join('-') === spider.join('-'));
     check('진행(닫힘): 고리 중간 노드에서 시작 2-3', M.progress([2, 3], 2, spider) === M.PROGRESS);
     check('진행(닫힘): 역방향 2-1-4', M.progress([2, 1, 4], 3, spider) === M.PROGRESS);
     check('진행(닫힘): 다른 시작점 닫힘 완성', M.progress([2, 3, 6, 8, 4, 1, 2], 7, spider) === M.COMPLETE);
@@ -238,6 +249,12 @@
       for (var ki = 0; ki < keys.length; ki++) {
         var md = st[keys[ki]];
         check(slabel + ' ' + md.id + ' 등급 정의 존재', !!grades[md.grade]);
+        if (md.formation) {
+          var fprof = POF.Balance.stage.formations[md.formation];
+          check(slabel + ' ' + md.id + ' 무작위 대형 프로필 존재 + 노드 수 = 등급 규격',
+            !!fprof && fprof.size === nodeCount[md.grade]);
+          continue;
+        }
         for (var fi = 0; fi < md.forms.length; fi++) {
           var fset = md.forms[fi].nodes;
           var flabel = slabel + ' ' + md.id + ' 대형 {' + fset.join(',') + '}';
@@ -271,9 +288,26 @@
       c2.startStage(stageIndex || 0);
       return c2;
     }
+    var bcfg = POF.Balance.boss;
+    // 보스 웨이브로 이동 후 등장 연출을 끝낸 상태
     function bossCombat(stageIndex, bus) {
       var c2 = newCombat(stageIndex, bus);
       c2.debugSkipToBoss();
+      c2.update(bcfg.introSec);
+      return c2;
+    }
+    // 기믹을 뺀 보스 데이터 (페이즈 전환만 검사할 때)
+    var bossesNoGimmick = bosses.map(function (bd) {
+      var cp = {};
+      for (var k in bd) cp[k] = bd[k];
+      cp.gimmick = null;
+      return cp;
+    });
+    function bossCombatNoGimmick(stageIndex, bus) {
+      var c2 = new SC(POF.Balance, stages, bossesNoGimmick, bus || new POF.EventBus());
+      c2.startStage(stageIndex || 0);
+      c2.debugSkipToBoss();
+      c2.update(bcfg.introSec);
       return c2;
     }
     // 지정한 종류의 몬스터를 현재 웨이브에 강제 배치
@@ -290,31 +324,47 @@
     var c;
     var bossRing = grades.boss.ringSec;
 
+    // 보스 등장 연출 (기획서 3.5)
+    c = newCombat(0);
+    c.debugSkipToBoss();
+    check('등장: 보스 등장 시 연출 상태', c.state === SC.STATE_INTRO && c.directionTime() === 0);
+    check('등장: 연출 중 입력 잠금', c.judgeStroke([7, 4], 2) === SC.STROKE_IGNORED);
+    var introRing = c.ringTimer;
+    var introElapsed = c.elapsed;
+    c.update(bcfg.introSec - 0.01);
+    check('등장: 연출 중 공격·스테이지 타이머 정지', c.state === SC.STATE_INTRO &&
+      approx(c.ringTimer, introRing) && approx(c.elapsed, introElapsed) && approx(c.playerHp, cfg.playerMaxHp));
+    c.update(0.02);
+    check('등장: 연출 종료 후 전투 시작 (공격 타이머 만충)', c.state === SC.STATE_BATTLE && approx(c.ringTimer, c.ringMax) && c.directionTime() === -1);
+    c = newCombat(0);
+    spawnKind(c, SC.KIND_NORMAL);
+    check('등장: 일반 몬스터는 연출 없이 바로 전투', c.state === SC.STATE_BATTLE);
+
     c = bossCombat(0);
     check('전투: 보스 웨이브는 10번째', c.waveIndex === 9 && c.isBoss());
-    check('전투: 진행 중 입력은 PROGRESS', c.judgeStroke([9, 8], 2) === SC.STROKE_PROGRESS);
+    check('전투: 진행 중 입력은 PROGRESS', c.judgeStroke([7, 4], 2) === SC.STROKE_PROGRESS);
     check('전투: 보스는 닫힌 궤적 허용', c.allowsClose());
-    check('전투: 완성 즉시 HIT', c.judgeStroke(golemP1, 7) === SC.STROKE_HIT);
+    check('전투: 완성 즉시 HIT', c.judgeStroke(golemP1, 3) === SC.STROKE_HIT);
     check('전투: 타격 후 보스 HP 감소', approx(c.hp, 5.0 - cfg.baseAttack));
     check('전투: 타격 후 홀딩 시작', c.isHolding());
 
     c = bossCombat(0);
     c.update(1.0);
-    c.judgeStroke(golemP1, 7);
+    c.judgeStroke(golemP1, 3);
     check('전투: 링 잔여 시간 +0.5초 가산', approx(c.ringTimer, bossRing - 1.0 + cfg.staggerAddSec));
     c = bossCombat(0);
-    c.judgeStroke(golemP1, 7);
+    c.judgeStroke(golemP1, 3);
     check('전투: 링 가산은 등급 최대치 상한', approx(c.ringTimer, bossRing));
 
     c = bossCombat(0);
-    c.judgeStroke(golemP1, 7);
+    c.judgeStroke(golemP1, 3);
     c.update(cfg.holdRepeatSec - 0.01);
     check('전투: 홀딩 완충 전에는 재타격 없음', approx(c.hp, 4.5));
     c.update(0.02);
     check('전투: 홀딩 1.5초마다 자동 재타격', approx(c.hp, 4.0) && c.isHolding());
 
     c = bossCombat(0);
-    c.judgeStroke(golemP1, 7);
+    c.judgeStroke(golemP1, 3);
     c.cancelHold();
     c.update(cfg.holdRepeatSec + 0.1);
     check('전투: 홀딩 취소 시 재타격·페널티 없음', approx(c.hp, 4.5) && approx(c.playerHp, cfg.playerMaxHp));
@@ -324,37 +374,337 @@
     var missBus = new POF.EventBus();
     var missCount = 0;
     missBus.on(POF.Events.PATTERN_MISS, function () { missCount++; });
-    c = bossCombat(0, missBus);
-    c.judgeStroke(golemP1, 7);
+    c = bossCombatNoGimmick(0, missBus);
+    c.judgeStroke(golemP1, 3);
     c.update(cfg.holdRepeatSec);
     check('전투: 패턴 유지 중에는 경고 없음', !c.holdWarning());
     c.update(cfg.holdRepeatSec);
     check('전투: 페이즈 전환은 타격 연출 중 보류 (화면과 판정 일치)', c.phaseIndex === 0 && approx(c.hp, 3.5) && !c.holdWarning());
     c.update(cfg.strikeSec);
     check('전투: 타격 연출 후 페이즈 전환 + 홀딩 붉은 경고', c.phaseIndex === 1 && c.holdWarning());
-    c.update(cfg.holdRepeatSec - cfg.strikeSec);
+    check('전투: 페이즈 전환 연출 중 입력 잠금', c.state === SC.STATE_PHASE && c.judgeStroke([1], 1) === SC.STROKE_IGNORED);
+    var phaseRing = c.ringTimer;
+    var phaseElapsed = c.elapsed;
+    var phaseHold = c.holdTimer;
+    c.update(bcfg.phaseShiftSec * 0.5);
+    check('전투: 페이즈 전환 연출 중 공격·스테이지·홀딩 타이머 정지',
+      approx(c.ringTimer, phaseRing) && approx(c.elapsed, phaseElapsed) && approx(c.holdTimer, phaseHold) && c.isHolding());
+    c.update(bcfg.phaseShiftSec * 0.5);
+    check('전투: 페이즈 전환 연출 후 전투 재개 (홀딩 경고 유지)', c.state === SC.STATE_BATTLE && c.holdWarning());
+    // 페이즈가 바뀐 프레임부터 홀딩 타이머가 정지했으므로 남은 시간은 holdRepeatSec 전체
+    c.update(cfg.holdRepeatSec - 0.01);
+    check('전투: 경고 상태 완충 전에는 홀딩 유지', c.isHolding() && missCount === 0);
+    c.update(0.02);
     check('전투: 경고 상태 완충 시 Miss', !c.isHolding() && missCount === 1 && approx(c.hp, 3.5));
 
-    c = bossCombat(0);
-    check('전투: 경로 이탈 즉시 MISS', c.judgeStroke([9, 8, 5], 3) === SC.STROKE_MISS && approx(c.playerHp, cfg.playerMaxHp - cfg.missPenalty));
-
-    // 7-1. 무리 대형 전투 (스테이지 1 가고일 센티넬, HP 1.5)
-    c = newCombat(0);
-    queueRandom(c, [0]);
-    spawnKind(c, SC.KIND_ELITE);
-    check('무리 전투: 닫힌 궤적 불허', !c.allowsClose());
-    check('무리 전투: 폼 A 방패 방어 {7,4,1,2}', c.currentPattern().join('-') === '7-4-1-2');
-    check('무리 전투: 순서 무관 진행', c.judgeStroke([2, 1, 4], 3) === SC.STROKE_PROGRESS);
-    check('무리 전투: 마지막 남은 노드 도달 즉시 HIT', c.judgeStroke([2, 1, 4, 7], 4) === SC.STROKE_HIT && approx(c.hp, 1.0));
+    // 7-0. 보스 형태 변환 기믹 (기획서 6.3, 골렘 좌우 반전: 전 페이즈 2타마다, 타격 횟수 누적)
+    var gwarn = bcfg.gimmickWarnSec;
+    var golemP1Flip = [9, 6, 3];
+    var warnEvt = 0;
+    var gBus = new POF.EventBus();
+    gBus.on(POF.Events.BOSS_GIMMICK_WARN, function () { warnEvt++; });
+    c = bossCombat(0, gBus);
+    check('기믹: 골렘 기믹 종류 flipH', c.gimmickType() === 'flipH');
+    c.judgeStroke(golemP1, 3);
     c.cancelHold();
-    c.formIndex = 0;
-    check('무리 전투: 몬스터 없는 노드 MISS', c.judgeStroke([7, 8], 2) === SC.STROKE_MISS);
+    c.update(cfg.strikeSec);
+    check('기믹: 1타 후 예고 없음', c.gimmickWarnTime() === -1 && warnEvt === 0);
+    c.judgeStroke(golemP1, 3);
+    c.update(cfg.strikeSec);
+    check('기믹: 2타 반응 후 예고 시작 (홀딩 유지, 아직 원래 궤적)', c.gimmickWarnTime() === 0 && warnEvt === 1 &&
+      c.currentPattern().join('-') === golemP1.join('-') && !c.holdWarning());
+    // 홀딩 자동 재타격(1.5초) 전 구간에서 밧줄 정지 확인
+    var warnRing = c.ringTimer;
+    var warnElapsed = c.elapsed;
+    var warnHold = c.holdTimer;
+    var warnHp = c.hp;
+    c.update(0.5);
+    check('기믹: 예고 중 밧줄·스테이지·홀딩 타이머 정지', approx(c.ringTimer, warnRing) && approx(c.elapsed, warnElapsed) &&
+      approx(c.holdTimer, warnHold) && c.isHolding());
+    var warnPlayerRing = c.ringTimer;
+    check('기믹: 예고 중 입력 잠금 (타격 없음)', c.judgeStroke(golemP1, 3) === SC.STROKE_IGNORED && approx(c.hp, warnHp));
+    check('기믹: 예고 중 경로 이탈 입력도 무시', c.judgeStroke([9, 5], 2) === SC.STROKE_IGNORED && approx(c.ringTimer, warnPlayerRing));
+    c.releaseStroke(3);
+    check('기믹: 예고 중 릴리즈 Miss 없음', approx(c.ringTimer, warnPlayerRing));
+    c.update(gwarn - 0.51);
+    check('기믹: 예고 중에는 원래 궤적', !c.bossXformed && c.currentPattern().join('-') === golemP1.join('-'));
+    c.update(0.02);
+    check('기믹: 반전 적용 시 밧줄 공격 타이머 초기화', approx(c.ringTimer, c.ringMax - 0.01) || approx(c.ringTimer, c.ringMax));
+    check('기믹: 예고 후 좌우 반전 궤적 + 홀딩 붉은 경고', c.bossXformed && c.currentPattern().join('-') === golemP1Flip.join('-') &&
+      c.holdWarning() && c.gimmickWarnTime() === -1);
+    c.cancelHold();
+    check('기믹: 반전 후 원래 궤적은 경로 이탈', c.judgeStroke([7, 4], 2) === SC.STROKE_MISS);
+    check('기믹: 반전 궤적 정방향 HIT', c.judgeStroke(golemP1Flip, 3) === SC.STROKE_HIT);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('기믹: 페이즈 전환 시 원래 형태로 복귀', c.phaseIndex === 1 && !c.bossXformed && c.currentPattern() === bosses[0].phases[1].nodes);
+    check('기믹: 페이즈 전환 시 밧줄 공격 타이머 초기화', approx(c.ringTimer, c.ringMax));
+    c = bossCombat(0);
+    c.hp = 1.5;
+    c.phaseIndex = 2;
+    var golemP3 = c.currentPattern();
+    for (var gh = 0; gh < 2; gh++) {
+      c.hp = 1.5;
+      c.judgeStroke(golemP3, golemP3.length);
+      c.cancelHold();
+      c.update(cfg.strikeSec);
+    }
+    check('기믹: P3 ㄷ자도 2타마다 반전 예고', golemP3.length === 7 && c.gimmickWarnTime() === 0);
+    c = bossCombat(2);
+    check('기믹: 기믹 미정의 보스(스파이더 퀸)는 없음', c.gimmickType() === '');
+    // 페이즈가 바뀌지 않도록 매 타격 전 HP를 되돌리며 4타
+    c = bossCombat(0);
+    for (gh = 0; gh < 4; gh++) {
+      c.hp = 5.0;
+      c.judgeStroke(c.currentPattern(), 3);
+      c.cancelHold();
+      c.update(cfg.strikeSec);
+      c.update(gwarn);
+    }
+    check('기믹: 좌우 반전 재발동(4타) 시 원래 형태로 돌아옴', c.phaseIndex === 0 && !c.bossXformed && c.currentPattern().join('-') === golemP1.join('-'));
+
+    // 7-0-1. 강습 몬스터 기믹 예습 (스테이지 1 이끼뿔 멧돼지, 좌우 반전, HP 1.5, 2타 후 발동)
+    function flipKey(set) {
+      var t = POF.FormationGen.XFORMS.flipH;
+      return set.map(function (n) { return t[n]; }).sort().join(',');
+    }
+    c = newCombat(0);
+    queueRandom(c, [0, 0]);
+    spawnKind(c, SC.KIND_ASSAULT);
+    var ap = c.profile;
+    var symOk = !!ap.xformMap;
+    for (gh = 0; gh < ap.sets.length; gh++) {
+      if (flipKey(ap.sets[gh]) === ap.sets[gh].slice().sort().join(',')) symOk = false;
+      if (flipKey(ap.sets[gh]) !== ap.sets[ap.xformMap[gh]].slice().sort().join(',')) symOk = false;
+    }
+    check('강습 기믹: 1스테이지 강습은 좌우 대칭 대형 제외 + 반전 대응표 일치', c.gimmickType() === 'flipH' && symOk &&
+      ap.sets.length < c.formationProfiles.assault.sets.length);
+    var asf0 = c.formIndex;
+    queueRandom(c, [0.1]);
+    c.judgeStroke(c.currentPattern(), 5);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('강습 기믹: 1타 후 예고 없음 (대형 유지 추첨)', c.gimmickWarnTime() === -1 && c.formIndex === asf0);
+    var asfRandomCalls = 0;
+    var swarmGimEvt = 0;
+    c.bus.on(POF.Events.SWARM_GIMMICK, function () { swarmGimEvt++; });
+    c.random = function () { asfRandomCalls++; return 0; };
+    c.judgeStroke(c.currentPattern(), 5);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('강습 기믹: 2타 후 예고 없이 즉시 좌우 반전 대형, 대형 재추첨 건너뜀', c.gimmickWarnTime() === -1 && asfRandomCalls === 0 &&
+      c.formIndex === ap.xformMap[asf0] && c.formIndex !== asf0 && flipKey(ap.sets[asf0]) === c.currentPattern().slice().sort().join(','));
+    check('강습 기믹: 무리는 밧줄 초기화 없음', c.ringTimer < c.ringMax);
+    check('강습 기믹: 기믹 변환 이벤트 1회 (고속 이동·잔상 연출용)', swarmGimEvt === 1);
+    check('강습 기믹: 반전 직후 바로 입력 가능', c.judgeStroke(c.currentPattern(), 5) === SC.STROKE_HIT);
+    var assaultGimOk = true;
+    for (si = 2; si < stages.length; si++) {
+      c = newCombat(si);
+      spawnKind(c, SC.KIND_ASSAULT);
+      if (c.gimmickType() !== '') assaultGimOk = false;
+    }
+    c = newCombat(0);
+    spawnKind(c, SC.KIND_NORMAL);
+    check('강습 기믹: 3~5스테이지 강습·일반 몬스터는 아직 기믹 없음', assaultGimOk && c.gimmickType() === '');
+
+    // 7-0-2. 측면 강습 + 발톱 방어 (스테이지 2 스톰 와이번, 4x3 그리드: 위치 0 / 1)
+    var sa = bcfg.sideAssault;
+    var saBus = new POF.EventBus();
+    var saEvt = { assault: 0, guard: 0, block: 0, hit: 0, attack: 0 };
+    saBus.on(POF.Events.SIDE_ASSAULT, function () { saEvt.assault++; });
+    saBus.on(POF.Events.GUARD_START, function () { saEvt.guard++; });
+    saBus.on(POF.Events.GUARD_BLOCK, function () { saEvt.block++; });
+    saBus.on(POF.Events.PATTERN_HIT, function () { saEvt.hit++; });
+    saBus.on(POF.Events.MONSTER_ATTACK, function () { saEvt.attack++; });
+    c = bossCombat(1, saBus);
+    check('측면 강습: 와이번 기믹 종류 sideAssault', c.gimmickType() === 'sideAssault');
+    var wyP1 = c.currentPattern();
+    // 와이번은 피격마다 궤적이 평행이동하므로 매 타격 현재 궤적을 긋는다
+    function wyHit(c2) {
+      var pt = c2.currentPattern();
+      return c2.judgeStroke(pt, pt.length);
+    }
+    for (gh = 0; gh < 3; gh++) {
+      c.hp = 8.0;
+      wyHit(c);
+      c.cancelHold();
+      c.update(cfg.strikeSec);
+    }
+    var saFrom = c.assaultFromCol;
+    var wyBase = c.basePattern();
+    check('측면 강습: 3타 후 이탈·진입 연출 시작 (위치는 진입 완료 시 반영)', c.state === SC.STATE_ASSAULT && saEvt.assault === 1 &&
+      c.posCol === saFrom && c.assaultToCol === 1 - saFrom && c.directionTime() === 0);
+    check('측면 강습: 연출 중 입력 잠금', c.judgeStroke(wyBase, wyBase.length) === SC.STROKE_IGNORED);
+    var saRing = c.ringTimer;
+    var saElapsed = c.elapsed;
+    c.update(sa.exitSec);
+    check('측면 강습: 연출 중 밧줄·스테이지 타이머 정지', approx(c.ringTimer, saRing) && approx(c.elapsed, saElapsed));
+    c.update(sa.enterSec);
+    var saGuard = c.assaultDir > 0 ? '7-5-3' : '9-5-1';
+    check('측면 강습: 진입 후 반대편 위치 + 발톱 방어 시작', c.state === SC.STATE_BATTLE && c.posCol === 1 - saFrom &&
+      c.isGuarding() && saEvt.guard === 1 && c.currentPattern().join('-') === saGuard);
+    check('측면 강습: 진행 방향과 발톱 대각선 일치 (오른쪽 진행 7-5-3 / 왼쪽 9-5-1)',
+      (c.assaultDir > 0) === (c.posCol < saFrom) || (c.assaultDir < 0) === (c.posCol > saFrom));
+    check('측면 강습: 방어 밧줄은 짧게', approx(c.ringTimer, sa.guardRingSec) && c.basePattern() === wyBase && c.currentPatternName() === '발톱 방어');
+    var saHp = c.hp;
+    var guardSeq = c.currentPattern();
+    check('측면 강습: 방어 궤적 역방향도 성공 (BLOCK)', c.judgeStroke([guardSeq[2], guardSeq[1], guardSeq[0]], 3) === SC.STROKE_BLOCK);
+    check('측면 강습: 방어 성공 시 적 체력 변화 없음 + 타격 없음 + 홀딩 없음', approx(c.hp, saHp) && saEvt.hit === 3 &&
+      !c.isHolding() && saEvt.block === 1);
+    check('측면 강습: 방어 성공 후 본래 궤적 + 밧줄 최대치', !c.isGuarding() && c.currentPattern() === wyBase && approx(c.ringTimer, c.ringMax));
+    // 방어 실패: 다시 3타 후 강습, 방어 밧줄이 다 타면 공격 맞고 본래 궤적
+    for (gh = 0; gh < 3; gh++) {
+      c.hp = 8.0;
+      wyHit(c);
+      c.cancelHold();
+      c.update(cfg.strikeSec);
+    }
+    wyBase = c.basePattern();
+    c.update(sa.exitSec + sa.enterSec);
+    check('측면 강습: 방어 중 틀린 노드는 Miss (밧줄 감소)', c.judgeStroke([2], 1) === SC.STROKE_MISS && approx(c.ringTimer, sa.guardRingSec - cfg.missRopeBurnSec));
+    var saPlayerHp = c.playerHp;
+    var saAtk = saEvt.attack;
+    c.update(sa.guardRingSec);
+    check('측면 강습: 방어 실패 시 공격 맞고 방어 종료', saEvt.attack === saAtk + 1 && c.playerHp < saPlayerHp && !c.isGuarding() &&
+      c.currentPattern() === wyBase);
+
+    // 기믹 타격 횟수는 페이즈와 무관하게 보스전 전체로 누적 (2026-12-12 사용자 결정)
+    // 예: P1 1타 -> 페이즈를 넘기는 2타 -> P2 첫 타격(3타)에 측면 강습
+    c = bossCombat(1);
+    c.hp = 8.0;
+    wyHit(c);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    c.hp = 6.0;
+    wyHit(c);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('누적 타격: 페이즈를 넘기는 타격도 1타로 셈 (2타 누적, 아직 발동 없음)', c.state === SC.STATE_PHASE && c.phaseIndex === 1 &&
+      c.gimmickHits === 2 && !c.gimmickPending);
+    c.update(bcfg.phaseShiftSec);
+    var wyP2 = c.currentPattern();
+    c.judgeStroke(wyP2, wyP2.length);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('누적 타격: P2 첫 타격(통산 3타)에 측면 강습 발동', c.state === SC.STATE_ASSAULT);
+    // 페이즈를 넘기는 타격에서 조건이 차면 페이즈 전환 연출 직후 발동
+    c = bossCombat(1);
+    for (gh = 0; gh < 2; gh++) {
+      c.hp = 8.0;
+      wyHit(c);
+      c.cancelHold();
+      c.update(cfg.strikeSec);
+    }
+    c.hp = 6.0;
+    wyHit(c);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('누적 타격: 페이즈를 넘기는 3타째는 연출 대기', c.state === SC.STATE_PHASE && c.gimmickPending);
+    c.update(bcfg.phaseShiftSec);
+    check('누적 타격: 페이즈 전환 연출 직후 측면 강습 발동', c.state === SC.STATE_ASSAULT && !c.gimmickPending);
+    // 골렘: P1 1타 -> 페이즈 넘김(2타째, 조건 충족) -> 연출 후 P2 궤적 반전 예고
+    c = bossCombat(0);
+    c.judgeStroke(golemP1, 3);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    c.hp = 4.0;
+    c.judgeStroke(golemP1, 3);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    c.update(bcfg.phaseShiftSec);
+    check('누적 타격(골렘): 페이즈 넘김 타격으로 2타가 차면 연출 후 P2 반전 예고', c.phaseIndex === 1 && c.gimmickWarnTime() === 0);
+    c = bossCombat(0);
+    c.hp = 2.0;
+    c.judgeStroke(c.currentPattern(), 3);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    c.update(bcfg.phaseShiftSec);
+    check('누적 타격(골렘): P3로 넘기는 타격도 누적 (1타, 아직 발동 없음)', c.phaseIndex === 2 && c.gimmickHits === 1 &&
+      c.gimmickWarnTime() === -1 && c.state === SC.STATE_BATTLE);
+
+    // 와이번 궤적 평행이동 배치 (2026-12-12 사용자 결정)
+    var wyShift = c._bossShift[1];
+    check('평행이동: P1 낙뢰 후보 3줄 (7-4-1 / 8-5-2 / 9-6-3)', wyShift[0].nodes.map(function (n) { return n.join('-'); }).sort().join(' ') ===
+      '7-4-1 8-5-2 9-6-3');
+    check('평행이동: P2 활공 후보 위/아래 2가지 (4-7-8-9-6 / 1-4-5-6-3)', wyShift[1].nodes.map(function (n) { return n.join('-'); }).sort().join(' ') ===
+      '1-4-5-6-3 4-7-8-9-6');
+    check('평행이동: P3 번개 Z자는 꽉 차서 원래 위치만', wyShift[2].nodes.length === 1);
+    check('평행이동: shift 미지정 보스(골렘)는 후보 없음', c._bossShift[0][0] === null);
+    check('평행이동: 2스테이지 이후 보스는 모두 적용', bosses.slice(1).every(function (bd) { return bd.shift === true; }));
+    check('평행이동: 스파이더 퀸 P2 다리 위로 이동 후보 7-8-9-6-5', c._bossShift[2][1].nodes.some(function (n) { return n.join('-') === '7-8-9-6-5'; }));
+    // 피격마다 필드에서 밟는 칸이 직전과 달라짐, 낙뢰는 4x3 필드의 4줄 모두 등장
+    c = bossCombat(1);
+    var wyMoveOk = true;
+    var wyColsSeen = {};
+    var prevMask = c._fieldMask(c.posCol, c.shiftIndex);
+    c.random = Math.random;
+    for (gh = 0; gh < 40; gh++) {
+      c.hp = 8.0;
+      c.gimmickHits = 0;
+      wyHit(c);
+      c.cancelHold();
+      c.update(cfg.strikeSec);
+      var mask = c._fieldMask(c.posCol, c.shiftIndex);
+      if (mask === prevMask) wyMoveOk = false;
+      prevMask = mask;
+      wyColsSeen[c.posCol + (c.currentPattern()[0] - 1) % 3] = 1;
+    }
+    check('평행이동: 피격마다 필드에서 밟는 칸이 바뀜', wyMoveOk && c.phaseIndex === 0);
+    check('평행이동: 낙뢰가 필드 4줄 모두에 등장', Object.keys(wyColsSeen).length === 4);
+    check('평행이동: 렌더용 오프셋 = 원래 궤적과의 열 차이', c.bossShiftCol() === (c.currentPattern()[0] - 1) % 3 - 1 && c.bossShiftRow() === 0);
+
+    // 그리폰 (스테이지 2 강습) 예습: 2타 후 즉시 반대편 돌진 + 발톱 방어 (밧줄 2.0)
+    c = newCombat(1, saBus);
+    queueRandom(c, [0, 0, 0]);
+    spawnKind(c, SC.KIND_ASSAULT);
+    check('측면 강습(그리폰): 기믹 sideAssault, 모양 변환 프로필 아님', c.gimmickType() === 'sideAssault' && c.profile === c.formationProfiles.assault);
+    var grFrom = c.posCol;
+    var grForm = c.formIndex;
+    queueRandom(c, [0.1]);
+    c.judgeStroke(c.currentPattern(), 5);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    var grRandom = 0;
+    c.random = function () { grRandom++; return 0; };
+    c.judgeStroke(c.currentPattern(), 5);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('측면 강습(그리폰): 2타 후 즉시 반대편 + 방어 (연출·입력 잠금 없음, 대형 재추첨 없음)', c.state === SC.STATE_BATTLE &&
+      c.posCol === 1 - grFrom && c.isGuarding() && c.formIndex === grForm && grRandom === 0 && approx(c.ringTimer, sa.swarmGuardRingSec));
+    var grHp = c.hp;
+    check('측면 강습(그리폰): 방어 성공, 체력 변화 없음', c.judgeStroke(c.currentPattern(), 3) === SC.STROKE_BLOCK && approx(c.hp, grHp) &&
+      !c.isGuarding());
+
+    c = bossCombat(0);
+    check('전투: 경로 이탈 즉시 MISS (하트 대신 밧줄 감소)', c.judgeStroke([9, 8, 5], 3) === SC.STROKE_MISS &&
+      approx(c.playerHp, cfg.playerMaxHp) && approx(c.ringTimer, bossRing - cfg.missRopeBurnSec));
+    c.ringTimer = cfg.missRopeBurnSec * 0.5;
+    var missAtk = 0;
+    c.bus.on(POF.Events.MONSTER_ATTACK, function () { missAtk++; });
+    c.judgeStroke([9, 8, 5], 3);
+    check('전투: Miss로 밧줄이 다 타면 0에서 멈춤', c.ringTimer === 0 && missAtk === 0);
+    c.update(0.001);
+    check('전투: 밧줄이 다 탄 다음 프레임에 적 공격 + 밧줄 리셋', missAtk === 1 && approx(c.ringTimer, bossRing) &&
+      approx(c.playerHp, cfg.playerMaxHp - grades.boss.attackDamage));
+
+    // 7-1. 무리 대형 전투 (스테이지 1 가고일 센티넬 중갑, HP 1.5)
+    c = newCombat(0);
+    queueRandom(c, [0, 0]);
+    spawnKind(c, SC.KIND_ELITE);
+    var sq0 = c.formIndex;
+    check('무리 전투: 닫힌 궤적 불허', !c.allowsClose());
+    check('무리 전투: 중갑 첫 추첨 네모 대형 {1,2,4,5}', c.currentPattern().join('-') === '1-2-4-5' && c.currentPatternName() === '네모 대형');
+    check('무리 전투: 순서 무관 진행', c.judgeStroke([5, 4, 2], 3) === SC.STROKE_PROGRESS);
+    check('무리 전투: 마지막 남은 노드 도달 즉시 HIT', c.judgeStroke([5, 4, 2, 1], 4) === SC.STROKE_HIT && approx(c.hp, 1.0));
+    c.cancelHold();
+    c.formIndex = sq0;
+    check('무리 전투: 몬스터 없는 노드 MISS', c.judgeStroke([1, 6], 2) === SC.STROKE_MISS);
     c = bossCombat(0);
     c.releaseStroke(1);
-    check('전투: 노드 1개 터치 후 릴리즈도 Miss', approx(c.playerHp, cfg.playerMaxHp - cfg.missPenalty));
+    check('전투: 노드 1개 터치 후 릴리즈도 Miss', approx(c.ringTimer, bossRing - cfg.missRopeBurnSec));
     c = bossCombat(0);
     c.releaseStroke(0);
-    check('전투: 노드 미접촉 릴리즈는 무시', approx(c.playerHp, cfg.playerMaxHp));
+    check('전투: 노드 미접촉 릴리즈는 무시', approx(c.ringTimer, bossRing) && approx(c.playerHp, cfg.playerMaxHp));
 
     // 8. 스테이지 진행
     var mix = scfg.waveMix;
@@ -366,8 +716,17 @@
       if (cnt[SC.KIND_NORMAL] !== mix.normal || cnt[SC.KIND_ELITE] !== mix.elite ||
           cnt[SC.KIND_ASSAULT] !== mix.assault || cnt[SC.KIND_BOSS] !== 1 ||
           c.waveKinds[c.waveCount - 1] !== SC.KIND_BOSS) compOk = false;
+      for (var oi = 0; oi < scfg.openingNormal; oi++) {
+        if (c.waveKinds[oi] !== SC.KIND_NORMAL) compOk = false;
+      }
     }
-    check('진행: 웨이브 10개, 비율 5/2/2 + 마지막 보스', compOk && c.waveCount === 10);
+    check('진행: 웨이브 10개, 비율 5/2/2 + 첫 3웨이브 일반 고정 + 마지막 보스', compOk && c.waveCount === 10);
+    var midOk = false;
+    for (trial = 0; trial < 50 && !midOk; trial++) {
+      c = newCombat(0);
+      if (c.waveKinds[scfg.openingNormal] !== SC.KIND_NORMAL) midOk = true;
+    }
+    check('진행: 고정 구간 이후는 무작위 섞기', midOk);
 
     c = newCombat(0);
     spawnKind(c, SC.KIND_NORMAL);
@@ -400,42 +759,129 @@
     spawnKind(c, SC.KIND_ELITE);
     check('진행: 암살 등급 공격 링 2.5초', approx(c.ringMax, 2.5) && approx(c.ringTimer, 2.5));
 
-    // 9. 폼 모핑 (Soft Pity) - 스테이지 5 페이지 임프(폼 2종, HP 2.5)
+    // 9-0. 무작위 대형 생성기 (FormationGen, 일반 몬스터 3노드 프로필)
+    var FG = POF.FormationGen;
+    var nprof = FG.createProfile(scfg.formations.normal);
+    var all3 = FG.enumerate(3);
+    var genOk = true;
+    var genSeen = {};
+    for (var gi = 0; gi < nprof.sets.length; gi++) {
+      var gs = nprof.sets[gi];
+      if (gs.length !== 3 || !swarmConnectable(gs)) genOk = false;
+      if (genSeen[gs.join(',')]) genOk = false;
+      genSeen[gs.join(',')] = true;
+    }
+    check('대형 생성: 모든 대형이 3노드 + 다른 노드를 밟지 않고 이을 수 있음 + 중복 없음', genOk);
+    var brute = 0;
+    for (var ga = 1; ga <= 9; ga++) for (var gb = ga + 1; gb <= 9; gb++) for (var gc = gb + 1; gc <= 9; gc++) {
+      if (swarmConnectable([ga, gb, gc])) brute++;
+    }
+    check('대형 생성: 이을 수 있는 3노드 조합 열거', all3.length === brute);
+    var jprof = FG.createProfile({ size: 3, stayProb: [0], shapes: [
+      { shape: 'line', label: 'L', weight: 1 }, { shape: 'bend', label: 'B', weight: 1 }, { shape: 'jump', label: 'J', weight: 1 }] });
+    check('대형 생성: 도약 포함 프로필은 이을 수 있는 조합 전체 (직선 8 / 꺾임 40 / 도약 32)',
+      jprof.sets.length === brute && jprof.pools[0].length === 8 && jprof.pools[1].length === 40 && jprof.pools[2].length === 32);
+    check('대형 생성: 1-6-7은 도약으로 분류', jprof.setShape[jprof.sets.indexOf(jprof.sets.filter(function (x) { return x.join(',') === '1,6,7'; })[0])] === 2);
+    check('대형 생성: 일반 프로필은 직선 8 + 꺾임 40', nprof.pools[0].length === 8 && nprof.pools[1].length === 40 && nprof.sets.length === 48);
+    check('대형 생성: 일반 프로필에 도약 대형(1-2-7, 1-6-7)과 이을 수 없는 조합(1-3-7) 없음',
+      !genSeen['1,2,7'] && !genSeen['1,6,7'] && !genSeen['1,3,7']);
+    check('대형 생성: 꺾임 1-2-5 분류', nprof.setShape[nprof.sets.indexOf(nprof.sets.filter(function (x) { return x.join(',') === '1,2,5'; })[0])] === 1);
+    var shapeCnt = [0, 0, 0];
+    var PICKS = 2000;
+    for (var gp = 0; gp < PICKS; gp++) {
+      var gq = [(gp + 0.5) / PICKS, 0.5];
+      shapeCnt[nprof.setShape[FG.pick(nprof, function () { return gq.shift(); }, -1)]]++;
+    }
+    check('대형 생성: 종류별 가중치대로 추첨',
+      Math.abs(shapeCnt[0] / PICKS - nprof.weights[0]) < 0.01 && Math.abs(shapeCnt[1] / PICKS - nprof.weights[1]) < 0.01);
+    var exOk = true;
+    for (gp = 0; gp < 200; gp++) {
+      var prev = gp % nprof.sets.length;
+      if (FG.pick(nprof, Math.random, prev) === prev) exOk = false;
+    }
+    check('대형 생성: 직전 대형 제외 추첨', exOk);
+
+    // 9-1. 등급별 대형 프로필 (중갑 네모 / 암살 대각 베기 / 강습 지그재그)
+    function profSets(prof, pi) {
+      var o = [];
+      for (var q = 0; q < prof.pools[pi].length; q++) o.push(prof.sets[prof.pools[pi][q]].join(''));
+      return o;
+    }
+    function profValid(prof, size) {
+      for (var q = 0; q < prof.sets.length; q++) {
+        if (prof.sets[q].length !== size || !swarmConnectable(prof.sets[q])) return false;
+      }
+      return true;
+    }
+    function hasSquare(prof) {
+      var sqs = ['1245', '2356', '4578', '5689'];
+      for (var q = 0; q < prof.sets.length; q++) {
+        if (sqs.indexOf(prof.sets[q].join('')) !== -1) return true;
+      }
+      return false;
+    }
+    var aprof = FG.createProfile(scfg.formations.armored);
+    check('대형 생성(중갑): 네모 4 / 붙은 블록 32 / 대각 섞임 41, 모두 이을 수 있음',
+      profValid(aprof, 4) && aprof.pools[0].length === 4 && aprof.pools[1].length === 32 && aprof.pools[2].length === 41 &&
+      profSets(aprof, 0).join(' ') === '1245 2356 4578 5689');
+    var sprof = FG.createProfile(scfg.formations.assassin);
+    check('대형 생성(암살): 대각 베기 8 / 붙은 블록 32 / 대각 섞임 33, 네모 제외',
+      profValid(sprof, 4) && !hasSquare(sprof) && sprof.pools[0].length === 8 && sprof.pools[1].length === 32 && sprof.pools[2].length === 33);
+    check('대형 생성(암살): 대각 베기는 대각선 포함 (낚아채기 7-5-3-2 포함), 되짚는 1-3-5-7 제외',
+      profSets(sprof, 0).indexOf('2357') !== -1 && sprof.sets.map(function (x) { return x.join(''); }).indexOf('1357') === -1);
+    var tprof = FG.createProfile(scfg.formations.assault);
+    check('대형 생성(강습): 계단 지그재그 4 / S자 꺾임 16 / 꺾임 53, 네모 제외',
+      profValid(tprof, 5) && !hasSquare(tprof) && tprof.pools[0].length === 4 && tprof.pools[1].length === 16 && tprof.pools[2].length === 53 &&
+      profSets(tprof, 0).join(' ') === '12569 14589 23457 35678');
+    var monFormOk = true;
+    for (si = 0; si < stages.length; si++) {
+      if (stages[si].normal.formation !== 'normal' || stages[si].assault.formation !== 'assault' ||
+          stages[si].elite.formation !== stages[si].elite.grade) monFormOk = false;
+    }
+    check('대형 생성: 전 몬스터가 등급에 맞는 무작위 대형 프로필 사용', monFormOk);
+
+    // 9. 폼 모핑 (Soft Pity) - 스테이지 5 페이지 임프 (무작위 대형, HP 2.5)
+    var line0 = nprof.pools[0][0];
+    var line1 = nprof.pools[0][1];
     c = newCombat(4);
-    queueRandom(c, [0]);
+    queueRandom(c, [0, 0]);
     spawnKind(c, SC.KIND_NORMAL);
+    check('모핑: 일반 몬스터는 무작위 대형 (직선 첫 대형)', !!c.profile && c.formIndex === line0 &&
+      c.currentPattern() === c.profile.sets[line0] && c.currentPatternName() === '직선 대형');
     var pat0 = c.currentPattern();
-    queueRandom(c, [0.6, 0]);
+    queueRandom(c, [0.6, 0, 0]);
     c.judgeStroke(pat0, pat0.length);
-    check('모핑: 타격 연출 중에는 폼 유지', c.formIndex === 0 && !c.holdWarning());
+    check('모핑: 타격 연출 중에는 폼 유지', c.formIndex === line0 && !c.holdWarning());
     c.update(cfg.strikeSec);
-    check('모핑: 최초 유지 확률 0.5 초과 시 전환', c.formIndex === 1 && c.formStreak === 0);
+    check('모핑: 최초 유지 확률 0.5 초과 시 직전 대형 제외 재추첨', c.formIndex === line1 && c.formStreak === 0);
     check('모핑: 폼 전환 시 홀딩 붉은 경고', c.holdWarning());
     c.cancelHold();
     queueRandom(c, [0.1]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.update(cfg.strikeSec);
-    check('모핑: 유지 1회 (확률 0.5)', c.formIndex === 1 && c.formStreak === 1);
+    check('모핑: 유지 1회 (확률 0.5)', c.formIndex === line1 && c.formStreak === 1);
     check('모핑: 같은 폼 유지 시 경고 없음', !c.holdWarning());
     c.cancelHold();
     queueRandom(c, [0.2]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.update(cfg.strikeSec);
-    check('모핑: 연속 유지 2회 (확률 0.25)', c.formIndex === 1 && c.formStreak === 2);
+    check('모핑: 연속 유지 2회 (확률 0.25)', c.formIndex === line1 && c.formStreak === 2);
     c.cancelHold();
-    queueRandom(c, [0, 0]);
+    queueRandom(c, [0, 0, 0]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.update(cfg.strikeSec);
-    check('모핑: 2회 연속 유지 후 강제 전환', c.formIndex === 0 && c.formStreak === 0);
+    check('모핑: 2회 연속 유지 후 강제 전환', c.formIndex === line0 && c.formStreak === 0);
 
     // 폼 3종 - 스테이지 5 공허 갑주 망령 (HP 5.0)
     c = newCombat(4);
-    queueRandom(c, [0]);
+    queueRandom(c, [0, 0]);
     spawnKind(c, SC.KIND_ELITE);
-    queueRandom(c, [0.5, 0.99]);
+    var sqPool = c.profile.pools[0];
+    check('모핑(중갑): 첫 대형 네모', c.formIndex === sqPool[0]);
+    queueRandom(c, [0.5, 0, 0]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.update(cfg.strikeSec);
-    check('모핑(3종): 전환 시 현재 폼 제외 추첨', c.formIndex === 2);
+    check('모핑(중갑): 전환 시 현재 대형 제외 추첨', c.formIndex === sqPool[1]);
     queueRandom(c, [0.9, 0]);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     var pending = c.currentPattern();
@@ -448,7 +894,7 @@
 
     // 10. 보스 위치 이동
     c = bossCombat(0);
-    c.judgeStroke(golemP1, 7);
+    c.judgeStroke(golemP1, 3);
     check('이동: 3x3 그리드(스테이지 1) 보스는 위치 고정', c.posCol === 0 && c.posRow === 0);
     c = bossCombat(1);
     var beforeCol = c.posCol;
@@ -458,9 +904,12 @@
     c.judgeStroke(wyvernP1, wyvernP1.length);
     check('이동: 타격 이벤트에 시작 노드 전달', hitNode === wyvernP1[0]);
     check('이동: 타격 연출 중에는 위치 유지', c.posCol === beforeCol);
+    var beforeMask = c._fieldMask(beforeCol, c.shiftIndex);
     c.update(cfg.strikeSec);
-    check('이동: 4x3 그리드 보스는 피격 시 다른 위치로 이동', c.posCol !== beforeCol && c.posRow === 0);
-    check('이동: 위치만 바뀌면 홀딩 경고 없음', c.isHolding() && !c.holdWarning());
+    check('이동: 4x3 그리드 보스는 피격 시 필드 배치(밟는 칸)가 바뀜', c._fieldMask(c.posCol, c.shiftIndex) !== beforeMask && c.posRow === 0);
+    // 입력 3x3 기준 궤적이 그대로면(프레임만 이동) 홀딩 유지, 궤적이 평행이동하면 다른 입력이므로 홀딩 경고
+    check('이동: 궤적이 그대로면 홀딩 경고 없음, 평행이동하면 경고', c.isHolding() &&
+      c.holdWarning() === (c.currentPattern().join('-') !== wyvernP1.join('-')));
     var posOk = true;
     c = bossCombat(4);
     for (var mv = 0; mv < 30; mv++) {
@@ -533,6 +982,23 @@
     sv.shiftTo([1, 5, 3]);
     check('대형 이동: 새 대형 노드로 배치 {1,5,3}', svNodes() === '1,3,5');
     check('대형 이동: 남는 몬스터는 제자리 (1, 3)', sv.node[0] === 1 && sv.node[2] === 3 && sv.node[1] === 5);
+    function liveGhosts(v) {
+      var n = 0;
+      for (var q = 0; q < v.ghostMax; q++) if (v.ghostLife[q] > 0) n++;
+      return n;
+    }
+    var sv2 = new POF.SwarmView(fcfg);
+    sv2.reset([1, 2, 3]);
+    sv2.shiftTo([7, 8, 9]);
+    for (var gf = 0; gf < 30; gf++) sv2.update(1 / 60);
+    check('대형 이동: 일반 대형 변화는 잔상 없음', liveGhosts(sv2) === 0);
+    sv2.reset([1, 2, 3]);
+    sv2.shiftTo([7, 8, 9], fcfg.gimmickSpeed);
+    check('대형 이동: 기믹 변환은 gimmickSpeed배속', Math.abs(sv2.dur[0] - fcfg.shiftSec / fcfg.gimmickSpeed) < 1e-6);
+    for (gf = 0; gf < 10; gf++) sv2.update(1 / 60);
+    check('대형 이동: 기믹 변환 이동 후에도 잔상이 남음', liveGhosts(sv2) >= 3 && sv2.mode[0] === 0);
+    sv2.update(fcfg.ghostLifeSec + 0.01);
+    check('대형 이동: 잔상은 ghostLifeSec 후 소멸', liveGhosts(sv2) === 0);
     sv.update(5);
     check('대형 이동: 연출 종료 후 목표 칸 도착 (5 = 가운데)', approx(sv.x[1], 1) && approx(sv.y[1], 1) && sv.lift[1] === 0);
     sv.reset([7, 4, 1, 2]);
