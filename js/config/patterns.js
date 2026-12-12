@@ -10,7 +10,8 @@
 //   (골렘은 3x3 고정 필드이고 좌우 반전 결과와 겹치므로 제외).
 // 시작 노드와 끝 노드가 같으면 닫힌(순환) 패턴으로 취급한다.
 // title: 등장 연출 이름 카드의 별칭 (기획서 3.5). 오버로드 외에는 [임시값] (기획서 미정의)
-// gimmick: 보스 기믹 (기획서 6.3). type: flipH(좌우 반전) / sideAssault(측면 강습 + 발톱 방어),
+// gimmick: 보스 기믹 (기획서 6.3). type: flipH(좌우 반전) / rotate90(좌/우 90° 회전) / flipChain(반전 연격) /
+//   sideAssault(측면 강습 + 발톱 방어),
 //   everyHits: 페이즈별 발동 타격 주기 (0이면 기믹 없음)
 //   기믹은 발동 예고(Balance.boss.gimmickWarnSec) 후 적용되며, 페이즈 전환 시 원래 형태로 돌아간다.
 (function (POF) {
@@ -49,16 +50,24 @@
           { hpAbove: 8.0, name: '독니', nodes: [1, 5, 9] },
           { hpAbove: 4.0, name: '다리', nodes: [4, 5, 6, 3, 2] },
           { hpAbove: 0.0, name: '오각 거미줄', nodes: [8, 4, 1, 2, 3, 6, 8] }
-        ]
+        ],
+        // 매달려 회전: 원래 형태에서 좌/우 90° 중 무작위 회전, 회전 상태에서 다시 발동하면 원래 형태로 복귀 (180° 없음)
+        // [임시값] 타격 횟수는 보스전 전체 누적, 3타마다 발동
+        gimmick: { type: 'rotate90', everyHits: [3, 3, 3] }
       },
       {
         stage: '4', name: '키메라 비스트', title: '금단의 실험체', maxHp: 18.0, rewardGold: 250,
         shift: true, // 궤적 평행이동 배치 (2스테이지 이후 보스 기본 적용)
+        leap: true,  // 피격 이동을 포물선 도약으로 표시 (Balance.boss.leap)
         phases: [
           { hpAbove: 12.0, name: '심장 박동', nodes: [4, 5, 9] },
           { hpAbove: 6.0, name: '갈고리 발톱', nodes: [7, 8, 9, 6, 3] },
           { hpAbove: 0.0, name: '연속 도약 N자', nodes: [1, 4, 7, 5, 3, 6, 9] }
-        ]
+        ],
+        // 반전 연격 (쌍두 연격, 2026-12-12 사용자 선택): 예고 후 좌우 반전과 함께 연격 구간 시작,
+        //   구간 동안 타격마다 즉시 다시 반전하고 마지막 타격에서 원래 형태로 돌아온다 (예고·밧줄 초기화는 시작 때만)
+        // [임시값] 타격 횟수는 보스전 전체 누적, 3타마다 발동 / chainHits: 연격 구간 타격 수 3
+        gimmick: { type: 'flipChain', everyHits: [3, 3, 3], chainHits: 3 }
       },
       {
         stage: '5', name: '아케인 오버로드', title: '공허의 군주', maxHp: 25.0, rewardGold: 350,

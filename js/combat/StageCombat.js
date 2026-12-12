@@ -21,6 +21,12 @@
 //   (오른쪽으로 이동 7-5-3 / 왼쪽으로 이동 9-5-1), 밧줄은 짧은 방어 시간으로 채운다.
 //   한 번 그으면 막기 성공(적 체력 변화 없음, 밧줄 최대치 복귀), 밧줄이 다 타면 공격을 맞고 방어 종료. 방어는 홀딩 연타 없음.
 //   변환 궤적은 로드 시 미리 계산하고, 페이즈 전환 시 원래 형태로 돌아간다. 판정 로직은 그대로 두고 목표 궤적만 바꾼다.
+// - 90° 회전 기믹(rotate90, 3스테이지): 원래 형태에서 좌/우 90° 무작위, 회전 상태에서 다시 발동하면 원래 형태로 복귀 (180° 없음).
+//   평행이동 배치 보스는 화면의 궤적을 3x3 중심 기준으로 돌리고, 이후 피격 이동은 회전된 궤적의 평행이동 후보에서 고른다.
+//   강습 예습(늪 도약거미)은 발동마다 현재 대형을 좌/우 90° 무작위로 돌린 대형으로 즉시 이동한다.
+// - 반전 연격(flipChain, 4스테이지): 보스는 예고 후 좌우 반전과 함께 연격 구간(chainHits 타격) 시작, 구간 중 타격마다 즉시 반전하고
+//   구간이 끝나는 타격에서 원래 형태로 돌아온다. 강습 예습(쌍두 사냥개)은 발동 타격에서 반전한 뒤 이어지는 chainHits 타격도 반전.
+//   연격 구간 타격은 기믹 타격 횟수에 세지 않으며, 페이즈 전환 시 구간이 끝난다 (2026-12-12 사용자 선택).
 //   타격 횟수는 페이즈가 바뀌어도 보스전 전체로 누적한다 (페이즈를 넘기는 타격 포함, 2026-12-12 사용자 결정).
 //   페이즈를 넘기는 타격에서 조건이 차면 페이즈 전환 연출이 끝난 직후 발동한다.
 //   예고 중에는 몬스터 필드가 연출로 가려지므로 입력 잠금 + 밧줄·스테이지·홀딩 타이머 정지 (2026-12-12 사용자 결정).
@@ -66,6 +72,18 @@
     return out;
   }
 
+  // 후보 궤적 목록에서 cur를 table로 변환한 궤적의 인덱스 (없으면 0, 기믹 발동 시에만 호출)
+  function findXformed(list, cur, table) {
+    for (var k = 0; k < list.length; k++) {
+      var ok = list[k].length === cur.length;
+      for (var i = 0; ok && i < cur.length; i++) {
+        if (list[k][i] !== table[cur[i]]) ok = false;
+      }
+      if (ok) return k;
+    }
+    return 0;
+  }
+
   // 웨이브 몬스터 종류
   var KIND_NORMAL = 0;
   var KIND_ELITE = 1;    // 중갑 또는 암살
@@ -107,7 +125,7 @@
     for (var si = 0; si < stages.length; si++) {
       for (var ki = 0; ki < KINDS.length; ki++) {
         var md = stages[si][KINDS[ki]];
-        if (!md.formation || !md.gimmick || !POF.FormationGen.XFORMS[md.gimmick.type]) continue;
+        if (!md.formation || !md.gimmick || !POF.FormationGen.GIMMICK_XFORMS[md.gimmick.type]) continue;
         var gkey = md.formation + ':' + md.gimmick.type;
         if (!this.formationProfiles[gkey]) {
           this.formationProfiles[gkey] = POF.FormationGen.createProfile(fcfg[md.formation], md.gimmick.type);
@@ -115,27 +133,31 @@
       }
     }
 
-    // 보스 기믹 변환 궤적 (로드 시 1회). [보스][페이즈] = 변환된 노드 배열 (기믹 없으면 null)
+    // 보스 기믹 변환 궤적 (로드 시 1회). [보스][페이즈][변환표] = 변환된 노드 배열 (기믹 없으면 [보스][페이즈] = null)
+    // _bossXformNames[보스] = 기믹의 변환표 이름 목록 (좌우 반전 1개 / 90° 회전은 시계·반시계 2개, 모양 변환 없으면 null)
     this._bossXform = [];
+    this._bossXformNames = [];
     for (var b = 0; b < bosses.length; b++) {
       var gm = bosses[b].gimmick;
+      var names = gm ? POF.FormationGen.GIMMICK_XFORMS[gm.type] : null;
+      // 모양 변환이 아닌 기믹 (측면 강습 등)
+      if (gm && !names && gm.type !== 'sideAssault') throw new Error('StageCombat: 알 수 없는 보스 기믹 ' + gm.type);
+      this._bossXformNames.push(names || null);
       var arr = [];
       for (var p = 0; p < bosses[b].phases.length; p++) {
-        if (!gm) {
-          arr.push(null);
-          continue;
-        }
-        var table = POF.FormationGen.XFORMS[gm.type];
-        if (!table) {
-          // 모양 변환이 아닌 기믹 (측면 강습 등)
-          if (gm.type !== 'sideAssault') throw new Error('StageCombat: 알 수 없는 보스 기믹 ' + gm.type);
+        if (!names) {
           arr.push(null);
           continue;
         }
         var src = bosses[b].phases[p].nodes;
-        var dst = [];
-        for (var q = 0; q < src.length; q++) dst.push(table[src[q]]);
-        arr.push(dst);
+        var perTable = [];
+        for (var t = 0; t < names.length; t++) {
+          var table = POF.FormationGen.XFORMS[names[t]];
+          var dst = [];
+          for (var q = 0; q < src.length; q++) dst.push(table[src[q]]);
+          perTable.push(dst);
+        }
+        arr.push(perTable);
       }
       this._bossXform.push(arr);
     }
@@ -149,6 +171,22 @@
         sarr.push(bosses[b].shift ? buildShifts(bosses[b].phases[p].nodes) : null);
       }
       this._bossShift.push(sarr);
+    }
+    // 기믹 변환 궤적의 평행이동 후보. [보스][페이즈][변환표] (shift 또는 모양 변환 기믹이 없으면 [보스][페이즈] = null)
+    // 변환은 3x3 중심 기준이므로 "원래 위치 + 평행이동"을 변환한 궤적도 이 후보 안에 들어 있다.
+    this._bossShiftX = [];
+    for (b = 0; b < bosses.length; b++) {
+      var xarr = [];
+      for (p = 0; p < bosses[b].phases.length; p++) {
+        if (!bosses[b].shift || !this._bossXform[b][p]) {
+          xarr.push(null);
+          continue;
+        }
+        var xs = [];
+        for (t = 0; t < this._bossXform[b][p].length; t++) xs.push(buildShifts(this._bossXform[b][p][t]));
+        xarr.push(xs);
+      }
+      this._bossShiftX.push(xarr);
     }
 
     var mix = this.stageCfg.waveMix;
@@ -185,6 +223,8 @@
     this.strikeNode = 0;     // 타격 시작 노드 (홀딩 연타 시 재사용)
     this.directTimer = 0;    // 보스 등장 / 페이즈 전환 연출 경과 시간
     this.bossXformed = false; // 보스 형태 변환 기믹 적용 중 (좌우 반전 등)
+    this.bossXformIndex = -1; // 적용 중인 변환표 인덱스 (_bossXformNames 기준, 90° 회전: 0 시계 / 1 반시계)
+    this.chainLeft = 0;       // 반전 연격(flipChain) 구간의 남은 타격 수 (0: 구간 아님)
     this.gimmickHits = 0;     // 현재 페이즈에서 기믹 발동 후 누적 타격 수
     this.gimmickWarn = -1;    // 기믹 예고 경과 시간 (-1: 예고 없음)
     this.gimmickPending = false; // 페이즈 전환 연출 후 발동할 기믹
@@ -283,7 +323,7 @@
     this.gimmick = this.def.gimmick || null;
     this.profile = null;
     if (this.kind !== KIND_BOSS && this.def.formation) {
-      var xformGimmick = this.gimmick && POF.FormationGen.XFORMS[this.gimmick.type];
+      var xformGimmick = this.gimmick && POF.FormationGen.GIMMICK_XFORMS[this.gimmick.type];
       this.profile = this.formationProfiles[xformGimmick ? this.def.formation + ':' + this.gimmick.type : this.def.formation];
     }
     if (this.kind === KIND_BOSS) {
@@ -330,9 +370,13 @@
     this.posRow = (idx / cols) | 0;
   };
 
-  // 현재 보스 페이즈의 평행이동 후보 (없으면 null)
+  // 현재 보스 페이즈의 평행이동 후보 (없으면 null). 형태 변환 기믹 적용 중이면 변환된 궤적의 후보
   StageCombat.prototype._shifts = function () {
     if (this.kind !== KIND_BOSS) return null;
+    if (this.bossXformed) {
+      var xs = this._bossShiftX[this.stageIndex][this.phaseIndex];
+      return xs ? xs[this.bossXformIndex] : null;
+    }
     return this._bossShift[this.stageIndex][this.phaseIndex];
   };
 
@@ -418,9 +462,9 @@
   StageCombat.prototype.basePattern = function () {
     if (!this.def) return null;
     if (this.kind === KIND_BOSS) {
-      if (this.bossXformed) return this._bossXform[this.stageIndex][this.phaseIndex];
       var sh = this._shifts();
       if (sh) return sh.nodes[this.shiftIndex];
+      if (this.bossXformed) return this._bossXform[this.stageIndex][this.phaseIndex][this.bossXformIndex];
       return this.def.phases[this.phaseIndex].nodes;
     }
     if (this.profile) return this.profile.sets[this.formIndex];
@@ -437,6 +481,8 @@
 
   StageCombat.prototype._resetGimmick = function () {
     this.bossXformed = false;
+    this.bossXformIndex = -1;
+    this.chainLeft = 0;
     this.gimmickHits = 0;
     this.gimmickWarn = -1;
     this.gimmickPending = false;
@@ -651,6 +697,8 @@
         this.shiftIndex = 0;
         // 새 페이즈는 원래 형태로 시작. 기믹 타격 횟수는 누적 유지하며, 이 타격도 센다 (조건 충족 시 연출 후 발동)
         this.bossXformed = false;
+        this.bossXformIndex = -1;
+        this.chainLeft = 0;
         this.gimmickWarn = -1;
         this.gimmickPending = this._addGimmickHit();
         // 모양이 강제로 바뀌므로 대비할 시간을 주도록 밧줄 공격 타이머 초기화 (2026-12-12 사용자 결정)
@@ -659,6 +707,8 @@
         this.state = STATE_PHASE;
         this.directTimer = 0;
         this.bus.emit(E.MONSTER_PATTERN, phase);
+      } else if (this.chainLeft > 0) {
+        this._chainHit();
       } else {
         this._countGimmickHit();
       }
@@ -667,10 +717,34 @@
         if (this._shifts()) this._placeBossShift(true);
         else this._placeRandom(this.posRow * (this.stage.grid.cols - 2) + this.posCol);
       }
+    } else if (this.chainLeft > 0) {
+      this._chainHit();
     } else if (!this._countGimmickHit()) {
       // 기믹이 발동한 타격에서는 대형 재추첨을 건너뛴다 (반전만 보여주기)
       this._rollForm();
     }
+  };
+
+  // 반전 연격 구간의 타격 (flipChain): 타격마다 좌우 반전, 기믹 타격 횟수는 세지 않는다.
+  // 보스: 구간이 끝나는 타격에서 원래 형태로 돌아온다. 무리: 남은 횟수만큼 반전 대형으로 즉시 이동한다.
+  StageCombat.prototype._chainHit = function () {
+    this.chainLeft--;
+    if (this.kind === KIND_BOSS) {
+      if (this.chainLeft > 0 || this.bossXformed) this._toggleBossXform();
+      this.bus.emit(E.MONSTER_PATTERN, this.phaseIndex);
+      return;
+    }
+    this._swarmXform();
+  };
+
+  // 무리: 변환된 대형으로 즉시 이동 (밧줄 유지, 일반 대형 변화와 같은 규칙). 변환표가 여럿이면(90° 회전) 무작위
+  StageCombat.prototype._swarmXform = function () {
+    var maps = this.profile.xformMaps;
+    var mi = maps.length > 1 ? (this.random() * maps.length) | 0 : 0;
+    this.formIndex = maps[mi][this.formIndex];
+    this.formStreak = 0;
+    this.bus.emit(E.SWARM_GIMMICK);
+    this.bus.emit(E.MONSTER_PATTERN, this.formIndex);
   };
 
   // 기믹 타격 누적: everyHits(보스는 현재 페이즈 값, 무리는 숫자)에 도달하면 true (횟수는 0으로)
@@ -701,11 +775,9 @@
       return;
     }
     if (this.kind !== KIND_BOSS) {
-      // 무리: 변환된 대형으로 즉시 이동 (밧줄 유지, 일반 대형 변화와 같은 규칙)
-      this.formIndex = this.profile.xformMap[this.formIndex];
-      this.formStreak = 0;
-      this.bus.emit(E.SWARM_GIMMICK);
-      this.bus.emit(E.MONSTER_PATTERN, this.formIndex);
+      this._swarmXform();
+      // 반전 연격(flipChain): 발동 후 chainHits 타격 동안 타격마다 다시 반전
+      if (gm.type === 'flipChain') this.chainLeft = gm.chainHits;
       return;
     }
     this.gimmickWarn = 0;
@@ -761,13 +833,36 @@
     this.bus.emit(E.MONSTER_PATTERN, this.kind === KIND_BOSS ? this.phaseIndex : this.formIndex);
   };
 
-  // 보스 예고 종료: 형태 변환 적용 (좌우 반전은 다시 발동하면 원래대로 돌아온다)
+  // 보스 예고 종료: 형태 변환 적용. 변환된 상태에서 다시 발동하면 원래대로 돌아온다
+  // (좌우 반전 토글 / 90° 회전은 원래 형태에서 좌·우 무작위, 회전 상태에서는 역회전으로 복귀 — 180° 없음)
+  // 평행이동 배치 중이면 화면의 궤적을 3x3 중심 기준으로 변환한 위치를 이어서 쓴다 (프레임 위치 유지).
+  // 반전 연격(flipChain)은 반전과 함께 연격 구간(chainHits 타격)을 시작한다.
   StageCombat.prototype._applyGimmick = function () {
     this.gimmickWarn = -1;
-    this.bossXformed = !this.bossXformed;
+    this._toggleBossXform();
+    if (this.gimmick.type === 'flipChain') this.chainLeft = this.gimmick.chainHits;
     // 모양이 강제로 바뀌므로 대비할 시간을 주도록 밧줄 공격 타이머 초기화 (2026-12-12 사용자 결정)
     this.ringTimer = this.ringMax;
     this.bus.emit(E.MONSTER_PATTERN, this.phaseIndex);
+  };
+
+  // 보스 형태 변환 토글 (원래 형태 <-> 변환 형태). 평행이동 배치 중이면 화면의 궤적을 변환한 위치를 이어서 쓴다.
+  StageCombat.prototype._toggleBossXform = function () {
+    var names = this._bossXformNames[this.stageIndex];
+    var cur = this.basePattern();
+    var name;
+    if (this.bossXformed) {
+      name = POF.FormationGen.XFORM_INVERSE[names[this.bossXformIndex]];
+      this.bossXformed = false;
+      this.bossXformIndex = -1;
+    } else {
+      var xi = names.length > 1 ? (this.random() * names.length) | 0 : 0;
+      name = names[xi];
+      this.bossXformed = true;
+      this.bossXformIndex = xi;
+    }
+    var sh = this._shifts();
+    if (sh) this.shiftIndex = findXformed(sh.nodes, cur, POF.FormationGen.XFORMS[name]);
   };
 
   // 피격 시 폼 모핑 추첨 (Soft Pity): 연속 유지 횟수가 늘수록 유지 확률 감소

@@ -9,7 +9,22 @@
 
   // 형태 변환 기믹 노드 변환표 (인덱스 = 노드 번호, 숫자패드 배치). 보스 궤적과 무리 대형이 함께 쓴다.
   var XFORMS = {
-    flipH: [0, 3, 2, 1, 6, 5, 4, 9, 8, 7] // 좌우 반전: 1<->3, 4<->6, 7<->9
+    flipH: [0, 3, 2, 1, 6, 5, 4, 9, 8, 7], // 좌우 반전: 1<->3, 4<->6, 7<->9
+    rotCW: [0, 7, 4, 1, 8, 5, 2, 9, 6, 3],  // 화면 기준 시계 방향 90° 회전: 7->9->3->1->7, 8->6->2->4->8
+    rotCCW: [0, 3, 6, 9, 2, 5, 8, 1, 4, 7]  // 반시계 방향 90° 회전 (rotCW의 역변환)
+  };
+
+  // 기믹 종류별 변환표 이름 목록 (발동 시 하나를 고른다) / 변환표별 역변환 (원래 형태로 되돌릴 때)
+  // rotate90: 좌/우 90° 중 무작위 (180°는 정/역방향 대칭 무효화 때문에 쓰지 않는다, 기획서 6.3)
+  var GIMMICK_XFORMS = {
+    flipH: ['flipH'],
+    flipChain: ['flipH'], // 반전 연격: 좌우 반전을 여러 타격에 걸쳐 연속으로 (4스테이지)
+    rotate90: ['rotCW', 'rotCCW']
+  };
+  var XFORM_INVERSE = {
+    flipH: 'flipH',
+    rotCW: 'rotCCW',
+    rotCCW: 'rotCW'
   };
 
   function col(n) { return (n - 1) % 3; }
@@ -205,15 +220,17 @@
   // 대형 프로필 생성 (로드 시 1회). shapes 목록의 어느 종류에도 맞지 않는 대형은 프로필에서 제외된다.
   // cfg: { size, stayProb: [...], shapes: [{ shape, label, weight }, ...], exclude: [모양, ...] (선택) }
   //   exclude에 적힌 모양에 맞는 대형은 제외한다 (예: 강습·암살에서 중갑 전용 네모 제외)
-  // xform: 기믹 변환 이름 (선택, 예: 'flipH'). 주면 변환해도 같은 대칭 대형을 제외하고 (기획서 6.4)
-  //   profile.xformMap[sets 인덱스] = 변환된 대형의 sets 인덱스를 만든다.
+  // xform: 기믹 종류 이름 (선택, GIMMICK_XFORMS 키, 예: 'flipH' / 'rotate90'). 주면 변환표 중 하나라도 변환해도 같은
+  //   대칭 대형을 제외하고 (기획서 6.4) profile.xformMaps[변환표][sets 인덱스] = 변환된 대형의 sets 인덱스를 만든다.
+  //   profile.xformMap은 첫 변환표의 대응표 (변환표가 1개인 좌우 반전용).
   // 반환: { sets, setShape, pools(종류별 sets 인덱스 목록), weights, labels, stayProb }
   function createProfile(cfg, xform) {
     var shapes = cfg.shapes;
-    var table = null;
+    var tables = [];
     if (xform) {
-      table = XFORMS[xform];
-      if (!table) throw new Error('FormationGen: 알 수 없는 기믹 변환 ' + xform);
+      var names = GIMMICK_XFORMS[xform];
+      if (!names) throw new Error('FormationGen: 알 수 없는 기믹 변환 ' + xform);
+      for (var t = 0; t < names.length; t++) tables.push(XFORMS[names[t]]);
     }
     var excludes = cfg.exclude || [];
     var all = enumerate(cfg.size);
@@ -240,7 +257,9 @@
       for (i = 0; i < excludes.length; i++) {
         if (CLASSIFIERS[excludes[i]](all[s])) excluded = true;
       }
-      if (table && setKey(transform(all[s], table)) === setKey(all[s])) excluded = true; // 대칭 대형
+      for (i = 0; i < tables.length; i++) {
+        if (setKey(transform(all[s], tables[i])) === setKey(all[s])) excluded = true; // 대칭 대형
+      }
       if (excluded) continue;
       for (i = 0; i < shapes.length; i++) {
         if (CLASSIFIERS[shapes[i].shape](all[s])) {
@@ -252,15 +271,21 @@
       }
     }
     profile.xformMap = null;
-    if (table) {
+    profile.xformMaps = null;
+    if (tables.length > 0) {
       var index = {};
       for (s = 0; s < profile.sets.length; s++) index[setKey(profile.sets[s])] = s;
-      profile.xformMap = new Int16Array(profile.sets.length);
-      for (s = 0; s < profile.sets.length; s++) {
-        var to = index[setKey(transform(profile.sets[s], table))];
-        if (to === undefined) throw new Error('FormationGen: 변환된 대형이 프로필에 없음 ' + profile.sets[s].join('-'));
-        profile.xformMap[s] = to;
+      profile.xformMaps = [];
+      for (i = 0; i < tables.length; i++) {
+        var map = new Int16Array(profile.sets.length);
+        for (s = 0; s < profile.sets.length; s++) {
+          var to = index[setKey(transform(profile.sets[s], tables[i]))];
+          if (to === undefined) throw new Error('FormationGen: 변환된 대형이 프로필에 없음 ' + profile.sets[s].join('-'));
+          map[s] = to;
+        }
+        profile.xformMaps.push(map);
       }
+      profile.xformMap = profile.xformMaps[0];
     }
     return profile;
   }
@@ -316,6 +341,8 @@
 
   POF.FormationGen = {
     XFORMS: XFORMS,
+    GIMMICK_XFORMS: GIMMICK_XFORMS,
+    XFORM_INVERSE: XFORM_INVERSE,
     connectable: connectable,
     enumerate: enumerate,
     createProfile: createProfile,

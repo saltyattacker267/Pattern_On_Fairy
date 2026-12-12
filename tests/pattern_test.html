@@ -450,8 +450,8 @@
       c.update(cfg.strikeSec);
     }
     check('기믹: P3 ㄷ자도 2타마다 반전 예고', golemP3.length === 7 && c.gimmickWarnTime() === 0);
-    c = bossCombat(2);
-    check('기믹: 기믹 미정의 보스(스파이더 퀸)는 없음', c.gimmickType() === '');
+    c = bossCombat(4);
+    check('기믹: 기믹 미정의 보스(아케인 오버로드)는 없음', c.gimmickType() === '');
     // 페이즈가 바뀌지 않도록 매 타격 전 HP를 되돌리며 4타
     c = bossCombat(0);
     for (gh = 0; gh < 4; gh++) {
@@ -498,14 +498,162 @@
     check('강습 기믹: 기믹 변환 이벤트 1회 (고속 이동·잔상 연출용)', swarmGimEvt === 1);
     check('강습 기믹: 반전 직후 바로 입력 가능', c.judgeStroke(c.currentPattern(), 5) === SC.STROKE_HIT);
     var assaultGimOk = true;
-    for (si = 2; si < stages.length; si++) {
+    for (si = 4; si < stages.length; si++) {
       c = newCombat(si);
       spawnKind(c, SC.KIND_ASSAULT);
       if (c.gimmickType() !== '') assaultGimOk = false;
     }
     c = newCombat(0);
     spawnKind(c, SC.KIND_NORMAL);
-    check('강습 기믹: 3~5스테이지 강습·일반 몬스터는 아직 기믹 없음', assaultGimOk && c.gimmickType() === '');
+    check('강습 기믹: 5스테이지 강습·일반 몬스터는 아직 기믹 없음', assaultGimOk && c.gimmickType() === '');
+
+    // 7-0-1b. 스파이더 퀸 90° 회전 (스테이지 3, 전 페이즈 3타마다, 좌/우 무작위, 회전 상태에서 재발동 시 원래 형태)
+    c = bossCombat(2);
+    check('회전: 스파이더 퀸 기믹 종류 rotate90', c.gimmickType() === 'rotate90');
+    function spHits(c2, n, hp) {
+      for (var k = 0; k < n; k++) {
+        c2.hp = hp;
+        var pt = c2.currentPattern();
+        c2.judgeStroke(pt, pt.length);
+        c2.cancelHold();
+        c2.update(cfg.strikeSec);
+      }
+    }
+    spHits(c, 2, 12.0);
+    check('회전: 2타 후 예고 없음', c.gimmickWarnTime() === -1);
+    spHits(c, 1, 12.0);
+    check('회전: 3타 후 예고 시작', c.gimmickWarnTime() === 0 && c.phaseIndex === 0);
+    queueRandom(c, [0]);
+    c.update(gwarn);
+    check('회전: 예고 후 시계 방향 90° (독니 1-5-9 -> 7-5-3), 밧줄 초기화', c.bossXformed && c.bossXformIndex === 0 &&
+      c.currentPattern().join('-') === '7-5-3' && approx(c.ringTimer, c.ringMax));
+    check('회전: 회전 후 원래 궤적은 경로 이탈', c.judgeStroke([1, 5], 2) === SC.STROKE_MISS);
+    spHits(c, 3, 12.0);
+    queueRandom(c, [0.99]);
+    c.update(gwarn);
+    check('회전: 회전 상태에서 재발동 시 원래 형태로 복귀 (180° 없음)', !c.bossXformed && c.bossXformIndex === -1 &&
+      c.currentPattern().join('-') === '1-5-9');
+    spHits(c, 3, 12.0);
+    queueRandom(c, [0.99]);
+    c.update(gwarn);
+    check('회전: 반시계 방향 90° (1-5-9 -> 3-5-7)', c.bossXformed && c.bossXformIndex === 1 && c.currentPattern().join('-') === '3-5-7');
+    // 평행이동 배치 + 회전: P2 다리를 위로 민 7-8-9-6-5를 시계 방향으로 돌리면 9-6-3-2-5 (회전된 원래 궤적 8-5-2-1-4의 오른쪽 1칸)
+    c = bossCombat(2);
+    c.hp = 7.0;
+    c.phaseIndex = 1;
+    c.shiftIndex = -1;
+    c._bossShift[2][1].nodes.forEach(function (n, k) { if (n.join('-') === '7-8-9-6-5') c.shiftIndex = k; });
+    check('회전+평행이동: 위로 민 다리 7-8-9-6-5 배치', c.currentPattern().join('-') === '7-8-9-6-5' && c.bossShiftRow() === -1);
+    queueRandom(c, [0]);
+    c._applyGimmick();
+    check('회전+평행이동: 화면의 궤적을 3x3 중심 기준 회전 (9-6-3-2-5, 오프셋 오른쪽 1칸)',
+      c.currentPattern().join('-') === '9-6-3-2-5' && c.bossShiftCol() === 1 && c.bossShiftRow() === 0);
+    var spPos = c.posCol;
+    c.random = Math.random;
+    var spRotOk = true;
+    for (gh = 0; gh < 10; gh++) {
+      c.hp = 7.0;
+      c.gimmickHits = 0;
+      spHits(c, 1, 7.0);
+      var curKey = c.currentPattern().join('-');
+      if (!c.bossXformed || !c._bossShiftX[2][1][0].nodes.some(function (n) { return n.join('-') === curKey; })) spRotOk = false;
+    }
+    check('회전+평행이동: 회전 중 피격 이동은 회전된 궤적의 평행이동 후보에서 선택', spRotOk && c.phaseIndex === 1);
+    queueRandom(c, [0]);
+    var spBefore = c.currentPattern().slice();
+    c._applyGimmick();
+    var ccw = POF.FormationGen.XFORMS.rotCCW;
+    check('회전+평행이동: 복귀 시 역회전 위치', !c.bossXformed &&
+      c.currentPattern().join('-') === spBefore.map(function (n) { return ccw[n]; }).join('-'));
+    check('회전: 1~2스테이지 보스 데이터에 변환 후보 영향 없음', c._bossShiftX[0][0] === null && c._bossShiftX[1][0] === null &&
+      c._bossXform[0][0].length === 1);
+
+    // 7-0-1d. 키메라 비스트 반전 연격 (스테이지 4, 3타마다 예고 후 반전 + 연격 3타: 타격마다 반전, 마지막 타격에서 원래 형태)
+    c = bossCombat(3);
+    check('반전 연격: 키메라 기믹 flipChain, 도약 이동 표시', c.gimmickType() === 'flipChain' && bosses[3].leap === true);
+    var flipT = POF.FormationGen.XFORMS.flipH;
+    function inList(list, nodes) {
+      var key = nodes.join('-');
+      return list.some(function (n) { return n.join('-') === key; });
+    }
+    spHits(c, 3, 18.0);
+    check('반전 연격: 3타 후 예고 시작', c.gimmickWarnTime() === 0 && c.chainLeft === 0);
+    var chBefore = c.currentPattern().slice();
+    c.update(gwarn);
+    check('반전 연격: 예고 후 화면 궤적 좌우 반전 + 연격 구간 3타 + 밧줄 초기화', c.bossXformed && c.chainLeft === 3 &&
+      c.currentPattern().join('-') === chBefore.map(function (n) { return flipT[n]; }).join('-') && approx(c.ringTimer, c.ringMax));
+    spHits(c, 1, 18.0);
+    check('반전 연격: 연격 1타 -> 원래 형태 (예고 없음)', !c.bossXformed && c.chainLeft === 2 && c.gimmickWarnTime() === -1 &&
+      inList(c._bossShift[3][0].nodes, c.currentPattern()));
+    spHits(c, 1, 18.0);
+    check('반전 연격: 연격 2타 -> 다시 반전', c.bossXformed && c.chainLeft === 1 && inList(c._bossShiftX[3][0][0].nodes, c.currentPattern()));
+    spHits(c, 1, 18.0);
+    check('반전 연격: 연격 3타 -> 구간 종료, 원래 형태, 연격 타격은 기믹 횟수에 안 셈', !c.bossXformed && c.chainLeft === 0 &&
+      c.gimmickHits === 0 && c.gimmickWarnTime() === -1);
+    spHits(c, 2, 18.0);
+    check('반전 연격: 구간 후 2타는 예고 없음', c.gimmickWarnTime() === -1);
+    spHits(c, 1, 18.0);
+    check('반전 연격: 구간 후 3타째 다시 예고', c.gimmickWarnTime() === 0);
+    c.update(gwarn);
+    spHits(c, 1, 12.5);
+    check('반전 연격: 페이즈 전환 시 연격 구간 종료, 원래 형태', c.phaseIndex === 1 && c.chainLeft === 0 && !c.bossXformed);
+
+    // 7-0-1e. 쌍두 사냥개 (스테이지 4 강습) 반전 연격 예습: 2타째 반전 + 이어지는 2타도 타격마다 반전
+    c = newCombat(3);
+    queueRandom(c, [0, 0]);
+    spawnKind(c, SC.KIND_ASSAULT);
+    ap = c.profile;
+    check('강습 반전 연격: 좌우 대칭 대형 제외 프로필', c.gimmickType() === 'flipChain' && c.profile === c.formationProfiles['assault:flipChain'] &&
+      ap.xformMaps.length === 1);
+    var hf0 = c.formIndex;
+    function houndHit(c2, rnd) {
+      queueRandom(c2, rnd);
+      c2.judgeStroke(c2.currentPattern(), 5);
+      c2.cancelHold();
+      c2.update(cfg.strikeSec);
+    }
+    houndHit(c, [0.1]);
+    check('강습 반전 연격: 1타 후 유지', c.formIndex === hf0);
+    houndHit(c, []);
+    check('강습 반전 연격: 2타 -> 반전 대형, 연격 2타 남음', c.formIndex === ap.xformMap[hf0] && c.chainLeft === 2);
+    houndHit(c, []);
+    check('강습 반전 연격: 연격 1타 -> 다시 반전 (원래 대형)', c.formIndex === hf0 && c.chainLeft === 1);
+    houndHit(c, []);
+    check('강습 반전 연격: 연격 2타 -> 반전, 구간 종료', c.formIndex === ap.xformMap[hf0] && c.chainLeft === 0 && c.gimmickHits === 0);
+    var hfEnd = c.formIndex;
+    houndHit(c, [0.99, 0, 0]);
+    check('강습 반전 연격: 구간 후에는 일반 대형 재추첨', c.formIndex !== hfEnd && c.gimmickHits === 1);
+
+    // 7-0-1c. 늪 도약거미 (스테이지 3 강습) 90° 회전 예습: 2타마다 좌/우 무작위 회전 대형으로 즉시 이동
+    function rotKey(set, name) {
+      var t = POF.FormationGen.XFORMS[name];
+      return set.map(function (n) { return t[n]; }).sort().join(',');
+    }
+    c = newCombat(2);
+    queueRandom(c, [0, 0]);
+    spawnKind(c, SC.KIND_ASSAULT);
+    ap = c.profile;
+    var rotOk = !!ap.xformMaps && ap.xformMaps.length === 2;
+    for (gh = 0; rotOk && gh < ap.sets.length; gh++) {
+      var own = ap.sets[gh].slice().sort().join(',');
+      if (rotKey(ap.sets[gh], 'rotCW') === own) rotOk = false;
+      if (rotKey(ap.sets[gh], 'rotCW') !== ap.sets[ap.xformMaps[0][gh]].slice().sort().join(',')) rotOk = false;
+      if (rotKey(ap.sets[gh], 'rotCCW') !== ap.sets[ap.xformMaps[1][gh]].slice().sort().join(',')) rotOk = false;
+    }
+    check('강습 회전: 90° 대칭 대형 제외 + 시계/반시계 대응표 일치', c.gimmickType() === 'rotate90' && rotOk &&
+      c.profile === c.formationProfiles['assault:rotate90']);
+    var rf0 = c.formIndex;
+    queueRandom(c, [0.1]);
+    c.judgeStroke(c.currentPattern(), 5);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('강습 회전: 1타 후 변화 없음', c.formIndex === rf0);
+    queueRandom(c, [0.99]);
+    c.judgeStroke(c.currentPattern(), 5);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('강습 회전: 2타 후 즉시 반시계 회전 대형 (예고 없음)', c.gimmickWarnTime() === -1 && c.formIndex === ap.xformMaps[1][rf0] &&
+      rotKey(ap.sets[rf0], 'rotCCW') === c.currentPattern().slice().sort().join(','));
 
     // 7-0-2. 측면 강습 + 발톱 방어 (스테이지 2 스톰 와이번, 4x3 그리드: 위치 0 / 1)
     var sa = bcfg.sideAssault;

@@ -84,6 +84,7 @@
     this.bossNameText = '';
     this.bossTitleText = '';
     this._flipDisp = 1;        // 보스 이미지 가로 배율 표시값 (-1: 좌우 반전, 보간)
+    this._rotDisp = 0;         // 보스 이미지 회전 표시값 (90° 단위, +1: 시계 방향 / -1: 반시계 방향, 보간)
     this._bossSwayX = 0;       // 기믹 예고 흔들림 오프셋
     this._heroImg = null;
     this._heroW = 0;
@@ -162,6 +163,7 @@
         self.bossNameText = combat.boss.name;
         self.bossTitleText = combat.boss.title || '';
         self._flipDisp = 1;
+        self._rotDisp = 0;
       }
       self.patternColor = combat.isBoss() ? '' : GRADE_COLORS[combat.def.grade];
       // 등장 위치는 보간 없이 즉시 배치
@@ -261,12 +263,16 @@
       this._frameDash = false;
     }
     if (this._moveT < 1) {
-      this._moveT += this.moveSec > 0 ? realDt / this.moveSec : 1;
+      // 도약 보스(키메라)는 더 긴 시간 동안 포물선으로 뛰어 이동한다
+      var leap = combat.isBoss() && combat.boss.leap && !this._dashing ? this.bossCfg.leap : null;
+      var msec = leap ? leap.sec : this.moveSec;
+      this._moveT += msec > 0 ? realDt / msec : 1;
       if (this._moveT > 1) this._moveT = 1;
       var t = this._moveT;
-      var e = t * (2 - t); // ease-out
+      var e = leap ? t : t * (2 - t); // 도약: 등속 + 포물선 높이 / 미끄러짐: ease-out
       this._dispCol = this._fromCol + (this._toCol - this._fromCol) * e;
       this._dispRow = this._fromRow + (this._toRow - this._fromRow) * e;
+      if (leap) this._dispRow -= Math.sin(Math.PI * t) * leap.height;
       // 무리 측면 강습 돌진: 지나간 프레임 위치에 잔상을 찍는다
       if (this._dashing) {
         var g = this._fgHead;
@@ -381,10 +387,15 @@
     var warnT = combat.gimmickWarnTime();
     this._bossSwayX = 0;
     if (combat.isBoss()) {
-      var flipTarget = combat.bossXformed && combat.gimmickType() === 'flipH' ? -1 : 1;
+      var gtype = combat.gimmickType();
+      var flipTarget = combat.bossXformed && (gtype === 'flipH' || gtype === 'flipChain') ? -1 : 1;
       var fstep = bc.gimmickFlipSec > 0 ? realDt * 2 / bc.gimmickFlipSec : 2;
       if (this._flipDisp < flipTarget) this._flipDisp = Math.min(flipTarget, this._flipDisp + fstep);
       else if (this._flipDisp > flipTarget) this._flipDisp = Math.max(flipTarget, this._flipDisp - fstep);
+      // 90° 회전 기믹: 변환표 0 = 시계 방향(+1), 1 = 반시계 방향(-1). 반전과 같은 연출 시간으로 돌아간다
+      var rotTarget = combat.bossXformed && combat.gimmickType() === 'rotate90' ? (combat.bossXformIndex === 0 ? 1 : -1) : 0;
+      if (this._rotDisp < rotTarget) this._rotDisp = Math.min(rotTarget, this._rotDisp + fstep);
+      else if (this._rotDisp > rotTarget) this._rotDisp = Math.max(rotTarget, this._rotDisp - fstep);
       if (warnT >= 0) {
         // 무게 중심을 반대쪽으로 옮기듯 기울며 점점 크게 흔들린다
         var wk = clamp01(warnT / bc.gimmickWarnSec);
@@ -644,7 +655,8 @@
 
   // 보스 페이즈 일러스트 (3x3 칸 크기). 파일이 없으면 [임시] 반투명 무지개 궤적 선.
   // scale: 3x3 프레임 중심 기준 확대 배율, alpha: 투명도 (등장 연출용, 평소 1 / 1)
-  // 좌우 반전 기믹은 _flipDisp(가로 배율)로 이미지를 뒤집고, 예고 중에는 _bossSwayX만큼 흔든다.
+  // 좌우 반전 기믹은 _flipDisp(가로 배율)로 이미지를 뒤집고, 90° 회전 기믹은 _rotDisp만큼 이미지 중심 기준으로 돌린다.
+  // 예고 중에는 _bossSwayX만큼 흔든다.
   FieldRenderer.prototype._drawBossBody = function (ctx, cell, scale, alpha) {
     var combat = this.combat;
     var grid = this.grid;
@@ -657,6 +669,8 @@
       var shX = combat.bossShiftCol() * (grid.x[2] - grid.x[1]);
       var shY = combat.bossShiftRow() * (grid.y[1] - grid.y[4]);
       ctx.translate(grid.cx + this._bossSwayX + shX, grid.cy + shY);
+      // 회전된 궤적의 평행이동 오프셋은 회전된 원래 궤적 기준이므로, 밀어 그린 뒤 그림 중심에서 회전한다
+      if (this._rotDisp !== 0) ctx.rotate(this._rotDisp * Math.PI / 2);
       ctx.scale(scale * this._flipDisp, scale);
       ctx.drawImage(img, -s / 2, -s / 2, s, s);
       ctx.restore();
@@ -664,11 +678,15 @@
       return;
     }
     // [임시] 궤적 선은 이미 변환된 노드로 그리므로 반전 시 가로 배율의 크기만 써서 뒤집히는 느낌만 준다
+    // 회전도 남은 보간량(표시값 - 목표값)만큼만 돌려, 연출이 끝나면 변환된 노드 위치와 일치한다
     var sx = scale * Math.abs(this._flipDisp);
-    var scaled = sx !== 1 || scale !== 1 || this._bossSwayX !== 0;
+    var rotTarget = combat.bossXformed && combat.gimmickType() === 'rotate90' ? (combat.bossXformIndex === 0 ? 1 : -1) : 0;
+    var rotLeft = this._rotDisp - rotTarget;
+    var scaled = sx !== 1 || scale !== 1 || this._bossSwayX !== 0 || rotLeft !== 0;
     if (scaled) {
       ctx.save();
       ctx.translate(grid.cx + this._bossSwayX, grid.cy);
+      if (rotLeft !== 0) ctx.rotate(rotLeft * Math.PI / 2);
       ctx.scale(sx, scale);
       ctx.translate(-grid.cx, -grid.cy);
     }

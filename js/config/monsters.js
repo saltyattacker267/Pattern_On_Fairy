@@ -58,7 +58,9 @@
         },
         assault: {
           id: 'bog_jumper', name: '늪 도약거미', grade: 'assault', maxHp: 3.5,
-          formation: 'assault'
+          formation: 'assault',
+          // 스파이더 퀸 90° 회전 예습: 2타마다 현재 대형을 좌/우 90° 무작위 회전 위치로 즉시 이동 [임시값]
+          gimmick: { type: 'rotate90', everyHits: 2 }
         }
       },
       {
@@ -73,7 +75,9 @@
         },
         assault: {
           id: 'twin_hound', name: '쌍두 사냥개', grade: 'assault', maxHp: 5.0,
-          formation: 'assault'
+          formation: 'assault',
+          // 키메라 반전 연격 예습: 2타마다 반전 대형으로 즉시 이동 후, 이어지는 chainHits 타격도 타격마다 반전 [임시값]
+          gimmick: { type: 'flipChain', everyHits: 2, chainHits: 2 }
         }
       },
       {
