@@ -20,7 +20,19 @@
     GUARD_START: 'guardStart',       // (진행 방향) 발톱 방어 시작
     GUARD_BLOCK: 'guardBlock',       // (방어 궤적 가운데 노드) 발톱 방어 성공
     BOSS_GIMMICK_WARN: 'bossGimmickWarn', // (예고 시간 초) 보스 형태 변환 기믹 발동 예고 시작
-    PATTERN_MISS: 'patternMiss'      // (밧줄 공격 타이머 감소 초)
+    CONCEAL_START: 'concealStart',   // (미리보기 초) 마도서 은폐 시작 (무리는 미리보기 후 가림, 보스는 0)
+    PATTERN_MISS: 'patternMiss',     // (밧줄 공격 타이머 감소 초)
+    COMBO: 'combo',                  // (콤보 수) 콤보 증가 또는 초기화(0)
+    ENERGY: 'energy',                // (동료 슬롯 인덱스, 에너지) 동료 에너지 변경
+    PARTNER_SKILL: 'partnerSkill',   // (동료 슬롯) 액티브 스킬 컷인 시작 (전투 정지)
+    SKILL_APPLIED: 'skillApplied',   // (동료 슬롯) 컷인 종료, 스킬 효과 적용
+    SKILL_HIT: 'skillHit',           // (동료 슬롯, 피해량) 스킬 피해 (모핑·이동 없음)
+    PARTNER_PASSIVE: 'partnerPassive', // (동료 슬롯) 패시브 발동 (오입력 무효화, 확정 치명타 등)
+    PASSION: 'passion',              // (열정, 최대치) 열정 변경
+    FEVER_START: 'feverStart',       // () 피버 1부 진입 연출 시작 (전투 정지, 입력 잠금)
+    FEVER_TOUCH: 'feverTouch',       // () 피버 2부 탭 난타 시작
+    FEVER_BOLT: 'feverBolt',         // (사수: -1 주인공 / 동료 슬롯, 피해량) 피버 탭 1발
+    FEVER_END: 'feverEnd'            // (회복량, 탭 횟수) 피버 종료
   };
 
   function EventBus() {

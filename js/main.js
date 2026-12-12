@@ -40,6 +40,28 @@
   });
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
 
+  // 편성 동료 세로 패널·에너지 게이지 및 콤보 표시. 1번 동료는 7번 노드 쪽(왼쪽), 2번 동료는 9번 노드 쪽(오른쪽)
+  // 컨트롤 존 좌우 화면 가장자리에 세로 패널 (2026-12-12 사용자 결정, 폭은 Balance.view.partyPanelW)
+  var party = [];
+  for (var pi = 0; pi < POF.Partners.party.length && pi < B.combo.partySlots; pi++) {
+    party.push(POF.Partners.list[POF.Partners.party[pi]]);
+    combat.setPartner(pi, party[pi]);
+  }
+  var panelPad = V.partyPanelPad;
+  var panelW = V.partyPanelW;
+  var partyHud = new POF.PartyHud(V, combat, sprites, party, {
+    panelX: [panelPad, V.width - panelPad - panelW],
+    panelY: botTop + panelPad,
+    panelW: panelW,
+    panelH: V.height - botTop - panelPad * 2,
+    comboX: V.width - 16,
+    comboY: topH + 52
+  });
+  // 동료 스킬 연출: 중단 필드 동료 백뷰·버프 오오라·즉사 참격·치명타 / 액티브 컷인 (기획서 4.4)
+  var skillFx = new POF.SkillFx(V, combat, bus, sprites, party, B.skill, mirrorGrid);
+  // 열정 게이지·피버 연출 (기획서 4.5)
+  var feverFx = new POF.FeverFx(V, combat, bus, sprites, party, B.fever, mirrorGrid);
+
   // 키 표시 (기획서 4.1): 마지막에 누른 키 종류로 숫자/글자 전환, 로컬 저장. 기본값 숫자.
   // 터치 전용 기기(정밀 포인터 없음)에서는 키보드를 한 번 누르기 전까지 표시하지 않는다.
   var keyLabelMode = 'digit';
@@ -69,7 +91,12 @@
     function render(realDt) {
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       fieldRenderer.render(ctx, realDt);
+      skillFx.renderField(ctx, realDt);
+      feverFx.renderField(ctx, realDt);
       gridRenderer.render(ctx);
+      partyHud.render(ctx, realDt);
+      skillFx.renderOverlay(ctx, realDt);
+      feverFx.renderOverlay(ctx);
     },
     B.time.maxDeltaSec
   );
@@ -108,13 +135,60 @@
   function endDrag() {
     drag.active = false;
     strokeLocked = false;
+    flickSlot = -1;
+    flickDone = false;
     combat.cancelHold();
     path.reset();
+  }
+
+  // 동료 스킬 상향 플릭 (기획서 4.4): 7번(1번 동료)·9번(2번 동료) 노드에서 시작한 터치는 바로 판정하지 않고 보류한다.
+  // 위로 flickMinPx 이상 밀어 올리면 플릭(궤적 판정·Miss 없음), 옆·아래로 노드를 벗어나거나 그대로 떼면 일반 드로잉으로 처리한다.
+  var flickSlot = -1;      // 보류 중인 플릭의 동료 슬롯 (-1: 보류 없음)
+  var flickDone = false;   // 플릭 처리 후 릴리즈까지 입력 무시
+  var flickX = 0;
+  var flickY = 0;
+
+  function flickSlotAt(x, y) {
+    var nodes = B.input.skillNodes;
+    var r = inputGrid.hitRadius;
+    for (var s = 0; s < nodes.length && s < party.length; s++) {
+      var dx = x - inputGrid.x[nodes[s]];
+      var dy = y - inputGrid.y[nodes[s]];
+      if (dx * dx + dy * dy <= r * r) return s;
+    }
+    return -1;
+  }
+
+  // 보류 중 이동 판정: 플릭이면 true (스킬 발동 시도), 일반 드로잉으로 넘기면 보류 해제 후 시작점부터 궤적 반영
+  function updateFlick(x, y) {
+    var up = flickY - y;
+    var side = x - flickX;
+    if (side < 0) side = -side;
+    if (up >= B.skill.flickMinPx && up > side) {
+      combat.useSkill(flickSlot);
+      flickSlot = -1;
+      flickDone = true;
+      return;
+    }
+    var node = B.input.skillNodes[flickSlot];
+    var dx = x - inputGrid.x[node];
+    var dy = y - inputGrid.y[node];
+    var r = inputGrid.hitRadius;
+    // 위쪽(그리드 바깥)으로 아직 덜 밀어 올린 상태는 계속 보류
+    if (dx * dx + dy * dy > r * r && !(up > side)) {
+      flickSlot = -1;
+      feedSegment(flickX, flickY, x, y);
+    }
   }
 
   var input = new POF.PointerInput(canvas, {
     onDown: function (x, y) {
       if (y < botTop) return false; // 컨트롤 존에서만 드로잉 시작
+      // 피버 중: 컨트롤 존 탭은 난타 1회 (드래그를 시작하지 않으므로 여러 손가락 연타 가능)
+      if (combat.isFever()) {
+        combat.feverTap();
+        return false;
+      }
       if (path.length > 0) return false; // 키보드 입력 중에는 터치/마우스 무시
       path.reset();
       strokeLocked = false;
@@ -122,11 +196,25 @@
       drag.active = true;
       drag.x = x;
       drag.y = y;
-      feedSegment(x, y, x, y);
+      flickDone = false;
+      flickSlot = flickSlotAt(x, y);
+      if (flickSlot >= 0) {
+        flickX = x;
+        flickY = y;
+      } else {
+        feedSegment(x, y, x, y);
+      }
       return true;
     },
     onMove: function (x, y) {
       if (!drag.active) return;
+      if (flickDone) return;
+      if (flickSlot >= 0) {
+        updateFlick(x, y);
+        drag.x = x;
+        drag.y = y;
+        return;
+      }
       feedSegment(drag.x, drag.y, x, y);
       checkHoldLeave(x, y);
       drag.x = x;
@@ -134,7 +222,17 @@
     },
     onUp: function (x, y) {
       if (!drag.active) return;
-      feedSegment(drag.x, drag.y, x, y);
+      if (flickDone) {
+        endDrag();
+        return;
+      }
+      if (flickSlot >= 0) {
+        // 플릭 없이 뗌: 시작점부터 일반 드로잉으로 처리
+        flickSlot = -1;
+        feedSegment(flickX, flickY, x, y);
+      } else {
+        feedSegment(drag.x, drag.y, x, y);
+      }
       // 판정 전 릴리즈 = 중도 포기 (노드를 하나라도 거쳤으면 Miss)
       if (!strokeLocked) combat.releaseStroke(path.length);
       endDrag();
@@ -151,6 +249,11 @@
   new POF.KeyboardInput(window, {
     onNodeDown: function (node, timeStamp, code) {
       updateKeyLabelMode(code);
+      // 피버 중: 노드 키 아무거나 = 탭 1회
+      if (combat.isFever()) {
+        combat.feverTap();
+        return;
+      }
       if (drag.active) return; // 터치/마우스 드로잉 중에는 무시
       if (timeStamp < keyLockUntil) return;
       if (strokeLocked) endDrag(); // 직전 판정이 끝난 상태면 홀딩을 취소하고 새 궤적 시작
@@ -165,8 +268,18 @@
     },
     onCancel: function () {
       if (!drag.active) endDrag();
+    },
+    onSkill: function (slot) {
+      if (slot >= party.length) return;
+      // 키보드로 입력하던 궤적은 비운다 (터치 드로잉 중이면 궤적 유지)
+      if (combat.useSkill(slot) && !drag.active) endDrag();
     }
-  }, B.input.keyMap);
+  }, B.input.keyMap, B.input.skillKeyMap);
+
+  // 피버 시작 시 키보드로 입력하던 궤적을 비운다
+  bus.on(POF.Events.FEVER_START, function () {
+    if (!drag.active) endDrag();
+  });
 
   // 새 몬스터 등장 시 키보드로 입력하다 만 궤적을 비운다 (사망 후 재시작 등)
   bus.on(POF.Events.MONSTER_SPAWNED, function () {

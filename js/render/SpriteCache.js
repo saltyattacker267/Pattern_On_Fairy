@@ -10,6 +10,9 @@
     this._monsters = {};  // 아이디 -> 항목
     this._bosses = {};    // 스테이지번호 -> [페이즈별 항목]
     this._hero = null;    // 주인공 백뷰 (최초 요청 시 로드)
+    this._heroCutin = null; // 주인공 기본 일러스트 (피버 컷인 크롭, 최초 요청 시 로드)
+    this._partners = {};  // 동료 아이디 -> 컷인 일러스트 항목 (초상화·컷인 크롭용)
+    this._partnerBacks = {}; // 동료 아이디 -> 전투 백뷰 항목 (중단 플레이어 필드)
   }
 
   function load(path) {
@@ -43,6 +46,31 @@
   SpriteCache.prototype.hero = function () {
     if (!this._hero) this._hero = load(this.cfg.hero);
     return this._hero.ok ? this._hero.img : null;
+  };
+
+  SpriteCache.prototype.heroCutin = function () {
+    if (!this._heroCutin) this._heroCutin = load(this.cfg.heroCutin);
+    return this._heroCutin.ok ? this._heroCutin.img : null;
+  };
+
+  // 동료 컷인 일러스트 미리 요청 (편성 시 1회)
+  SpriteCache.prototype.preloadPartner = function (id) {
+    if (!this._partners[id]) this._partners[id] = load(this.cfg.partnerCutinPrefix + id + this.cfg.ext);
+  };
+
+  SpriteCache.prototype.partner = function (id) {
+    var e = this._partners[id];
+    return e && e.ok ? e.img : null;
+  };
+
+  // 동료 전투 백뷰 미리 요청 (편성 시 1회)
+  SpriteCache.prototype.preloadPartnerBack = function (id) {
+    if (!this._partnerBacks[id]) this._partnerBacks[id] = load(this.cfg.partnerBackPrefix + id + this.cfg.ext);
+  };
+
+  SpriteCache.prototype.partnerBack = function (id) {
+    var e = this._partnerBacks[id];
+    return e && e.ok ? e.img : null;
   };
 
   SpriteCache.prototype.monster = function (id) {

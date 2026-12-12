@@ -11,8 +11,10 @@
 // 시작 노드와 끝 노드가 같으면 닫힌(순환) 패턴으로 취급한다.
 // title: 등장 연출 이름 카드의 별칭 (기획서 3.5). 오버로드 외에는 [임시값] (기획서 미정의)
 // gimmick: 보스 기믹 (기획서 6.3). type: flipH(좌우 반전) / rotate90(좌/우 90° 회전) / flipChain(반전 연격) /
-//   sideAssault(측면 강습 + 발톱 방어),
+//   sideAssault(측면 강습 + 발톱 방어) / conceal(마도서 은폐: 3x3 가로줄·세로줄 하나를 통째로 가림),
 //   everyHits: 페이즈별 발동 타격 주기 (0이면 기믹 없음)
+//   concealHits: 은폐 유지 타격 수 / phaseTypes: 페이즈별 기믹 혼합 후보 (null이면 type, 발동마다 직전 기믹을 뺀 후보 중 무작위)
+// teleport: true 이면 피격 이동을 순간이동으로 표시 (Balance.boss.teleport)
 //   기믹은 발동 예고(Balance.boss.gimmickWarnSec) 후 적용되며, 페이즈 전환 시 원래 형태로 돌아간다.
 (function (POF) {
   'use strict';
@@ -71,12 +73,20 @@
       },
       {
         stage: '5', name: '아케인 오버로드', title: '공허의 군주', maxHp: 25.0, rewardGold: 350,
-        shift: true, // 궤적 평행이동 배치 (2스테이지 이후 보스 기본 적용)
+        shift: true,    // 궤적 평행이동 배치 (2스테이지 이후 보스 기본 적용)
+        teleport: true, // 피격 시 필드 곳곳으로 순간이동 (기획서 6.3)
         phases: [
           { hpAbove: 17.0, name: '왜곡 코어', nodes: [7, 5, 3, 6] },
           { hpAbove: 8.0, name: '마도서 펼침 M자', nodes: [1, 4, 7, 5, 9, 6, 3] },
           { hpAbove: 0.0, name: '나선 마법진', nodes: [7, 8, 9, 6, 3, 2, 1, 4, 5] }
-        ]
+        ],
+        // 마도서 은폐 + 종합 (2026-12-12 사용자 결정): 노드만 가리지 않고 3x3 가로줄 또는 세로줄 하나를 통째로 가린다.
+        //   은폐는 2타 유지 (사용자 결정). P3는 1~4스테이지 기믹 + 은폐를 무작위 혼합 (직전 기믹 제외)
+        // [임시값] 타격 횟수는 보스전 전체 누적, 3타마다 발동 / 반전 연격 구간 3타
+        gimmick: {
+          type: 'conceal', everyHits: [3, 3, 3], concealHits: 2, chainHits: 3,
+          phaseTypes: [null, null, ['conceal', 'flipH', 'rotate90', 'flipChain', 'sideAssault']]
+        }
       }
     ]
   };

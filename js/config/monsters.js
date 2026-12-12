@@ -92,7 +92,9 @@
         },
         assault: {
           id: 'void_bug', name: '보이드 버그', grade: 'assault', maxHp: 6.5,
-          formation: 'assault'
+          formation: 'assault',
+          // 오버로드 은폐 예습: 2타마다 대형의 가로줄 또는 세로줄 하나를 미리 보여준 뒤 공허 안개로 2타 동안 가림 [임시값]
+          gimmick: { type: 'conceal', everyHits: 2, concealHits: 2 }
         }
       }
     ]

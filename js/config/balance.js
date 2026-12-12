@@ -18,7 +18,11 @@
       heroHeight: 165,       // [조정 대상] 중단 플레이어 필드 주인공 백뷰 표시 높이 (가로는 이미지 비율)
       heroBottomGap: 46,     // 플레이어 필드 하단에서 주인공 발끝까지 간격 (아래쪽은 플레이어 HP)
       gridSpacing: 100,      // 하단 드로잉 그리드 노드 간격
-      nodeHitRadius: 36      // 노드 터치 판정 반경
+      nodeHitRadius: 36,     // 노드 터치 판정 반경
+      partyPanelPad: 12,     // 컨트롤 존 좌우 동료 패널 바깥 여백 (화면 가장자리 쪽)
+      partnerBackHeight: 120, // [조정 대상] 중단 플레이어 필드 동료 백뷰 표시 높이 (주인공보다 작게, 발끝은 주인공과 같은 높이)
+      partnerBackOffsetX: 150, // 주인공 중심에서 동료 백뷰 중심까지 가로 거리 (1번 동료 왼쪽, 2번 동료 오른쪽)
+      partyPanelW: 80        // [조정 중] 동료 패널 가로 폭 (2026-12-12 사용자 피드백: 110은 터치 패드가 비좁게 느껴져 축소)
     },
 
     pattern: {
@@ -32,6 +36,8 @@
 
     combat: {
       baseAttack: 0.5,       // 기본 공격력 (하트 반 쪽)
+      critChance: 0,         // 치명타 확률 (장비 부옵션, 장비 시스템 미구현 0)
+      critMultiplier: 2.0,   // 치명타 시 기본 공격력 배율 (기획서 4.1, 추가 피해 버프는 배율 밖에서 더함)
       missRopeBurnSec: 0.5,  // [임시값] 오입력 시 밧줄 공격 타이머 감소 (2026-12-12 하트 1.0 차감에서 변경, 기획서 4.1 미갱신)
       staggerAddSec: 1.0,    // [조정 중] 피격 후 체력이 남으면 공격 타이머 잔여 시간 가산 (기획서 4.3은 0.5, 2026-12-10 플레이 피드백으로 1.0 시험)
       holdRepeatSec: 1.5,    // 홀딩 연타 주기 (기획서 4.1)
@@ -43,6 +49,48 @@
       ropeWarnSec: 1.0,      // [임시값] 밧줄 공격 타이머 잔여 시간이 이 값 이하면 붉은 경고 (기획서 1.2)
       playerMaxHp: 5.0,      // [임시값] 기획서 미정의
       resultDelaySec: 1.5    // [임시값] 클리어/게임오버 후 재시작 대기
+    },
+
+    // 콤보 및 동료 에너지 (기획서 4.2)
+    // 콤보: 타격(홀딩 연타 포함)마다 +1, keepSec 안에 다음 타격이 없거나 Miss면 0.
+    //   타격 연출 중, 몬스터 등장 대기, 보스 연출, 기믹 예고 중에는 콤보 타이머 정지 (기획서 4.2 유예 + 3.5 공정성 규칙)
+    // 에너지: 타격마다 편성 동료 전원 같은 점수 (energyBase + 콤보 보너스) x (1 + 장비 에너지 효율)
+    //   게이지 최대치는 동료마다 다르다: 칸 수(partners.js gaugeCells) x cellPoints
+    //   (2026-12-12 사용자 결정: 1타 = n점 x 버프, 동료마다 게이지 크기로 충전 속도 차별화)
+    combo: {
+      keepSec: 2.0,           // 콤보 유지 제한 (기획서 4.2)
+      partySlots: 2,          // 편성 동료 슬롯 수 (기획서 4.4, 1번·2번 동료)
+      cellPoints: 20,         // [임시값] 게이지 1칸 점수 (기본 타격 점수와 같게: 콤보 보너스·버프 없이 1타 = 1칸)
+      defaultCells: 5,        // 동료 데이터에 칸 수가 지정되지 않았을 때 게이지 칸 수 (5칸 = 100, 기획서 4.2 기준)
+      energyBase: 20,
+      // 콤보 보너스: 콤보 수가 bonusFrom[i] 이상이면 bonusAdd[i] (0~4 +0 / 5~9 +1 / 10~14 +2 / 15 이상 +3 상한)
+      bonusFrom: [0, 5, 10, 15],
+      bonusAdd: [0, 1, 2, 3],
+      energyEfficiency: 0     // 장비 에너지 획득 효율 (장비 시스템 미구현, 0)
+    },
+
+    // 동료 스킬 공통 (기획서 4.4). 동료별 스킬 수치는 partners.js
+    skill: {
+      cutinSec: 0.5,          // [조정 중] 액티브 컷인 시간 (전투 정지). 기획서 0.35초 x 약 1.5배 (2026-12-12 사용자 승인)
+      dimAlpha: 0.4,          // 액티브 컷인 중 화면 어둡게
+      missImmuneSec: 0.3,     // 스킬 효과 적용 후 오입력 페널티 무시 시간
+      passiveBannerSec: 1.4,  // [임시값] 패시브 발동 서브 컷인 표시 시간 (상단 몬스터 필드 구석, 전투 정지·화면 가림 없음)
+      flickMinPx: 40          // [임시값] 7번·9번 노드에서 위로 이만큼 밀어 올리면 플릭 (노드 판정 반경 바깥 기준)
+    },
+
+    // 열정·피버 (기획서 4.5)
+    fever: {
+      passionMax: 100,        // 열정 최대치 (도달 시 스테이지당 1회 피버)
+      passionPerDamage: 10,   // [임시값] 몬스터에게 준 피해 1.0당 열정 (1스테이지 총 HP 약 13.5 → 보스전 무렵 발동)
+      passionEfficiency: 0,   // 장비 열정 획득 효율 합계 (장비 미구현)
+      introSec: 0.5,          // 1부 진입 연출 (전투 정지, 입력 잠금)
+      tapSec: 2.0,            // 2부 탭 난타 시간
+      boltDamage: 0.5,        // 탭 1회 피해 (주인공·동료가 번갈아 1발, 2026-12-12 사용자 결정)
+      healTaps: 5,            // 2부에서 이 횟수 이상 탭하면 종료 시 회복
+      healAmount: 1.0,        // 회복량 (하트)
+      boltSec: 0.16,          // 투사체 비행 시간 (연출)
+      heroColor: '#FFD86B',   // 주인공 투사체·컷인 색
+      heroCard: { cx: 0.44, top: 0.06, faceY: 0.18 } // 주인공 컷인 크롭 (assets.heroCutin 기준 비율)
     },
 
     // 등급별 공격 링 타이머(최대 상한) 및 공격 피해량 (기획서 6.1)
@@ -146,6 +194,15 @@
       // 형태 변환 기믹 (기획서 6.3). 예고 중에는 몬스터 필드를 가리고 입력 잠금·타이머 정지, 예고가 끝나는 순간 궤적이 바뀐다.
       gimmickWarnSec: 1.2,   // [조정 중] 발동 예고 모션 (기획서 약 0.5초, 2026-12-12 플레이 피드백 "너무 짧음"으로 1.2초 시험)
       gimmickFlipSec: 0.2,   // [임시값] 좌우 반전 시 보스 이미지가 뒤집히는 연출 시간
+      // 마도서 은폐 (5스테이지 오버로드 / 보이드 버그 예습): 3x3의 가로줄 또는 세로줄 하나를 통째로 가린다
+      conceal: {
+        pageInSec: 0.2,        // [임시값] 마도서 페이지(무리는 공허 안개)가 덮이는 연출 시간
+        swarmPreviewSec: 0.75  // [임시값] 무리 은폐 전 가릴 줄을 보여주는 시간 (기획서 약 0.5초의 1.5배)
+      },
+      // 순간이동 (보스 데이터 teleport: true, 5스테이지 오버로드): 피격 이동을 미끄러짐 대신 사라짐 -> 나타남으로 표시
+      teleport: {
+        sec: 0.36              // [임시값] 사라졌다가 새 위치에 나타나기까지 (절반씩)
+      },
       // 도약 이동 (보스 데이터 leap: true, 4스테이지 키메라): 피격 이동을 미끄러짐 대신 포물선 도약으로 표시
       leap: {
         sec: 0.3,              // [임시값] 도약 이동 시간 (미끄러짐 moveSec 대신)
@@ -180,7 +237,12 @@
         digit:  ['', '1', '2', '3', '4', '5', '6', '7', '8', '9'],
         letter: ['', 'Z', 'X', 'C', 'A', 'S', 'D', 'Q', 'W', 'E']
       },
-      keyLabelStorageKey: 'pof.keyLabelMode' // 마지막에 쓴 키 표시 방식 저장 키 (localStorage)
+      keyLabelStorageKey: 'pof.keyLabelMode', // 마지막에 쓴 키 표시 방식 저장 키 (localStorage)
+      // 동료 스킬 (기획서 4.4): 슬롯별 플릭 시작 노드 (1번 동료 7번, 2번 동료 9번) 및 스킬 키 -> 동료 슬롯 (0: 1번, 1: 2번)
+      // NumLock은 OS·브라우저에 따라 동작하지 않을 수 있어 숫자패드 / 병행, 텐키리스용 숫자열 1/2
+      // 한 손 노드 + 다른 손 스킬 (2026-12-12 사용자 요청): 숫자패드 노드 + 숫자열 1/2, QWE/ASD/ZXC 노드 + 화살표 좌/우
+      skillNodes: [7, 9],
+      skillKeyMap: { NumLock: 0, NumpadDivide: 0, NumpadMultiply: 1, Digit1: 0, Digit2: 1, ArrowLeft: 0, ArrowRight: 1 }
     },
 
     // 스프라이트 경로 (파일이 없으면 임시 벡터 그림으로 대체되며, 파일을 넣으면 코드 수정 없이 교체된다)
@@ -188,6 +250,9 @@
       monsterPrefix: 'assets/monsters/monster_', // + 아이디 + .png
       bossPrefix: 'assets/bosses/boss_',         // + 스테이지번호 + _phase_ + 페이즈(1~3) + .png
       hero: 'assets/characters/fairy/fairy_battle_back.png', // 주인공 전투 백뷰 (기획서 1.3)
+      heroCutin: 'assets/characters/fairy/fairy_base.png',   // 주인공 기본 일러스트 (피버 컷인 얼굴 크롭)
+      partnerCutinPrefix: 'assets/characters/partners/cutin_', // + 동료 아이디 + .png (초상화·컷인은 얼굴 영역 크롭)
+      partnerBackPrefix: 'assets/characters/partners/battle_back_', // + 동료 아이디 + .png (중단 필드 동료 백뷰)
       ext: '.png'
     }
   };
