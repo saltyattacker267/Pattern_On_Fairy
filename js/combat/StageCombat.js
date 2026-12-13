@@ -156,6 +156,7 @@
   // random: 0 이상 1 미만 난수 함수 (테스트 시 주입, 기본 Math.random)
   function StageCombat(balance, stages, bosses, bus, random) {
     this.cfg = balance.combat;
+    this.equip = { maxHp: 0, attack: 0, crit: 0, energyEff: 0 }; // 장비 능력치 보너스 (setEquipStats)
     this.comboCfg = balance.combo;
     this.skillCfg = balance.skill;
     this.feverCfg = balance.fever;
@@ -360,11 +361,24 @@
     this.energyCap[slot] = def ? def.gaugeCells * this.comboCfg.cellPoints : 0;
   };
 
+  // 주인공 장비 능력치 보너스 (전투 시작 전에 적용. s: { maxHp, attack, crit, energyEff }, 기획서 2.1)
+  StageCombat.prototype.setEquipStats = function (s) {
+    this.equip.maxHp = s.maxHp;
+    this.equip.attack = s.attack;
+    this.equip.crit = s.crit;
+    this.equip.energyEff = s.energyEff;
+  };
+
+  // 플레이어 최대 HP = 기본값 + 장비
+  StageCombat.prototype.playerMaxHp = function () {
+    return round2(this.cfg.playerMaxHp + this.equip.maxHp);
+  };
+
   StageCombat.prototype.startStage = function (index) {
     this.stageIndex = index;
     this.stage = this.stages[index];
     this.boss = this.bosses[index];
-    this.playerHp = this.cfg.playerMaxHp;
+    this.playerHp = this.playerMaxHp();
     this.elapsed = 0;
     this.resultTimer = 0;
     this._buildWaves();
@@ -374,7 +388,7 @@
     this._resetFever();
 
     this.bus.emit(E.STAGE_STARTED, index);
-    this.bus.emit(E.PLAYER_HP, this.playerHp, this.cfg.playerMaxHp);
+    this.bus.emit(E.PLAYER_HP, this.playerHp, this.playerMaxHp());
     for (i = 0; i < this.energy.length; i++) this.bus.emit(E.ENERGY, i, 0);
     this._spawn(0);
   };
@@ -1168,11 +1182,12 @@
       crit = true;
       this.critNext = false;
       this.bus.emit(E.PARTNER_PASSIVE, this.critSlot);
-    } else if (this.cfg.critChance > 0 && this.random() < this.cfg.critChance) {
-      crit = true;
+    } else {
+      var critChance = this.cfg.critChance + this.equip.crit;
+      if (critChance > 0 && this.random() < critChance) crit = true;
     }
     this.lastHitCrit = crit;
-    var dmg = this.cfg.baseAttack * (crit ? this.cfg.critMultiplier : 1);
+    var dmg = (this.cfg.baseAttack + this.equip.attack) * (crit ? this.cfg.critMultiplier : 1);
     if (this.slashBuffTimer > 0) dmg += this.slashBuffAdd;
     return round2(dmg);
   };
@@ -1389,10 +1404,10 @@
     var healed = 0;
     if (this.feverPhase === 2 && this.feverTaps >= fc.healTaps && this.playerHp > 0) {
       var hp = this.playerHp + fc.healAmount;
-      if (hp > this.cfg.playerMaxHp) hp = this.cfg.playerMaxHp;
+      if (hp > this.playerMaxHp()) hp = this.playerMaxHp();
       healed = round2(hp - this.playerHp);
       this.playerHp = round2(hp);
-      this.bus.emit(E.PLAYER_HP, this.playerHp, this.cfg.playerMaxHp);
+      this.bus.emit(E.PLAYER_HP, this.playerHp, this.playerMaxHp());
     }
     this.feverPhase = 0;
     this.feverTimer = 0;
@@ -1451,7 +1466,7 @@
     for (var i = 0; i < cc.bonusFrom.length; i++) {
       if (combo >= cc.bonusFrom[i]) add = cc.bonusAdd[i];
     }
-    return (cc.energyBase + add) * (1 + cc.energyEfficiency);
+    return (cc.energyBase + add) * (1 + cc.energyEfficiency + this.equip.energyEff);
   };
 
   // 동료 슬롯 에너지 충전 비율 (0 ~ 1)
@@ -1467,7 +1482,7 @@
   StageCombat.prototype._damagePlayer = function (amount) {
     this.playerHp = round2(this.playerHp - amount);
     if (this.playerHp < 0) this.playerHp = 0;
-    this.bus.emit(E.PLAYER_HP, this.playerHp, this.cfg.playerMaxHp);
+    this.bus.emit(E.PLAYER_HP, this.playerHp, this.playerMaxHp());
 
     if (this.playerHp <= 0) {
       this.state = STATE_DEAD;

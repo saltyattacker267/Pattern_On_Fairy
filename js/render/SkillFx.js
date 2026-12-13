@@ -22,6 +22,8 @@
   var TEAR_JAGS = 24;       // 찢어진 가장자리 들쭉날쭉 점 수
   var TEAR_EDGE = 3;        // 찢어진 종이 단면(흰 가장자리) 두께
   var CRIT_SEC = 0.8;       // CRITICAL! 표시 시간
+  var CRIT_BURST = 0.45;    // 치명타 폭발(광선·충격파·X자 참격)이 CRIT_SEC 중 차지하는 비율
+  var CRIT_RAYS = 12;       // 치명타 광선 수
   var BAND_H = 170;         // 액티브 컷인 띠 높이
   var CUTIN_ART_W = 210;    // 컷인 띠 안 일러스트 폭
   var SPARKS = 6;
@@ -51,6 +53,7 @@
     this._slashT = -1;
     this._slashSlot = 0;
     this._critT = -1;
+    this._critWait = 0;  // 치명타 연출 시작까지 남은 시간 (돌진이 노드에 닿는 순간 터진다)
     this._critNode = 5;
     this._applySlot = -1;
     this._applyT = -1;      // 스킬 적용 직후 동료 백뷰 섬광
@@ -84,7 +87,8 @@
     });
     bus.on(E.PATTERN_HIT, function (dmg, node) {
       if (!combat.lastHitCrit) return;
-      self._critT = 0;
+      self._critT = -1;
+      self._critWait = combat.cfg.strikeSec * combat.cfg.strikeDashRatio;
       self._critNode = node;
     });
     bus.on(E.PARTNER_PASSIVE, function (slot) {
@@ -93,6 +97,7 @@
     bus.on(E.STAGE_STARTED, function () {
       self._slashT = -1;
       self._critT = -1;
+      self._critWait = 0;
       self._applyT = -1;
       for (var i = 0; i < self._passiveT.length; i++) self._passiveT[i] = -1;
     });
@@ -131,6 +136,13 @@
       this._slashT += realDt;
       if (this._slashT >= SLASH_SEC) this._slashT = -1;
       else this._drawSlash(ctx, this._slashT / SLASH_SEC);
+    }
+    if (this._critWait > 0) {
+      this._critWait -= realDt;
+      if (this._critWait <= 0) {
+        this._critWait = 0;
+        this._critT = 0;
+      }
     }
     if (this._critT >= 0) {
       this._critT += realDt;
@@ -563,11 +575,15 @@
     ctx.globalAlpha = 1;
   };
 
+  // 치명타: 돌진이 노드에 닿는 순간 금빛 광선·붉은 충격파·X자 참격이 터지고 CRITICAL! 글자가 떠오른다
   SkillFx.prototype._drawCrit = function (ctx, p) {
     var g = this.mirror;
     var node = this._critNode >= 1 && this._critNode <= 9 ? this._critNode : 5;
-    var x = g.x[node];
-    var y = g.y[node] - 20 - p * 40;
+    var cx = g.x[node];
+    var cy = g.y[node];
+    if (p < CRIT_BURST) this._drawCritBurst(ctx, cx, cy, Math.abs(g.x[2] - g.x[1]), p / CRIT_BURST);
+    var x = cx;
+    var y = cy - 20 - p * 40;
     var scale = p < 0.15 ? 0.6 + p / 0.15 * 0.6 : 1.2 - (p - 0.15) * 0.25;
     ctx.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
     ctx.textAlign = 'center';
@@ -582,6 +598,73 @@
     ctx.fillText('CRITICAL!', 0, 0);
     ctx.restore();
     ctx.globalAlpha = 1;
+  };
+
+  // 치명타 폭발 (b: 0 ~ 1 진행률, cell: 노드 간격)
+  SkillFx.prototype._drawCritBurst = function (ctx, cx, cy, cell, b) {
+    var ease = 1 - (1 - b) * (1 - b);
+    var fade = 1 - b;
+    var i;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 중심 섬광
+    ctx.globalAlpha = fade * fade * 0.9;
+    ctx.fillStyle = '#FFF2B0';
+    ctx.beginPath();
+    ctx.arc(cx, cy, cell * (0.25 + 0.35 * ease), 0, Math.PI * 2);
+    ctx.fill();
+
+    // 금빛 광선 (끝이 뾰족한 삼각형, 천천히 회전)
+    var len = cell * (0.5 + 1.2 * ease);
+    var half = Math.PI / CRIT_RAYS * 0.45;
+    var rot = b * 0.35;
+    ctx.globalAlpha = fade;
+    ctx.fillStyle = '#FFC83D';
+    ctx.beginPath();
+    for (i = 0; i < CRIT_RAYS; i++) {
+      var a = rot + i * Math.PI * 2 / CRIT_RAYS;
+      var l = i % 2 === 0 ? len : len * 0.65;
+      ctx.moveTo(cx + Math.cos(a - half) * cell * 0.15, cy + Math.sin(a - half) * cell * 0.15);
+      ctx.lineTo(cx + Math.cos(a) * l, cy + Math.sin(a) * l);
+      ctx.lineTo(cx + Math.cos(a + half) * cell * 0.15, cy + Math.sin(a + half) * cell * 0.15);
+    }
+    ctx.fill();
+
+    // 충격파 2겹
+    ctx.strokeStyle = '#FF5A3A';
+    ctx.lineWidth = 9 * fade + 1;
+    ctx.beginPath();
+    ctx.arc(cx, cy, cell * (0.3 + 1.3 * ease), 0, Math.PI * 2);
+    ctx.stroke();
+    if (b > 0.2) {
+      var b2 = (b - 0.2) / 0.8;
+      ctx.globalAlpha = 1 - b2;
+      ctx.strokeStyle = '#FFE600';
+      ctx.lineWidth = 5 * (1 - b2) + 1;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * (0.2 + 1.0 * (1 - (1 - b2) * (1 - b2))), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // X자 참격 (처음 25% 동안 그어지고 이후 사라진다)
+    var draw = b < 0.25 ? b / 0.25 : 1;
+    var sl = cell * 0.85 * draw;
+    ctx.save();
+    ctx.globalAlpha = b < 0.25 ? 1 : 1 - (b - 0.25) / 0.75;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.shadowColor = '#FF5A3A';
+    ctx.shadowBlur = 16;
+    ctx.lineWidth = 8 * fade + 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - cell * 0.85, cy - cell * 0.6);
+    ctx.lineTo(cx - cell * 0.85 + sl * 2, cy - cell * 0.6 + sl * 2 * 0.6 / 0.85);
+    ctx.moveTo(cx + cell * 0.85, cy - cell * 0.6);
+    ctx.lineTo(cx + cell * 0.85 - sl * 2, cy - cell * 0.6 + sl * 2 * 0.6 / 0.85);
+    ctx.stroke();
+    ctx.restore();
   };
 
   POF.SkillFx = SkillFx;

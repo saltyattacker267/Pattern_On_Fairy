@@ -376,3 +376,120 @@ body {
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* 아티팩트 (계정 공용 장비) */
+.ui-equip-icon {
+  aspect-ratio: 1 / 1;
+  box-sizing: border-box;
+  border: calc(var(--u) * 3) solid #888;
+  border-radius: calc(var(--u) * 10);
+  background-color: #1A1632;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.ui-equip-icon svg { width: 80%; height: 80%; pointer-events: none; }
+.ui-equip-slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 8); flex: 0 0 auto; }
+.ui-equip-slot { display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); }
+.ui-equip-slot .ui-equip-icon { width: 100%; }
+.ui-equip-part { font-size: calc(var(--u) * 12); color: #A9A2D6; }
+.ui-equip-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(var(--u) * 4) calc(var(--u) * 16);
+  flex: 0 0 auto;
+  padding: calc(var(--u) * 10) calc(var(--u) * 14);
+  background: rgba(40, 34, 80, 0.7);
+  border-radius: calc(var(--u) * 12);
+}
+.ui-equip-stat { display: flex; justify-content: space-between; font-size: calc(var(--u) * 14); }
+.ui-equip-stat-name { color: #A9A2D6; }
+.ui-equip-stat-value { font-weight: bold; }
+.ui-equip-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 8); align-content: start; }
+.ui-equip-empty { grid-column: 1 / -1; margin-top: calc(var(--u) * 20); }
+
+.ui-item-box { text-align: left; gap: calc(var(--u) * 10); }
+.ui-item-head { display: flex; align-items: center; gap: calc(var(--u) * 12); }
+.ui-item-icon { width: calc(var(--u) * 72); flex: 0 0 auto; cursor: default; }
+.ui-item-name { font-size: calc(var(--u) * 20); font-weight: bold; }
+.ui-item-sell { font-size: calc(var(--u) * 12); color: #FFD86B; }
+.ui-item-stats { display: flex; flex-direction: column; gap: calc(var(--u) * 4); }
+.ui-item-main { font-size: calc(var(--u) * 16); font-weight: bold; }
+.ui-item-sub { font-size: calc(var(--u) * 14); color: #C8C2EE; }
+.ui-item-none { color: #6F6A99; }
+.ui-item-compare-title { font-size: calc(var(--u) * 12); color: #8A84B8; margin-top: calc(var(--u) * 4); border-top: 1px solid rgba(200, 190, 255, 0.2); padding-top: calc(var(--u) * 8); }
+.ui-item-compare .ui-item-main, .ui-item-compare .ui-item-sub { font-size: calc(var(--u) * 13); color: #8A84B8; font-weight: normal; }
+
+.ui-result-loot { flex-direction: column; align-items: center; }
+.ui-result-loot-title { font-size: calc(var(--u) * 14); color: #B9A8FF; }
+.ui-result-loot-icon { width: calc(var(--u) * 84); }
+
+/* 재화 표시줄 (피로도·Gem) */
+.ui-res { display: flex; align-items: center; gap: calc(var(--u) * 8); flex: 0 0 auto; font-size: calc(var(--u) * 13); font-weight: bold; }
+.ui-res-stamina, .ui-res-gem {
+  display: flex; align-items: center; gap: calc(var(--u) * 3);
+  background: rgba(0, 0, 0, 0.4); border-radius: calc(var(--u) * 14);
+  padding: calc(var(--u) * 3) calc(var(--u) * 8);
+}
+.ui-res-stamina { color: #9FE8FF; }
+.ui-res-gem { color: #FFD86B; }
+.ui-res-next { font-size: calc(var(--u) * 10); color: #8AB8CC; font-weight: normal; }
+.ui-res-plus {
+  width: calc(var(--u) * 22); height: calc(var(--u) * 22); padding: 0;
+  border-radius: 50%; font-size: calc(var(--u) * 15); line-height: 1;
+  background: linear-gradient(#3FB5FF, #1E6FD0); border-color: #9FE8FF;
+}
+.ui-header .ui-res { max-width: 62%; }
+.ui-lobby-right { display: flex; align-items: center; gap: calc(var(--u) * 8); }
+.ui-header .ui-title { text-align: left; font-size: calc(var(--u) * 18); }
+
+/* 아티팩트 판매 */
+.ui-inv-head { display: flex; align-items: center; gap: calc(var(--u) * 8); flex: 0 0 auto; }
+.ui-inv-head .ui-set-title { flex: 1 1 auto; margin-top: 0; }
+.ui-equip-icon.picked { outline: calc(var(--u) * 4) solid #FF6A7E; outline-offset: calc(var(--u) * -2); filter: brightness(0.75); }
+
+/* 소환 */
+.ui-summon-info {
+  flex: 0 0 auto; display: flex; flex-direction: column; gap: calc(var(--u) * 4);
+  padding: calc(var(--u) * 12); background: rgba(40, 34, 80, 0.7); border-radius: calc(var(--u) * 12); text-align: center;
+}
+.ui-summon-pity { font-size: calc(var(--u) * 17); font-weight: bold; color: #FFD86B; }
+.ui-summon-rates { font-size: calc(var(--u) * 12); color: #C8C2EE; }
+.ui-summon-results { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 8); align-content: start; }
+.ui-summon-tile {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2);
+  padding: calc(var(--u) * 5); background: rgba(40, 34, 80, 0.6); border-radius: calc(var(--u) * 10);
+}
+.ui-summon-tile.high { background: rgba(122, 92, 255, 0.4); }
+.ui-summon-tile.top { background: rgba(255, 200, 61, 0.35); box-shadow: 0 0 calc(var(--u) * 12) rgba(255, 200, 61, 0.6); }
+.ui-summon-icon { width: 100%; }
+.ui-tile-badge.new { background: #E8344E; }
+.ui-footer .ui-big { white-space: pre-line; padding: calc(var(--u) * 10); }
+
+/* 퀘스트 */
+.ui-quest-banner { text-align: center; color: #FFB36B; font-size: calc(var(--u) * 13); font-weight: bold; flex: 0 0 auto; }
+.ui-quest-list { display: flex; flex-direction: column; gap: calc(var(--u) * 8); }
+.ui-quest-row {
+  display: flex; align-items: center; gap: calc(var(--u) * 10);
+  padding: calc(var(--u) * 10) calc(var(--u) * 12); background: rgba(40, 34, 80, 0.7); border-radius: calc(var(--u) * 12);
+}
+.ui-quest-bonus { border: calc(var(--u) * 2) solid rgba(255, 216, 107, 0.5); }
+.ui-quest-info { flex: 1 1 auto; display: flex; flex-direction: column; gap: calc(var(--u) * 4); }
+.ui-quest-name { font-weight: bold; font-size: calc(var(--u) * 15); }
+.ui-quest-bar { height: calc(var(--u) * 6); background: rgba(0, 0, 0, 0.45); border-radius: calc(var(--u) * 3); overflow: hidden; }
+.ui-quest-fill { height: 100%; background: linear-gradient(90deg, #7A5CFF, #4CFF8A); }
+.ui-quest-reward { font-size: calc(var(--u) * 12); color: #FFD86B; }
+.ui-quest-btn { min-width: calc(var(--u) * 64); }
+.ui-btn:disabled { opacity: 0.4; }
+.ui-result-reward { font-size: calc(var(--u) * 18); font-weight: bold; color: #FFD86B; }
+
+/* 소환 연출 (SummonFx) */
+.ui-summon-fx { position: absolute; inset: 0; touch-action: none; }
+.ui-summon-fx canvas { display: block; width: 100%; height: 100%; }
+.ui-summon-tile.reveal { animation: ui-tile-pop 0.32s ease-out backwards; }
+@keyframes ui-tile-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  70% { opacity: 1; transform: scale(1.08); }
+  100% { opacity: 1; transform: scale(1); }
+}

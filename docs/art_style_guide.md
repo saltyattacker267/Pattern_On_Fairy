@@ -33,6 +33,13 @@
 [LAYER_BG_HEAD] + [장면 묘사] + [STYLE_BASE] + [LAYER_BG_TAIL]
 ```
 
+### 1.2.1 UI 아이콘 (`--rembg` 사용, 2026-12-13 추가)
+```
+[LAYER_ICON_HEAD] + [아이콘 대상 묘사] + [PALETTE] + [STYLE_BASE] + [LAYER_SPRITE_TAIL]
+```
+- 블록 원문은 `docs/art_prompts/ui.md`에 있다.
+- **예외 (2026-12-13 사용자 결정):** 아티팩트 아이콘은 이미지를 생성하지 않고 코드로 그린 단순 SVG 아이콘(`js/ui/ArtifactIcons.js`)을 쓴다. 다른 에셋 생성 작업이 많아 우선순위를 낮춘 것으로, 등급은 아이콘 색으로 구분한다. 임의 대체재 금지 규칙(CLAUDE.md)의 사용자 승인 예외이며, 다른 에셋에는 적용하지 않는다.
+
 ### 1.3 블록 교체 규칙
 | 에셋 | 용도 | VIEW | 고정 블록 | 교체 블록 |
 |---|---|---|---|---|
@@ -129,7 +136,7 @@ Subtle canvas and aged paper grain texture.
 | `docs/art_prompts/partners.md` | 동료 페어리 11인 (컷인, 전투 백뷰) | `assets/characters/partners/` |
 | `docs/art_prompts/monsters.md` | 스테이지 몬스터 15종 (폼별) | `assets/monsters/` |
 | `docs/art_prompts/bosses.md` | 스테이지 보스 5종 (페이즈별) + 스테이지 배경 | `assets/bosses/`, `assets/backgrounds/` |
-| - | UI 아이콘 | `assets/ui/` |
+| `docs/art_prompts/ui.md` | UI 아이콘 (장비 부위 등) | `assets/ui/` |
 | - | 테스트 생성물 | `assets/test/` |
 
 에셋을 확정하면 해당 시트의 체크리스트 상태를 갱신하고, 채택된 이미지를 만든 최종 프롬프트 전문을 기록한다.

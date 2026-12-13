@@ -18,6 +18,13 @@
   <script src="../js/config/patterns.js"></script>
   <script src="../js/config/monsters.js"></script>
   <script src="../js/config/partners.js"></script>
+  <script src="../js/config/equipment.js"></script>
+  <script src="../js/core/Equipment.js"></script>
+  <script src="../js/config/outgame.js"></script>
+  <script src="../js/core/Stamina.js"></script>
+  <script src="../js/core/Quests.js"></script>
+  <script src="../js/core/Summon.js"></script>
+  <script src="../js/core/SaveData.js"></script>
   <script src="../js/core/EventBus.js"></script>
   <script src="../js/input/KeyboardInput.js"></script>
   <script src="../js/pattern/PatternGrid.js"></script>
@@ -1414,6 +1421,255 @@
       c3.judgeStroke(c3.currentPattern(), c3.currentPattern().length);
       return c3.party[1] === null && c3.energyCap[1] === 0 && c3.energy[1] === 0 && c3.energyRatio(1) === 0 &&
         !c3.canUseSkill(1) && c3.energy[0] > 0;
+    })());
+
+    // 아티팩트 (기획서 2.1, 계정 공용 장비 5슬롯)
+    var EQ = POF.EquipmentData;
+    var EQF = POF.Equipment;
+    function seqRand(vals) {
+      var k = 0;
+      return function () { return vals[(k++) % vals.length]; };
+    }
+    var baseCrown = EQF.createBase(EQ, 0, 1);
+    var baseSword = EQF.createBase(EQ, 1, 2);
+    var basePendant = EQF.createBase(EQ, 2, 3);
+    var basePouch = EQF.createBase(EQ, 3, 4);
+    check('아티팩트: 기본 - 일반 등급, 왕관 HP +0.5 / 의장검 +0 / 펜던트 5% / 주머니 10%, 부옵션 없음',
+      baseCrown.grade === 0 && baseCrown.main === 0.5 && baseSword.main === 0 && basePendant.main === 0.05 &&
+      basePouch.main === 0.10 && baseCrown.subs.length === 0 && baseCrown.uid === 1);
+    check('아티팩트: 드롭 등급 가중치 70/25/5',
+      EQF.rollGrade(EQ, seqRand([0.0])) === 0 && EQF.rollGrade(EQ, seqRand([0.69])) === 0 &&
+      EQF.rollGrade(EQ, seqRand([0.70])) === 1 && EQF.rollGrade(EQ, seqRand([0.949])) === 1 &&
+      EQF.rollGrade(EQ, seqRand([0.95])) === 2 && EQF.rollGrade(EQ, seqRand([0.9999])) === 2);
+    var rare = EQF.create(EQ, 1, 2, 9, seqRand([0.99, 0.0, 0.0, 0.0, 0.99]));
+    check('아티팩트: 희귀 의장검 - 공격력 +1.0, 부옵션 2개 중복 없음',
+      rare.main === 1.0 && rare.subs.length === 2 && rare.subs[0].stat !== rare.subs[1].stat &&
+      rare.subs[0].stat === 'maxHp' && rare.subs[0].value === 0.5);
+    check('아티팩트: 주옵션·부옵션 범위, 공격력·열정 효율·주옵션 중복 부옵션 없음', (function () {
+      var r = Math.random;
+      for (var t = 0; t < 400; t++) {
+        var gi = t % 3;
+        var it = EQF.create(EQ, t % 5, gi, t, r);
+        var mr = EQ.grades[gi].main[EQ.parts[it.part].main];
+        if (it.main < mr[0] - 1e-9 || it.main > mr[1] + 1e-9) return false;
+        if (it.subs.length !== EQ.grades[gi].subCount) return false;
+        for (var q = 0; q < it.subs.length; q++) {
+          var sb = it.subs[q];
+          if (sb.stat === 'attack' || sb.stat === 'passionEff') return false;
+          if (sb.stat === EQ.parts[it.part].main) return false; // 주옵션과 같은 부옵션 없음
+          if (sb.stat === 'crit' && (sb.value < 0.05 || sb.value > 0.10)) return false;
+          if (sb.stat === 'energyEff' && (sb.value < 0.10 || sb.value > 0.20)) return false;
+          if (sb.stat === 'maxHp' && sb.value !== 0.5) return false;
+        }
+      }
+      return true;
+    })());
+    check('아티팩트: 공격력 최대치 1.5 (희귀 의장검만 +1.0)', (function () {
+      var best = { part: 1, grade: 2, main: EQ.grades[2].main.attack[1], subs: [] };
+      var tot = EQF.sum(EQ, [best], {});
+      return cfg.baseAttack + tot.attack === 1.5;
+    })());
+    var sumOut = EQF.sum(EQ, [baseCrown, baseSword, null, { part: 4, grade: 1, main: 0.5, subs: [{ stat: 'crit', value: 0.07 }, { stat: 'energyEff', value: 0.15 }] }], {});
+    check('아티팩트: 능력치 합산 (주옵션 + 부옵션, 빈 칸 무시)',
+      sumOut.maxHp === 1.0 && sumOut.attack === 0 && sumOut.crit === 0.07 && sumOut.energyEff === 0.15);
+    // 피로도 (2026-12-13 사용자 결정: 최대 240, 6분당 1, 최대치 이상이면 회복 없음, 클리어 시 20)
+    var STA = POF.Stamina;
+    var scf = POF.Outgame.stamina;
+    var MIN6 = scf.regenSec * 1000;
+    check('피로도: 최대치 이상(10,000)이면 시간이 지나도 늘지 않음', (function () {
+      var st = { value: 10000, lastTs: 0 };
+      STA.update(st, scf, MIN6 * 100);
+      return st.value === 10000 && st.lastTs === MIN6 * 100 && STA.nextSec(st, scf, MIN6 * 100) === -1;
+    })());
+    check('피로도: 6분당 1 회복, 최대치에서 멈춤', (function () {
+      var st = { value: 100, lastTs: 0 };
+      STA.update(st, scf, MIN6 * 3 + 100000);
+      var a = st.value === 103 && st.lastTs === MIN6 * 3 && STA.nextSec(st, scf, MIN6 * 3 + 100000) === 260;
+      var st2 = { value: 239, lastTs: 0 };
+      STA.update(st2, scf, MIN6 - 1);
+      var b = st2.value === 239;
+      STA.update(st2, scf, MIN6 * 50);
+      return a && b && st2.value === 240;
+    })());
+    check('피로도: 최대치에서 소모하면 그때부터 회복 타이머 시작', (function () {
+      var st = { value: 240, lastTs: 0 };
+      STA.update(st, scf, MIN6 * 10);
+      var ok = STA.spend(st, scf, 20, MIN6 * 10);
+      STA.update(st, scf, MIN6 * 11 - 1);
+      var a = st.value === 220;
+      STA.update(st, scf, MIN6 * 11);
+      return ok && a && st.value === 221;
+    })());
+    check('피로도: 부족하면 소모 실패, + 회복은 최대치까지(초과분 유지)', (function () {
+      var st = { value: 10, lastTs: 0 };
+      var fail = !STA.spend(st, scf, 20, 0) && st.value === 10;
+      STA.refill(st, scf, 0);
+      var big = { value: 10000, lastTs: 0 };
+      STA.refill(big, scf, 0);
+      return fail && st.value === 240 && big.value === 10000;
+    })());
+
+    // 퀘스트 (일일·주간)
+    var QS = POF.Quests;
+    var qcfg = POF.Outgame.quests;
+    var wed = new Date(2026, 11, 9, 10).getTime();
+    var thu = new Date(2026, 11, 10, 10).getTime();
+    var mon = new Date(2026, 11, 14, 10).getTime();
+    function completeDaily(q) {
+      QS.add(q, qcfg, 'clear', 3);
+      QS.add(q, qcfg, 'kill', 30);
+      QS.add(q, qcfg, 'summon', 1);
+      for (var i = 0; i < qcfg.daily.length; i++) QS.claim(q, qcfg, 'daily', qcfg.daily[i].id, false);
+    }
+    check('퀘스트: 초기화 시 출석 완료, 주 단위 키는 월요일', (function () {
+      var q = QS.create();
+      QS.refresh(q, qcfg, wed);
+      return QS.canClaim(q.daily, qcfg.daily[0]) && QS.weekKey(wed) === QS.weekKey(thu) && QS.weekKey(wed) !== QS.weekKey(mon) &&
+        QS.weekKey(new Date(2026, 11, 13, 23).getTime()) === QS.weekKey(wed);
+    })());
+    check('퀘스트: 진행도는 일일·주간 공통, 목표에서 멈춤, 보상은 1번만', (function () {
+      var q = QS.create();
+      QS.refresh(q, qcfg, wed);
+      QS.add(q, qcfg, 'clear', 5);
+      var a = QS.progress(q.daily, qcfg.daily[1]) === 3 && QS.progress(q.weekly, qcfg.weekly[0]) === 5;
+      var g1 = QS.claim(q, qcfg, 'daily', 'clear3', false);
+      var g2 = QS.claim(q, qcfg, 'daily', 'clear3', false);
+      var g3 = QS.claim(q, qcfg, 'daily', 'kill30', false);
+      return a && g1 === 100 && g2 === 0 && g3 === 0;
+    })());
+    check('퀘스트: 모두 완료 보너스 → 주간 일일 완료 +1 (테스트 빌드는 반복 없음)', (function () {
+      var q = QS.create();
+      QS.refresh(q, qcfg, wed);
+      var before = QS.canClaimBonus(q, qcfg);
+      completeDaily(q);
+      var g = QS.claimBonus(q, qcfg, false);
+      return !before && g === qcfg.dailyBonusGem && QS.progress(q.weekly, qcfg.weekly[2]) === 1 &&
+        q.daily.bonus && QS.claimBonus(q, qcfg, false) === 0 && !QS.canClaim(q.daily, qcfg.daily[0]);
+    })());
+    check('퀘스트: 프로토 빌드는 보너스를 받으면 일일 즉시 재시작', (function () {
+      var q = QS.create();
+      QS.refresh(q, qcfg, wed);
+      completeDaily(q);
+      QS.claimBonus(q, qcfg, true);
+      return !q.daily.bonus && QS.canClaim(q.daily, qcfg.daily[0]) && QS.progress(q.daily, qcfg.daily[1]) === 0;
+    })());
+    check('퀘스트: 프로토 빌드는 주간 보상을 모두 받으면 주간 재시작', (function () {
+      var q = QS.create();
+      QS.refresh(q, qcfg, wed);
+      QS.add(q, qcfg, 'clear', 15);
+      QS.add(q, qcfg, 'kill', 200);
+      QS.add(q, qcfg, 'dailyAll', 5);
+      QS.claim(q, qcfg, 'weekly', 'clear15', true);
+      QS.claim(q, qcfg, 'weekly', 'kill200', true);
+      var mid = q.weekly.c.clear15 === true;
+      QS.claim(q, qcfg, 'weekly', 'daily5', true);
+      return mid && !q.weekly.c.clear15 && QS.progress(q.weekly, qcfg.weekly[0]) === 0;
+    })());
+    check('퀘스트: 날짜가 바뀌면 일일만, 월요일이면 주간도 초기화', (function () {
+      var q = QS.create();
+      QS.refresh(q, qcfg, wed);
+      QS.add(q, qcfg, 'clear', 3);
+      QS.refresh(q, qcfg, thu);
+      var a = QS.progress(q.daily, qcfg.daily[1]) === 0 && QS.progress(q.weekly, qcfg.weekly[0]) === 3;
+      QS.refresh(q, qcfg, mon);
+      return a && QS.progress(q.weekly, qcfg.weekly[0]) === 0 && !QS.refresh(q, qcfg, mon);
+    })());
+
+    // 통합 소환 (기획서 2.2)
+    var SM = POF.Summon;
+    var scfgS = POF.Outgame.summon;
+    function sctx(rand) {
+      var u = 1000;
+      return { cfg: scfgS, catalog: PARTNER_CATALOG, equip: EQ, newUid: function () { return u++; }, random: rand };
+    }
+    var PARTNER_CATALOG = POF.Partners.catalog;
+    check('소환: 천장 - 5성 없이 50회째면 5성 페어리 확정, 카운트 초기화', (function () {
+      var st = { pity: scfgS.pity - 1 };
+      var r = SM.rollOne(st, sctx(seqRand([0.99])), false);
+      return r.kind === 'partner' && r.grade === 5 && st.pity === 0;
+    })());
+    check('소환: 10회 - 앞 9회에 4성 이상이 없으면 10번째 확정', (function () {
+      var st = { pity: 0 };
+      var rs = SM.roll(st, sctx(seqRand([0.99])), 10);
+      var lowFirst = true;
+      for (var i = 0; i < 9; i++) if (rs[i].high || rs[i].kind !== 'artifact' || rs[i].grade !== 0) lowFirst = false;
+      return lowFirst && rs[9].high && rs.length === 10 && st.pity === 10;
+    })());
+    check('소환: 1회 확률 분포 (5/20/10/30/35%) 및 50회 연속 5성 없음 불가', (function () {
+      var st = { pity: 0 };
+      var cnt = [0, 0, 0, 0, 0];
+      var streak = 0;
+      var maxStreak = 0;
+      var N = 20000;
+      var ctx = sctx(Math.random);
+      for (var i = 0; i < N; i++) {
+        var r = SM.rollOne(st, ctx, false);
+        var k = r.kind === 'partner' ? (r.grade === 5 ? 0 : 1) : (4 - r.grade);
+        cnt[k]++;
+        if (k === 0) streak = 0; else streak++;
+        if (streak > maxStreak) maxStreak = streak;
+        if (r.kind === 'partner' && POF.Partners.catalog.filter(function (c) { return c.id === r.id; })[0].grade !== r.grade) return false;
+      }
+      var exp = [5, 20, 10, 30, 35];
+      for (var j = 0; j < 5; j++) if (Math.abs(cnt[j] / N * 100 - exp[j]) > 1.5 + (j === 0 ? 1.5 : 0)) return false;
+      return maxStreak < scfgS.pity;
+    })());
+
+    // 저장 데이터: 소환 확정 저장 · 인벤토리 기본 정렬 (2026-12-13)
+    var fakeStore = {};
+    window.localStorage = {
+      getItem: function (k) { return fakeStore.hasOwnProperty(k) ? fakeStore[k] : null; },
+      setItem: function (k, v) { fakeStore[k] = String(v); }
+    };
+    function newSave() {
+      fakeStore = {};
+      return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; });
+    }
+    check('소환: 결과를 돌려주기 전에 Gem 차감·천장·지급이 저장소에 확정 (연출 중 종료해도 무효화 불가)', (function () {
+      var sv = newSave();
+      var gem0 = sv.data.gem;
+      var r = sv.summon(10, PARTNER_CATALOG, Math.random);
+      if (!r.length) return false;
+      var stored = JSON.parse(fakeStore.pof_save_v2);
+      var arts = r.filter(function (x) { return x.kind === 'artifact'; }).length;
+      return stored.gem === gem0 - POF.Outgame.summon.cost10 && stored.pity === sv.data.pity &&
+        stored.inventory.length === arts && stored.nextUid === sv.data.nextUid;
+    })());
+    check('인벤토리: 기본 정렬 - 종류(부위 순) → 등급 높은 순 → 획득 순 (획득·장착 교체 후 유지)', (function () {
+      var sv = newSave();
+      var EQM = POF.Equipment;
+      var adds = [[3, 0], [0, 1], [3, 2], [0, 0], [1, 2], [0, 1]];
+      for (var i = 0; i < adds.length; i++) sv.addItem(EQM.create(EQ, adds[i][0], adds[i][1], sv.newUid(), Math.random));
+      function sortedOk() {
+        var inv = sv.data.inventory;
+        for (var j = 1; j < inv.length; j++) {
+          var a = inv[j - 1], b = inv[j];
+          if (a.part > b.part) return false;
+          if (a.part === b.part && a.grade < b.grade) return false;
+          if (a.part === b.part && a.grade === b.grade && a.uid > b.uid) return false;
+        }
+        return true;
+      }
+      var ok1 = sortedOk() && sv.data.inventory[0].part === 0 && sv.data.inventory[0].grade === 1;
+      sv.equip(sv.data.inventory.length - 1); // 마지막 칸(부위 3) 장착 → 기본 아티팩트가 인벤토리로
+      var ok2 = sortedOk() && sv.data.inventory.length === adds.length;
+      sv.summon(10, PARTNER_CATALOG, Math.random);
+      return ok1 && ok2 && sortedOk();
+    })());
+    window.localStorage = undefined;
+
+    check('아티팩트: 전투 반영 - 최대 HP·공격력·치명타·에너지 효율', (function () {
+      var c3 = new SC(POF.Balance, stages, bosses, new POF.EventBus(), function () { return 0.0; });
+      c3.setEquipStats({ maxHp: 1.5, attack: 0.5, crit: 0.15, energyEff: 0.5 });
+      c3.startStage(0);
+      var hpOk = c3.playerHp === cfg.playerMaxHp + 1.5 && c3.playerMaxHp() === cfg.playerMaxHp + 1.5;
+      var dmg = c3._slashDamage(); // random 0 < 치명타 15% → 치명타
+      var dmgOk = c3.lastHitCrit && approx(dmg, (cfg.baseAttack + 0.5) * cfg.critMultiplier);
+      var gainOk = approx(c3.energyGain(0), POF.Balance.combo.energyBase * 1.5);
+      var c4 = new SC(POF.Balance, stages, bosses, new POF.EventBus(), function () { return 0.0; });
+      c4.startStage(0);
+      var noEquip = c4.playerHp === cfg.playerMaxHp && !(c4._slashDamage() > cfg.baseAttack) && !c4.lastHitCrit;
+      return hpOk && dmgOk && gainOk && noEquip;
     })());
 
     c = newCombat(1);

@@ -44,7 +44,11 @@
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
 
   // 계정 저장 데이터 (계정 이름, 편성, 클리어 기록, 보유 동료)
-  var save = new POF.SaveData(B.combo.partySlots, POF.Partners.party, POF.Partners.ownedDefault);
+  var EQ = POF.EquipmentData;
+  var OG = POF.Outgame;
+  var save = new POF.SaveData(B.combo.partySlots, POF.Partners.party, POF.Partners.ownedDefault, EQ, OG);
+  var battleKills = 0; // 이번 전투 처치 수 (퀘스트 진행도, 결과·포기 때 반영)
+  var equipStats = {}; // 장착 아티팩트 능력치 합계 (전투 시작 때 계산)
 
   // 편성 동료 세로 패널·에너지 게이지 및 콤보 표시. 1번 동료는 7번 노드 쪽(왼쪽), 2번 동료는 9번 노드 쪽(오른쪽)
   // 컨트롤 존 좌우 화면 가장자리에 세로 패널 (2026-12-12 사용자 결정, 폭은 Balance.view.partyPanelW)
@@ -379,9 +383,16 @@
   window.addEventListener('orientationchange', resize);
 
   // 전투 시작 (편성 화면 출전 / 결과 화면 재시도)
+  // 피로도가 클리어 소모량보다 적으면 출전하지 않는다 (MenuUI가 안내)
   function startBattle(stageIndex) {
+    if (!save.canStartStage()) {
+      ui.showToast('피로도가 부족합니다. + 버튼으로 회복하세요');
+      return;
+    }
     endDrag();
+    battleKills = 0;
     applyParty();
+    combat.setEquipStats(POF.Equipment.sum(EQ, save.data.equipped, equipStats));
     currentStage = stageIndex;
     paused = false;
     countdown = 0;
@@ -413,6 +424,9 @@
     partySlots: B.combo.partySlots,
     progress: B.progress,
     assets: B.assets,
+    equip: EQ,
+    outgame: OG,
+    baseStats: { maxHp: B.combat.playerMaxHp, attack: B.combat.baseAttack, crit: B.combat.critChance, energyEff: B.combo.energyEfficiency },
     handlers: {
       onScreenChange: function (name) {
         screen = name;
@@ -433,6 +447,8 @@
         ui.setPauseVisible(false);
       },
       onAbandon: function () {
+        save.addQuestProgress('kill', battleKills);
+        battleKills = 0;
         ui.showResult({ stageIndex: currentStage, cleared: false, timeSec: combat.elapsed, newBest: false, abandoned: true });
       },
       getKeyLabelMode: function () { return keyLabelMode; },
@@ -447,11 +463,35 @@
     }
   });
 
-  // 클리어/패배 연출이 끝나면 결과 화면 (클리어 기록 저장)
+  bus.on(POF.Events.MONSTER_KILLED, function () {
+    if (screen === 'battle') battleKills++;
+  });
+
+  // 클리어/패배 연출이 끝나면 결과 화면
+  // 클리어: 기록 저장, 피로도 소모, Gem 보상, 아티팩트 1개 획득, 퀘스트 진행 / 패배: 처치 수만 퀘스트 반영
   bus.on(POF.Events.STAGE_RESULT, function (stageIndex, cleared, timeSec) {
     if (screen !== 'battle') return;
-    var newBest = cleared ? save.recordClear(stageIndex, timeSec) : false;
-    ui.showResult({ stageIndex: stageIndex, cleared: cleared, timeSec: timeSec, newBest: newBest, abandoned: false });
+    var newBest = false;
+    var loot = null;
+    var lootFull = false;
+    var gem = 0;
+    save.addQuestProgress('kill', battleKills);
+    battleKills = 0;
+    if (cleared) {
+      newBest = save.recordClear(stageIndex, timeSec);
+      save.spendClearStamina();
+      gem = OG.gem.clear;
+      save.addGem(gem);
+      save.addQuestProgress('clear', 1);
+      if (save.inventoryFull()) {
+        lootFull = true;
+      } else {
+        loot = POF.Equipment.rollDrop(EQ, save.newUid(), Math.random);
+        save.addItem(loot);
+      }
+    }
+    ui.showResult({ stageIndex: stageIndex, cleared: cleared, timeSec: timeSec, newBest: newBest, abandoned: false, loot: loot, lootFull: lootFull,
+      gem: gem, staminaCost: cleared ? OG.stamina.clearCost : 0 });
   });
 
   // 전투 중 Esc = 일시정지, 앱 전환·화면 꺼짐 시 자동 일시정지

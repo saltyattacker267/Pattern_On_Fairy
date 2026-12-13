@@ -1,8 +1,12 @@
 // 아웃게임 메뉴 화면 (DOM, 게임 화면 #frame 위에 겹침)
 // 흐름 (2026-12-13 사용자 결정): 로비 → 일반 전투 → 스테이지 선택 → 편성 → 전투 → 결과 → (확인) 편성 / (재시도) 전투
 // - 전투를 제외한 모든 화면에 HOME 버튼 (로비로 바로 복귀). 전투 화면에는 일시정지 버튼 → 진행(5초 카운트 후 재개) / 포기
-// - 로비 메뉴: 계정 이름, 일반 전투, 무한 전투, 캐릭터(도감), 장비, 소환, 설정
-//   무한 전투·소환·장비는 아직 시스템이 없어 "준비 중" 안내만 띄운다.
+// - 로비 메뉴: 계정 이름, 일반 전투, 무한 전투, 캐릭터(도감), 아티팩트, 소환, 퀘스트, 설정
+//   무한 전투는 아직 시스템이 없어 "준비 중" 안내만 띄운다.
+// - 재화 표시줄(피로도 + 회복 버튼, Gem): 전투 화면을 제외한 모든 화면 (2026-12-13 사용자 결정)
+// - 소환(페어리 + 아티팩트 통합), 퀘스트(일일·주간)
+// - 아티팩트 화면(계정 공용 장비): 슬롯 5개 + 능력치 합계 + 인벤토리. 아티팩트를 누르면 능력치 창 → 장착(같은 슬롯 맞교체) / 판매
+// - 결과 화면: 클리어 시 획득 아티팩트 아이콘, 누르면 능력치 창
 // - 크기 단위: 게임 논리 해상도(540 x 960) 1px = CSS 변수 --u (main.js resize에서 갱신)
 // 메뉴는 게임 로직을 직접 건드리지 않고 handlers 콜백으로만 main.js에 알린다.
 // 화면 전환 때만 DOM을 다시 만든다 (프레임마다 갱신하지 않음).
@@ -12,13 +16,14 @@
   var CUTIN_ASPECT = 2400 / 1792;  // 컷인 일러스트 세로/가로 비율 (초상화 크롭 계산용)
   var TOAST_MS = 1600;
   var DEFEAT_LINES = [
-    '장비를 강화하면 더 오래 버틸 수 있어요. 다시 도전해 볼까요?',
+    '아티팩트를 바꾸면 더 오래 버틸 수 있어요. 다시 도전해 볼까요?',
     '동료 편성을 바꾸면 새로운 길이 보일지도 몰라요!',
-    '조금만 더 강해지면 이길 수 있어요. 장비를 점검해 보세요!'
+    '조금만 더 강해지면 이길 수 있어요. 아티팩트를 점검해 보세요!'
   ];
   var ABANDON_LINE = '전투를 포기했습니다. 준비를 마치고 다시 도전해 보세요!';
 
-  // opts: { save, stages, bosses, catalog, partnerList, partySlots, progress, assets, handlers }
+  // opts: { save, stages, bosses, catalog, partnerList, partySlots, progress, assets, equip, baseStats, handlers }
+  // opts.outgame: 재화·피로도·퀘스트·소환 데이터 (config/outgame.js)
   // handlers: { onScreenChange(name), onStartBattle(stageIndex), onRetry(), onPause(), onResume(), onAbandon(),
   //             getKeyLabelMode(), onKeyLabelChange(mode), onReset() }
   function MenuUI(root, opts) {
@@ -30,6 +35,11 @@
     this.partySel = 0;       // 편성 화면에서 선택한 슬롯
     this.codexSel = 0;       // 도감에서 선택한 동료 (catalog 인덱스)
     this._toastTimer = 0;
+    this._sellMode = false;  // 아티팩트 선택 판매 모드
+    this._sellSel = {};      // 선택 판매: 인벤토리 인덱스 -> true
+    this._lastSummon = null; // 마지막 소환 결과
+    this._revealAnim = false; // 소환 결과 칸 등장 애니메이션 (연출 직후 한 번)
+    this._res = null;        // 재화 표시줄 요소 (화면마다 다시 만든다)
     this._catalogById = {};
     for (var i = 0; i < opts.catalog.length; i++) this._catalogById[opts.catalog[i].id] = opts.catalog[i];
 
@@ -39,8 +49,13 @@
     this.toast = el('div', 'ui-toast hidden');
     root.appendChild(this.layer);
     root.appendChild(this.countdown);
+    this.summonFx = new POF.SummonFx(root);
     root.appendChild(this.modal);
     root.appendChild(this.toast);
+
+    // 피로도 회복 타이머 표시 갱신 (메뉴 화면 전용, 게임 루프와 무관)
+    var self = this;
+    setInterval(function () { self._updateRes(); }, 1000);
   }
 
   function el(tag, cls, text) {
@@ -93,8 +108,7 @@
     var bar = el('div', 'ui-header');
     bar.appendChild(button('ui-home', 'HOME', function () { self.show('lobby'); }));
     bar.appendChild(el('div', 'ui-title', title));
-    if (right) bar.appendChild(right);
-    else bar.appendChild(el('div', 'ui-header-pad'));
+    bar.appendChild(right || this._resBar());
     return bar;
   };
 
@@ -133,8 +147,433 @@
     m.classList.remove('hidden');
   };
 
-  // 화면 전환 (name: lobby / stages / party / codex / settings / battle). 결과는 showResult
+  // 아티팩트 아이콘 (코드로 그린 SVG, 등급 색으로 칠하고 테두리도 등급 색). onClick이 있으면 누를 수 있다
+  MenuUI.prototype._equipIcon = function (item, cls, onClick) {
+    var eq = this.o.equip;
+    var color = eq.grades[item.grade].color;
+    var d = el('div', 'ui-equip-icon ' + (cls || ''));
+    d.style.borderColor = color;
+    d.innerHTML = POF.ArtifactIcons.svg(eq.parts[item.part].id, color);
+    if (onClick) d.addEventListener('click', function (e) {
+      e.stopPropagation();
+      onClick();
+    });
+    return d;
+  };
+
+  // 아티팩트 능력치 줄 목록 (주옵션 + 부옵션)
+  MenuUI.prototype._itemStats = function (item) {
+    var eq = this.o.equip;
+    var box = el('div', 'ui-item-stats');
+    var mainStat = eq.parts[item.part].main;
+    box.appendChild(el('div', 'ui-item-main', eq.stats[mainStat].name + '  ' + POF.Equipment.formatStat(eq, mainStat, item.main)));
+    if (item.subs.length === 0) box.appendChild(el('div', 'ui-item-sub ui-item-none', '부옵션 없음'));
+    for (var i = 0; i < item.subs.length; i++) {
+      var sb = item.subs[i];
+      box.appendChild(el('div', 'ui-item-sub', eq.stats[sb.stat].name + '  ' + POF.Equipment.formatStat(eq, sb.stat, sb.value)));
+    }
+    return box;
+  };
+
+  // 아티팩트 능력치 창 (compare: 비교할 장착 아티팩트, buttons: [{ text, cls, onClick }])
+  MenuUI.prototype._openItemModal = function (item, compare, buttons) {
+    var self = this;
+    var eq = this.o.equip;
+    var m = this.modal;
+    m.textContent = '';
+    var box = el('div', 'ui-modal-box ui-item-box');
+    var head = el('div', 'ui-item-head');
+    head.appendChild(this._equipIcon(item, 'ui-item-icon'));
+    var title = el('div', 'ui-item-title');
+    var name = el('div', 'ui-item-name', POF.Equipment.name(eq, item));
+    name.style.color = eq.grades[item.grade].color;
+    title.appendChild(name);
+    title.appendChild(el('div', 'ui-item-sell', '판매가 💎 ' + eq.grades[item.grade].sellGem));
+    head.appendChild(title);
+    box.appendChild(head);
+    box.appendChild(this._itemStats(item));
+    if (compare) {
+      box.appendChild(el('div', 'ui-item-compare-title', '장착 중: ' + POF.Equipment.name(eq, compare)));
+      var cs = this._itemStats(compare);
+      cs.className += ' ui-item-compare';
+      box.appendChild(cs);
+    }
+    var row = el('div', 'ui-row');
+    for (var i = 0; i < buttons.length; i++) {
+      (function (b) {
+        row.appendChild(button(b.cls, b.text, function () {
+          self._closeModal();
+          b.onClick();
+        }));
+      })(buttons[i]);
+    }
+    box.appendChild(row);
+    m.appendChild(box);
+    m.classList.remove('hidden');
+  };
+
+  MenuUI.prototype._buildEquip = function (L) {
+    var self = this;
+    var o = this.o;
+    var eq = o.equip;
+    var d = o.save.data;
+    L.appendChild(this._header('아티팩트'));
+
+    // 장착 슬롯 (슬롯 순)
+    var slots = el('div', 'ui-equip-slots');
+    for (var p = 0; p < eq.parts.length; p++) {
+      (function (item) {
+        var cell = el('div', 'ui-equip-slot');
+        cell.appendChild(self._equipIcon(item, '', function () {
+          self._openItemModal(item, null, [{ text: '닫기', cls: '', onClick: function () {} }]);
+        }));
+        cell.appendChild(el('div', 'ui-equip-part', eq.parts[item.part].name));
+        slots.appendChild(cell);
+      })(d.equipped[p]);
+    }
+    L.appendChild(slots);
+
+    // 능력치 합계 (기본 + 아티팩트)
+    var bonus = POF.Equipment.sum(eq, d.equipped, {});
+    var stats = el('div', 'ui-equip-stats');
+    for (var k = 0; k < eq.statOrder.length; k++) {
+      var st = eq.statOrder[k];
+      var total = o.baseStats[st] + bonus[st];
+      var text = eq.stats[st].pct ? Math.round(total * 100) + '%' : total.toFixed(1);
+      var line = el('div', 'ui-equip-stat');
+      line.appendChild(el('span', 'ui-equip-stat-name', eq.stats[st].name));
+      line.appendChild(el('span', 'ui-equip-stat-value', text));
+      stats.appendChild(line);
+    }
+    L.appendChild(stats);
+
+    // 인벤토리 머리줄: 개수 + 일괄 판매 / 선택 판매
+    var invHead = el('div', 'ui-inv-head');
+    invHead.appendChild(el('div', 'ui-set-title', '인벤토리  ' + d.inventory.length + ' / ' + eq.inventoryMax));
+    if (!this._sellMode) {
+      invHead.appendChild(button('ui-small', '일괄 판매', function () { self._openBulkSell(); }));
+      invHead.appendChild(button('ui-small', '선택 판매', function () {
+        self._sellMode = true;
+        self._sellSel = {};
+        self.show('equip');
+      }));
+    }
+    L.appendChild(invHead);
+
+    var grid = el('div', 'ui-scroll ui-equip-grid');
+    if (d.inventory.length === 0) grid.appendChild(el('div', 'ui-hint ui-equip-empty', '스테이지 클리어나 소환으로 아티팩트를 얻을 수 있습니다.'));
+    for (var i = 0; i < d.inventory.length; i++) {
+      (function (idx) {
+        var item = d.inventory[idx];
+        var picked = self._sellMode && self._sellSel[idx];
+        grid.appendChild(self._equipIcon(item, picked ? 'picked' : '', function () {
+          if (self._sellMode) {
+            if (self._sellSel[idx]) delete self._sellSel[idx];
+            else self._sellSel[idx] = true;
+            self.show('equip');
+            return;
+          }
+          self._openItemModal(item, d.equipped[item.part], [
+            { text: '판매 +' + eq.grades[item.grade].sellGem + '💎', cls: 'ui-danger', onClick: function () {
+              var g = o.save.sell(idx);
+              self.show('equip');
+              self.showToast(g + ' Gem을 받았습니다');
+            } },
+            { text: '닫기', cls: '', onClick: function () {} },
+            { text: '장착', cls: 'ui-primary', onClick: function () {
+              o.save.equip(idx);
+              self.show('equip');
+              self.showToast(POF.Equipment.name(eq, item) + ' 장착');
+            } }
+          ]);
+        }));
+      })(i);
+    }
+    L.appendChild(grid);
+
+    // 선택 판매 모드 아래줄
+    if (this._sellMode) {
+      var sel = this._selectedIndices();
+      var foot = el('div', 'ui-row ui-footer');
+      foot.appendChild(button('', '취소', function () {
+        self._sellMode = false;
+        self._sellSel = {};
+        self.show('equip');
+      }));
+      foot.appendChild(button('ui-danger', sel.length + '개 판매 +' + o.save.sellValue(sel) + '💎', function () {
+        if (sel.length === 0) {
+          self.showToast('판매할 아티팩트를 고르세요');
+          return;
+        }
+        self._confirmSell(sel);
+      }));
+      L.appendChild(foot);
+    }
+  };
+
+  MenuUI.prototype._selectedIndices = function () {
+    var out = [];
+    for (var k in this._sellSel) {
+      if (this._sellSel.hasOwnProperty(k)) out.push(parseInt(k, 10));
+    }
+    return out;
+  };
+
+  // 판매 확인 창 (희귀가 섞여 있으면 문구로 알린다)
+  MenuUI.prototype._confirmSell = function (indices) {
+    var self = this;
+    var save = this.o.save;
+    var rare = 0;
+    for (var i = 0; i < indices.length; i++) {
+      if (save.data.inventory[indices[i]].grade >= 2) rare++;
+    }
+    var msg = indices.length + '개를 판매하고 ' + save.sellValue(indices) + ' Gem을 받습니다.' + (rare > 0 ? ' (희귀 ' + rare + '개 포함)' : '');
+    this._openModal('판매', msg, [
+      { text: '취소', cls: '', onClick: function () {} },
+      { text: '판매', cls: 'ui-danger', onClick: function () {
+        var g = save.sellMany(indices);
+        self._sellMode = false;
+        self._sellSel = {};
+        self.show('equip');
+        self.showToast(g + ' Gem을 받았습니다');
+      } }
+    ]);
+  };
+
+  // 등급 이하 일괄 판매 (일반 이하 / 고급 이하)
+  MenuUI.prototype._openBulkSell = function () {
+    var self = this;
+    var save = this.o.save;
+    var eq = this.o.equip;
+    var btns = [];
+    for (var g = 0; g < 2; g++) {
+      (function (grade) {
+        var idx = save.indicesAtOrBelow(grade);
+        btns.push({ text: eq.grades[grade].name + ' 이하 ' + idx.length + '개', cls: 'ui-danger', onClick: function () {
+          if (idx.length === 0) {
+            self.showToast('판매할 아티팩트가 없습니다');
+            return;
+          }
+          self._confirmSell(idx);
+        } });
+      })(g);
+    }
+    btns.push({ text: '취소', cls: '', onClick: function () {} });
+    this._openModal('일괄 판매', '선택한 등급 이하의 인벤토리 아티팩트를 모두 판매합니다. (장착 중인 아티팩트 제외)', btns);
+  };
+
+  // ----- 소환 (페어리 + 아티팩트 통합, 기획서 2.2) -----
+  MenuUI.prototype._buildSummon = function (L) {
+    var self = this;
+    var o = this.o;
+    var sc = o.outgame.summon;
+    L.appendChild(this._header('소환'));
+
+    var info = el('div', 'ui-summon-info');
+    info.appendChild(el('div', 'ui-summon-pity', '5성 페어리 확정까지 ' + (sc.pity - o.save.data.pity) + '회'));
+    var rates = [];
+    for (var i = 0; i < sc.table.length; i++) {
+      var t = sc.table[i];
+      var label = t.kind === 'partner' ? t.grade + '성 페어리' : o.equip.grades[t.grade].name + ' 아티팩트';
+      rates.push(label + ' ' + t.weight + '%');
+    }
+    info.appendChild(el('div', 'ui-summon-rates', rates.join(' · ')));
+    info.appendChild(el('div', 'ui-hint', '10회 소환 시 4성 페어리 또는 희귀 아티팩트 이상 1개 확정'));
+    L.appendChild(info);
+
+    var res = el('div', 'ui-scroll ui-summon-results');
+    var list = this._lastSummon;
+    if (!list) res.appendChild(el('div', 'ui-hint ui-equip-empty', '소환 결과가 여기에 표시됩니다.'));
+    else {
+      for (var r = 0; r < list.length; r++) {
+        var tile = this._summonTile(list[r]);
+        if (this._revealAnim) {
+          tile.classList.add('reveal');
+          tile.style.animationDelay = (r * 0.06) + 's';
+        }
+        res.appendChild(tile);
+      }
+    }
+    this._revealAnim = false;
+    L.appendChild(res);
+
+    var foot = el('div', 'ui-row ui-footer');
+    foot.appendChild(button('ui-big', '1회 소환\n💎 ' + sc.cost1, function () { self._doSummon(1); }));
+    foot.appendChild(button('ui-big ui-primary', '10회 소환\n💎 ' + sc.cost10, function () { self._doSummon(10); }));
+    L.appendChild(foot);
+  };
+
+  MenuUI.prototype._doSummon = function (n) {
+    var r = this.o.save.summon(n, this.o.catalog);
+    if (r === 'gem') {
+      this.showToast('Gem이 부족합니다');
+      return;
+    }
+    if (r === 'space') {
+      this.showToast('인벤토리 공간이 부족합니다');
+      return;
+    }
+    // 결과는 이미 확정·저장된 상태. 연출은 보여주기만 한다 (SaveData.summon 주석)
+    this._lastSummon = r;
+    this._revealAnim = true;
+    var self = this;
+    this.summonFx.play(summonTier(r), function () { self.show('summon'); });
+  };
+
+  // 연출 등급: 2 = 5성 페어리 포함, 1 = 고급 결과 포함, 0 = 그 외
+  function summonTier(list) {
+    var tier = 0;
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].kind === 'partner' && list[i].grade === 5) return 2;
+      if (list[i].high) tier = 1;
+    }
+    return tier;
+  }
+
+  // 소환 결과 칸 (페어리: 초상화 + NEW/중복, 아티팩트: 아이콘)
+  MenuUI.prototype._summonTile = function (r) {
+    var self = this;
+    var tile = el('div', 'ui-summon-tile' + (r.high ? ' high' : '') + (r.grade === 5 && r.kind === 'partner' ? ' top' : ''));
+    if (r.kind === 'partner') {
+      var c = this._catalogById[r.id];
+      var p = this._portrait(r.id, 'ui-tile-portrait');
+      p.style.borderColor = c.color;
+      tile.appendChild(p);
+      tile.appendChild(el('div', 'ui-tile-name', c.name));
+      tile.appendChild(el('div', 'ui-grade ui-tile-grade', stars(c.grade)));
+      tile.appendChild(el('div', 'ui-tile-badge' + (r.isNew ? ' new' : ''), r.isNew ? 'NEW' : '중복'));
+    } else {
+      tile.appendChild(this._equipIcon(r.item, 'ui-summon-icon', function () {
+        self._openItemModal(r.item, null, [{ text: '닫기', cls: '', onClick: function () {} }]);
+      }));
+      var nm = el('div', 'ui-tile-name', this.o.equip.parts[r.item.part].name);
+      nm.style.color = this.o.equip.grades[r.item.grade].color;
+      tile.appendChild(nm);
+    }
+    return tile;
+  };
+
+  // ----- 퀘스트 (일일·주간, 기획서 2.3) -----
+  MenuUI.prototype._buildQuests = function (L) {
+    var self = this;
+    var o = this.o;
+    var qc = o.outgame.quests;
+    var q = o.save.data.quests;
+    L.appendChild(this._header('퀘스트'));
+    if (o.outgame.build === 'proto') L.appendChild(el('div', 'ui-quest-banner', '[프로토타입 전용: 무한 반복 가능]'));
+    var scroll = el('div', 'ui-scroll ui-quest-list');
+
+    scroll.appendChild(el('div', 'ui-set-title', '일일 퀘스트 · 매일 자정 초기화'));
+    for (var i = 0; i < qc.daily.length; i++) scroll.appendChild(this._questRow('daily', q.daily, qc.daily[i]));
+    var bonus = el('div', 'ui-quest-row ui-quest-bonus');
+    var bi = el('div', 'ui-quest-info');
+    bi.appendChild(el('div', 'ui-quest-name', '일일 퀘스트 모두 완료 보너스'));
+    bi.appendChild(el('div', 'ui-quest-reward', '💎 ' + qc.dailyBonusGem));
+    bonus.appendChild(bi);
+    bonus.appendChild(this._claimButton(q.daily.bonus, POF.Quests.canClaimBonus(q, qc), function () {
+      var g = o.save.claimDailyBonus();
+      self.show('quests');
+      self.showToast(g + ' Gem을 받았습니다');
+    }));
+    scroll.appendChild(bonus);
+
+    scroll.appendChild(el('div', 'ui-set-title', '주간 퀘스트 · 매주 월요일 초기화'));
+    for (var w = 0; w < qc.weekly.length; w++) scroll.appendChild(this._questRow('weekly', q.weekly, qc.weekly[w]));
+    L.appendChild(scroll);
+  };
+
+  MenuUI.prototype._claimButton = function (claimed, can, onClaim) {
+    if (claimed) {
+      var done = button('ui-small ui-quest-btn', '완료', function () {});
+      done.disabled = true;
+      return done;
+    }
+    var b = button('ui-small ui-quest-btn' + (can ? ' ui-primary' : ''), '받기', function () {
+      if (can) onClaim();
+    });
+    if (!can) b.disabled = true;
+    return b;
+  };
+
+  MenuUI.prototype._questRow = function (period, st, qd) {
+    var self = this;
+    var o = this.o;
+    var prog = POF.Quests.progress(st, qd);
+    var row = el('div', 'ui-quest-row');
+    var info = el('div', 'ui-quest-info');
+    info.appendChild(el('div', 'ui-quest-name', qd.name));
+    var bar = el('div', 'ui-quest-bar');
+    var fill = el('div', 'ui-quest-fill');
+    fill.style.width = Math.round(prog / qd.goal * 100) + '%';
+    bar.appendChild(fill);
+    info.appendChild(bar);
+    info.appendChild(el('div', 'ui-quest-reward', prog + ' / ' + qd.goal + '   💎 ' + qd.gem));
+    row.appendChild(info);
+    row.appendChild(this._claimButton(!!st.c[qd.id], POF.Quests.canClaim(st, qd), function () {
+      var g = o.save.claimQuest(period, qd.id);
+      self.show('quests');
+      self.showToast(g + ' Gem을 받았습니다');
+    }));
+    return row;
+  };
+
+  // ----- 재화 표시줄 (피로도 + 회복 버튼, Gem). 전투 화면 제외 모든 화면 -----
+  MenuUI.prototype._resBar = function () {
+    var self = this;
+    var bar = el('div', 'ui-res');
+    var sta = el('div', 'ui-res-stamina');
+    var staText = el('span', 'ui-res-value', '');
+    var staNext = el('span', 'ui-res-next', '');
+    sta.appendChild(el('span', 'ui-res-icon', '⚡'));
+    sta.appendChild(staText);
+    sta.appendChild(staNext);
+    sta.appendChild(button('ui-res-plus', '+', function () {
+      var before = self.o.save.stamina();
+      self.o.save.refillStamina();
+      self._updateRes();
+      self.showToast(before >= self.o.outgame.stamina.max ? '피로도가 이미 최대치 이상입니다' : '피로도를 회복했습니다 (프로토타입 무료)');
+    }));
+    bar.appendChild(sta);
+    var gem = el('div', 'ui-res-gem');
+    gem.appendChild(el('span', 'ui-res-icon', '💎'));
+    var gemText = el('span', 'ui-res-value', '');
+    gem.appendChild(gemText);
+    bar.appendChild(gem);
+    this._res = { sta: staText, next: staNext, gem: gemText, last: '' };
+    this._updateRes();
+    return bar;
+  };
+
+  function mmss(sec) {
+    var m = Math.floor(sec / 60);
+    var s = sec % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  // 1초마다 호출 (값이 바뀔 때만 DOM 갱신)
+  MenuUI.prototype._updateRes = function () {
+    var r = this._res;
+    if (!r || this.screen === 'battle') return;
+    var save = this.o.save;
+    var v = save.stamina();
+    var next = save.staminaNextSec();
+    var key = v + '|' + next + '|' + save.data.gem;
+    if (key === r.last) return;
+    r.last = key;
+    r.sta.textContent = v + '/' + this.o.outgame.stamina.max;
+    r.next.textContent = next > 0 ? '+1 ' + mmss(next) : '';
+    r.gem.textContent = String(save.data.gem);
+  };
+
+  // 화면 전환 (name: lobby / stages / party / codex / equip / summon / quests / settings / battle). 결과는 showResult
   MenuUI.prototype.show = function (name) {
+    if (name !== 'equip') {
+      this._sellMode = false;
+      this._sellSel = {};
+    }
+    if (name !== 'summon') this._lastSummon = null;
+    this._res = null;
+    this.o.save.refreshQuests();
     this.screen = name;
     if (this.h.onScreenChange) this.h.onScreenChange(name);
     this._closeModal();
@@ -146,6 +585,9 @@
     else if (name === 'stages') this._buildStages(L);
     else if (name === 'party') this._buildParty(L);
     else if (name === 'codex') this._buildCodex(L);
+    else if (name === 'equip') this._buildEquip(L);
+    else if (name === 'summon') this._buildSummon(L);
+    else if (name === 'quests') this._buildQuests(L);
     else if (name === 'settings') this._buildSettings(L);
     else if (name === 'battle') this._buildBattle(L);
   };
@@ -157,7 +599,10 @@
     acct.appendChild(el('div', 'ui-account-label', 'ACCOUNT'));
     acct.appendChild(el('div', 'ui-account-name', this.o.save.data.accountName));
     top.appendChild(acct);
-    top.appendChild(button('ui-small', '설정', function () { self.show('settings'); }));
+    var topRight = el('div', 'ui-lobby-right');
+    topRight.appendChild(this._resBar());
+    topRight.appendChild(button('ui-small', '설정', function () { self.show('settings'); }));
+    top.appendChild(topRight);
     L.appendChild(top);
 
     var hero = el('img', 'ui-lobby-hero');
@@ -173,8 +618,9 @@
     menu.appendChild(row1);
     var row2 = el('div', 'ui-row');
     row2.appendChild(button('', '캐릭터', function () { self.show('codex'); }));
-    row2.appendChild(button('', '장비', function () { self.showToast('장비는 준비 중입니다'); }));
-    row2.appendChild(button('', '소환', function () { self.showToast('소환은 준비 중입니다'); }));
+    row2.appendChild(button('', '아티팩트', function () { self.show('equip'); }));
+    row2.appendChild(button('', '소환', function () { self.show('summon'); }));
+    row2.appendChild(button('', '퀘스트', function () { self.show('quests'); }));
     menu.appendChild(row2);
     L.appendChild(menu);
   };
@@ -255,7 +701,7 @@
       })(s);
     }
     L.appendChild(slots);
-    L.appendChild(el('div', 'ui-hint', '슬롯을 고른 뒤 동료를 누르세요. 빈 슬롯으로 출전할 수 있습니다.'));
+    L.appendChild(el('div', 'ui-hint', '슬롯을 고른 뒤 동료를 누르세요. 빈 슬롯으로 출전할 수 있습니다. 피로도는 클리어 시에만 소모됩니다.'));
 
     var grid = el('div', 'ui-scroll ui-grid');
     for (var i = 0; i < o.catalog.length; i++) {
@@ -295,7 +741,7 @@
 
     var foot = el('div', 'ui-row ui-footer');
     foot.appendChild(button('', '뒤로', function () { self.show('stages'); }));
-    foot.appendChild(button('ui-primary', '출전', function () { self.h.onStartBattle(self.stageIndex); }));
+    foot.appendChild(button('ui-primary', '출전  ⚡' + o.outgame.stamina.clearCost, function () { self.h.onStartBattle(self.stageIndex); }));
     L.appendChild(foot);
   };
 
@@ -378,9 +824,17 @@
     }));
     box.appendChild(keyRow);
 
+    if (o.outgame.build === 'test') {
+      box.appendChild(el('div', 'ui-set-title', '테스트'));
+      box.appendChild(button('', '퀘스트 초기화 (일일·주간)', function () {
+        o.save.resetQuests();
+        self.showToast('퀘스트를 초기화했습니다');
+      }));
+    }
+
     box.appendChild(el('div', 'ui-set-title', '데이터'));
     box.appendChild(button('ui-danger', '데이터 초기화', function () {
-      self._openModal('데이터 초기화', '계정 이름, 편성, 클리어 기록이 모두 지워집니다.', [
+      self._openModal('데이터 초기화', '계정 이름, 편성, 클리어 기록, Gem, 아티팩트, 퀘스트가 모두 지워집니다.', [
         { text: '취소', cls: '', onClick: function () {} },
         { text: '초기화', cls: 'ui-danger', onClick: function () {
           self.h.onReset();
@@ -422,7 +876,7 @@
     if (b) b.style.visibility = visible ? 'visible' : 'hidden';
   };
 
-  // 결과 화면 (r: { stageIndex, cleared, timeSec, newBest, abandoned })
+  // 결과 화면 (r: { stageIndex, cleared, timeSec, newBest, abandoned, loot: 획득 아티팩트 또는 null, lootFull: 인벤토리 가득 참 })
   MenuUI.prototype.showResult = function (r) {
     var self = this;
     this.screen = 'result';
@@ -439,8 +893,20 @@
     box.appendChild(el('div', 'ui-result-title', r.cleared ? 'STAGE CLEAR' : '패배'));
     if (r.cleared) {
       box.appendChild(el('div', 'ui-result-time', '클리어 시간 ' + formatTime(r.timeSec) + (r.newBest ? '  (최고 기록!)' : '')));
-      // 획득 장비 아이콘 (장비 시스템 2단계에서 표시)
-      box.appendChild(el('div', 'ui-result-loot'));
+      if (r.gem) box.appendChild(el('div', 'ui-result-reward', '💎 +' + r.gem + '    ⚡ -' + r.staminaCost));
+      // 획득 아티팩트 아이콘 (누르면 능력치 창)
+      var loot = el('div', 'ui-result-loot');
+      if (r.loot) {
+        var item = r.loot;
+        loot.appendChild(el('div', 'ui-result-loot-title', '획득 아티팩트'));
+        loot.appendChild(this._equipIcon(item, 'ui-result-loot-icon', function () {
+          self._openItemModal(item, null, [{ text: '닫기', cls: '', onClick: function () {} }]);
+        }));
+        loot.appendChild(el('div', 'ui-hint', '아이콘을 눌러 능력치를 확인하세요'));
+      } else if (r.lootFull) {
+        loot.appendChild(el('div', 'ui-result-msg', '인벤토리가 가득 차 아티팩트를 받지 못했습니다. 판매해 공간을 비워 주세요.'));
+      }
+      box.appendChild(loot);
     } else {
       var line = r.abandoned ? ABANDON_LINE : DEFEAT_LINES[(Math.random() * DEFEAT_LINES.length) | 0];
       box.appendChild(el('div', 'ui-result-msg', line));
