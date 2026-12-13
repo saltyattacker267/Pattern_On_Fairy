@@ -1050,7 +1050,7 @@
     check('스킬: 테스트 편성 카스미 + 비요른, 카스미 6칸 즉사(보스 2.0) / 비요른 4칸 참격 +0.5 5초',
       POF.Partners.party.join(',') === 'kasumi,bjorn' && PL.kasumi.gaugeCells === 6 && PL.kasumi.active.type === 'execute' &&
       PL.kasumi.active.bossDamage === 2.0 && PL.kasumi.passive.type === 'missShield' && PL.kasumi.passive.count === 1 &&
-      PL.bjorn.gaugeCells === 4 && PL.bjorn.active.type === 'slashBuff' && PL.bjorn.active.add === 0.5 && PL.bjorn.active.sec === 5.0 &&
+      PL.bjorn.gaugeCells === 8 && PL.bjorn.active.type === 'slashBuff' && PL.bjorn.active.add === 0.5 && PL.bjorn.active.sec === 5.0 &&
       PL.bjorn.passive.type === 'critAfterSkill');
     var skEvt = { skill: [], applied: 0, hit: [], passive: [], react: 0, dmg: [] };
     var skBus = new POF.EventBus();
@@ -1069,7 +1069,7 @@
       return c2;
     }
     c = partyCombat(bossesNoGimmick, skBus);
-    check('스킬: 편성 시 게이지 최대치 120/80, 카스미 오입력 무효화 1회 충전', c.energyCap[0] === 120 && c.energyCap[1] === 80 &&
+    check('스킬: 편성 시 게이지 최대치 120/160, 카스미 오입력 무효화 1회 충전', c.energyCap[0] === 120 && c.energyCap[1] === 160 &&
       c.missShield[0] === 1 && c.missShield[1] === 0);
     c.debugSkipToBoss();
     c.update(bcfg.introSec);
@@ -1120,7 +1120,7 @@
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
     var skReact = skEvt.react;
-    c.energy[1] = 80;
+    c.energy[1] = c.energyCap[1];
     check('스킬: 타격 연출 중 발동 시 타격 반응을 먼저 처리', c.useSkill(1) === true && skEvt.react === skReact + 1 && c.strikeTimer === 0);
     c.update(skcfg.cutinSec);
     check('스킬: 비요른 참격 강화 5초 + 다음 참격 치명타 확정', approx(c.slashBuffTimer, 5.0) && c.slashBuffAdd === 0.5 && c.critNext === true);
@@ -1173,8 +1173,27 @@
 
     // 7-0-10. 열정·피버 (기획서 4.5): 피해량 기반 열정, 스테이지당 1회, 1부 진입 연출 + 2부 탭 난타(번갈아 0.5), 5탭 회복
     var fvcfg = POF.Balance.fever;
+    var modes = POF.Balance.modes;
+    check('피버: 모드 설정 - 스테이지 모드 끔, 무한 모드 켬', modes.stage.fever === false && modes.endless.fever === true);
+    check('피버: 스테이지 모드(기본) - 피해를 줘도 열정이 쌓이지 않음', (function () {
+      var c3 = new SC(POF.Balance, stages, bossesNoGimmick, new POF.EventBus());
+      c3.startStage(0);
+      c3.debugSkipToBoss();
+      c3.update(bcfg.introSec);
+      c3.judgeStroke(c3.currentPattern(), c3.currentPattern().length);
+      return c3.modeCfg === modes.stage && !c3.feverEnabled() && c3.passion === 0 && !c3.feverPending;
+    })());
+    // 이하 피버 로직 검증은 무한 모드 설정으로 (무한 모드 전용 코드)
+    function feverCombat(bus) {
+      var c2 = new SC(POF.Balance, stages, bossesNoGimmick, bus);
+      c2.setMode(modes.endless);
+      c2.setPartner(0, PL.kasumi);
+      c2.setPartner(1, PL.bjorn);
+      c2.startStage(0);
+      return c2;
+    }
     check('피버: 설정 - 열정 100, 피해 1.0당 10, 진입 0.5초 + 탭 2.0초, 탭 1회 0.5, 5탭 이상 하트 1.0 회복',
-      fvcfg.passionMax === 100 && fvcfg.passionPerDamage === 10 && fvcfg.introSec === 0.5 && fvcfg.tapSec === 2.0 &&
+      fvcfg.passionMax === 100 && fvcfg.passionPerDamage === 10 && fvcfg.introSec === 0.5 && fvcfg.tapSec === 5.0 &&
       fvcfg.boltDamage === 0.5 && fvcfg.healTaps === 5 && fvcfg.healAmount === 1.0);
     var fvEvt = { start: 0, touch: 0, bolt: [], end: [], passion: 0, kill: 0 };
     var fvBus = new POF.EventBus();
@@ -1184,7 +1203,7 @@
     fvBus.on(POF.Events.FEVER_END, function (h, t) { fvEvt.end.push(h + '/' + t); });
     fvBus.on(POF.Events.PASSION, function () { fvEvt.passion++; });
     fvBus.on(POF.Events.MONSTER_KILLED, function () { fvEvt.kill++; });
-    c = partyCombat(bossesNoGimmick, fvBus);
+    c = feverCombat(fvBus);
     c.debugSkipToBoss();
     c.update(bcfg.introSec);
     check('피버: 스테이지 시작 시 열정 0', c.passion === 0 && !c.isFever() && !c.feverUsed);
@@ -1208,7 +1227,7 @@
     check('피버: 타격 연출이 끝나면 자동 발동 (1부 진입 연출)', fvEvt.start === 1 && c.feverPhase === 1 && c.feverUsed && !c.feverPending);
     var fvRing = c.ringTimer;
     var fvElapsed = c.elapsed;
-    c.energy[1] = 80;
+    c.energy[1] = c.energyCap[1];
     check('피버: 1부 입력 잠금 (드로잉·스킬·탭 모두 불가)', c.judgeStroke(c.currentPattern(), c.currentPattern().length) === SC.STROKE_IGNORED &&
       !c.canUseSkill(1) && c.feverTap() === false && c.hp === 49.5);
     c.update(fvcfg.introSec * 0.5);
@@ -1245,7 +1264,7 @@
       c2.update(0.01);
       c2.update(fvcfg.introSec);
     }
-    c = partyCombat(bossesNoGimmick, fvBus);
+    c = feverCombat(fvBus);
     c.debugSkipToBoss();
     c.update(bcfg.introSec);
     fvEvt.end.length = 0;
@@ -1261,7 +1280,7 @@
     check('피버: 종료 후 페이즈 전환 연출 재생 (탭 2회는 회복 없음)', c.state === SC.STATE_PHASE && c.phaseIndex === 1 &&
       c.playerHp === 3.0 && fvEvt.end.join(',') === '0/2' && approx(c.ringTimer, c.ringMax));
     // 보스 처치
-    c = partyCombat(bossesNoGimmick, fvBus);
+    c = feverCombat(fvBus);
     c.debugSkipToBoss();
     c.update(bcfg.introSec);
     feverTouch(c);
@@ -1271,7 +1290,7 @@
     c.update(cfg.strikeSec);
     check('피버: 보스 처치 연출 후 스테이지 클리어', c.state === SC.STATE_CLEAR);
     // 무리 처치: 다음 웨이브 바로 등장, 다음이 보스면 피버 종료
-    c = partyCombat(bossesNoGimmick, fvBus);
+    c = feverCombat(fvBus);
     feverTouch(c);
     fvEvt.kill = 0;
     c.hp = 0.5;
@@ -1289,6 +1308,7 @@
       var shots = [];
       b3.on(POF.Events.FEVER_BOLT, function (s) { shots.push(s); });
       var c3 = new SC(POF.Balance, stages, bossesNoGimmick, b3);
+      c3.setMode(modes.endless);
       c3.startStage(0);
       c3.hp = 50;
       feverTouch(c3);

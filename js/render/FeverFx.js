@@ -4,6 +4,8 @@
 // - 피버 2부(탭 난타): 컨트롤 존 중앙 TOUCH! 점멸 + 남은 시간 막대 + 탭 수, 탭마다 사수(주인공·동료 번갈아)에서 몬스터로 빛의 투사체
 // - 피버 중 상단 몬스터 필드에 방사형 속도선 (전진 비행 3배속 체감, 배경 스크롤은 아직 없음)
 // - 회복 보너스: 피버 종료 시 주인공 위 +HP 상승 텍스트
+// - 피버 중 화면 테두리 금색 맥동 + 가장자리 광채, 상단 몬스터 필드에 FEVER 배지·남은 시간 (2026-12-13 실기기 피드백: 상단에서 피버 상태가 안 보임)
+// - 열정 게이지는 피버가 진행되는 동안 줄어들고, 피버를 쓴 스테이지에서는 빈 상태로 표시한다
 // 전투 모델(StageCombat)은 읽기 전용으로만 참조한다. 투사체는 고정 크기 풀을 쓴다.
 (function (POF) {
   'use strict';
@@ -17,6 +19,7 @@
   var HEAL_SEC = 1.2;
   var MAX_TAP_TEXT = 100;
   var GOLD = '#FFD86B';
+  var FRAME_GLOW = 46;      // 피버 테두리 안쪽 광채 두께
 
   // view: Balance.view, feverCfg: Balance.fever, mirrorGrid: 몬스터 필드 미러 그리드 (FieldRenderer가 매 프레임 갱신)
   function FeverFx(view, combat, bus, sprites, partners, feverCfg, mirrorGrid) {
@@ -43,6 +46,14 @@
     this._bShooter = new Int8Array(BOLT_MAX);
     this._bAlive = new Uint8Array(BOLT_MAX);
 
+    // 피버 테두리 광채 그라디언트 (화면 크기가 고정이므로 한 번만 만든다)
+    var w = view.width;
+    var h = view.height;
+    this._glowTop = this._makeGlow(0, 0, 0, FRAME_GLOW);
+    this._glowBottom = this._makeGlow(0, h, 0, h - FRAME_GLOW);
+    this._glowLeft = this._makeGlow(0, 0, FRAME_GLOW, 0);
+    this._glowRight = this._makeGlow(w, 0, w - FRAME_GLOW, 0);
+
     this._tapTexts = [];
     for (var i = 0; i < MAX_TAP_TEXT; i++) this._tapTexts.push(i + ' HIT');
 
@@ -62,6 +73,15 @@
       for (var k = 0; k < BOLT_MAX; k++) self._bAlive[k] = 0;
     });
   }
+
+  // 가장자리(x0,y0)에서 안쪽(x1,y1)으로 사라지는 금색 광채
+  FeverFx.prototype._makeGlow = function (x0, y0, x1, y1) {
+    var c = document.createElement('canvas').getContext('2d');
+    var g = c.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, 'rgba(255,200,60,0.85)');
+    g.addColorStop(1, 'rgba(255,200,60,0)');
+    return g;
+  };
 
   function clamp01(v) {
     return v < 0 ? 0 : (v > 1 ? 1 : v);
@@ -134,24 +154,96 @@
     ctx.fillRect(0, this.botTop, v.width, v.height - this.botTop);
     ctx.globalAlpha = 1;
 
+    this._drawFrame(ctx, intro ? clamp01(p / 0.3) : 1);
     if (intro) {
       this._drawCutins(ctx, p);
       this._drawLogo(ctx, p);
     } else {
-      this._drawTouch(ctx, clamp01(combat.feverTimer / fc.tapSec));
+      var tp = clamp01(combat.feverTimer / fc.tapSec);
+      this._drawBadge(ctx, tp);
+      this._drawTouch(ctx, tp);
     }
   };
 
-  FeverFx.prototype._drawPassion = function (ctx, realDt) {
+  // 피버 중 화면 테두리: 금색 맥동 테두리 + 가장자리 안쪽 광채 (fade: 진입 페이드 0~1)
+  FeverFx.prototype._drawFrame = function (ctx, fade) {
     var v = this.view;
-    var ratio = this.combat.passionRatio();
-    // 표시값은 부드럽게 따라간다 (스테이지 초기화로 줄어들 때는 즉시)
+    var w = v.width;
+    var h = v.height;
+    var pulse = 0.5 + 0.5 * Math.sin(this._time * 9);
+    ctx.globalAlpha = fade * (0.55 + 0.45 * pulse);
+    ctx.fillStyle = this._glowTop;
+    ctx.fillRect(0, 0, w, FRAME_GLOW);
+    ctx.fillStyle = this._glowBottom;
+    ctx.fillRect(0, h - FRAME_GLOW, w, FRAME_GLOW);
+    ctx.fillStyle = this._glowLeft;
+    ctx.fillRect(0, 0, FRAME_GLOW, h);
+    ctx.fillStyle = this._glowRight;
+    ctx.fillRect(w - FRAME_GLOW, 0, FRAME_GLOW, h);
+    ctx.globalAlpha = fade;
+    ctx.strokeStyle = GOLD;
+    ctx.shadowColor = '#FFB000';
+    ctx.shadowBlur = 18 + 14 * pulse;
+    ctx.lineWidth = 5 + 3 * pulse;
+    ctx.strokeRect(3, 3, w - 6, h - 6);
+    // 상단 몬스터 필드와 중단 경계선도 금색으로 강조
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, this.topH);
+    ctx.lineTo(w, this.topH);
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+  };
+
+  // 탭 난타 중 상단 몬스터 필드 위쪽 FEVER 배지 + 남은 시간 막대 (p: 진행률 0~1)
+  FeverFx.prototype._drawBadge = function (ctx, p) {
+    var v = this.view;
+    var cx = v.width / 2;
+    var cy = v.fieldTop + 30;
+    var pulse = 1 + 0.08 * Math.sin(this._time * 12);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(pulse, pulse);
+    ctx.rotate(-0.04);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 44px sans-serif';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#7A3A00';
+    ctx.strokeText('FEVER', 0, 0);
+    ctx.fillStyle = GOLD;
+    ctx.shadowColor = '#FFB000';
+    ctx.shadowBlur = 20;
+    ctx.fillText('FEVER', 0, 0);
+    ctx.restore();
+    var bw = 180;
+    var bx = cx - bw / 2;
+    var by = cy + 28;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
+    ctx.fillRect(bx - 2, by - 2, bw + 4, 10);
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(bx, by, bw * (1 - p), 6);
+  };
+
+  FeverFx.prototype._drawPassion = function (ctx, realDt) {
+    if (!this.combat.feverEnabled()) return; // 피버를 쓰지 않는 모드면 열정 게이지 숨김
+    var v = this.view;
+    var combat = this.combat;
+    var ratio = combat.passionRatio();
+    // 피버를 쓴 스테이지: 진입 연출 중 가득, 탭 난타 동안 남은 시간만큼 줄어들고 끝나면 빈 게이지
+    if (combat.feverUsed) {
+      if (combat.feverPhase === 1) ratio = 1;
+      else if (combat.feverPhase === 2) ratio = 1 - clamp01(combat.feverTimer / this.cfg.tapSec);
+      else ratio = 0;
+    }
+    // 표시값은 부드럽게 따라간다 (줄어들 때는 즉시)
     if (ratio < this._shownPassion) this._shownPassion = ratio;
     else this._shownPassion += (ratio - this._shownPassion) * clamp01(realDt * 10);
     var barX = 70;
     var barW = v.width - 140;
     var y = this.botTop - 6;
-    var full = ratio >= 1 && !this.combat.feverUsed;
+    var full = ratio >= 1 && !combat.feverUsed;
     ctx.fillStyle = 'rgba(255,255,255,0.12)';
     ctx.fillRect(barX, y, barW, 4);
     if (this._shownPassion > 0) {

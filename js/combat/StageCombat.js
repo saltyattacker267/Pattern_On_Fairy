@@ -158,6 +158,7 @@
     this.comboCfg = balance.combo;
     this.skillCfg = balance.skill;
     this.feverCfg = balance.fever;
+    this.modeCfg = balance.modes.stage; // 게임 모드 규칙 (setMode로 변경)
     this.stageCfg = balance.stage;
     this.bossCfg = balance.boss;
     this.grades = balance.grades;
@@ -1259,6 +1260,16 @@
     this.bus.emit(E.SKILL_APPLIED, slot);
   };
 
+  // 게임 모드 설정 (Balance.modes 항목). 다음 startStage부터 적용된다.
+  StageCombat.prototype.setMode = function (modeCfg) {
+    this.modeCfg = modeCfg;
+  };
+
+  // 현재 모드에서 열정·피버를 쓰는지
+  StageCombat.prototype.feverEnabled = function () {
+    return this.modeCfg.fever;
+  };
+
   StageCombat.prototype._resetFever = function () {
     this.passion = 0;
     this.feverUsed = false;
@@ -1272,8 +1283,9 @@
 
   // 몬스터에게 준 피해만큼 열정 획득: 피해 x passionPerDamage x (1 + 장비 열정 효율). 이번 스테이지 피버를 썼거나 대기 중이면 쌓지 않는다.
   StageCombat.prototype._addPassion = function (dmg) {
-    if (this.feverUsed || this.feverPending || dmg <= 0) return;
+    if (!this.modeCfg.fever) return; // 피버를 쓰지 않는 모드 (스테이지 모드, 피버는 무한 모드 전용)
     var fc = this.feverCfg;
+    if (this.feverUsed || this.feverPending || dmg <= 0) return;
     var v = this.passion + dmg * fc.passionPerDamage * (1 + fc.passionEfficiency);
     if (v >= fc.passionMax) {
       v = fc.passionMax;

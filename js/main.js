@@ -84,9 +84,32 @@
 
   var renderScale = 1;
 
+  // 판정 기준 궤적 변경 감지 (대형 모핑, 보스 페이즈 전환·기믹 변환·평행이동, 발톱 방어 시작/종료, 새 몬스터 등장)
+  // 바뀌기 전에 입력한 노드가 새 궤적 기준으로 판정되어 Miss가 나는 것을 막는다 (2026-12-13 사용자 결정 C안).
+  // - 홀딩 중이면 그대로 둔다 (기존대로 붉은 경고)
+  // - 키보드: 궤적을 비우고 다음 키부터 새 궤적
+  // - 터치 드로잉 중: 궤적을 비우고 손을 뗄 때까지 이번 획을 무효 처리 (릴리즈 Miss 없음)
+  var lastPattern = null;
+
+  function onPatternChanged() {
+    if (path.length === 0 || combat.isHolding()) return;
+    if (drag.active) {
+      path.reset();
+      strokeLocked = true;
+    } else {
+      endDrag();
+    }
+  }
+
   var loop = new POF.GameLoop(
     function update(scaledDt) {
       combat.update(scaledDt);
+      // 판정 기준 궤적이 바뀌었으면 입력 중이던 궤적을 비운다 (참조 비교, 할당 없음)
+      var cur = combat.currentPattern();
+      if (cur !== lastPattern) {
+        lastPattern = cur;
+        onPatternChanged();
+      }
     },
     function render(realDt) {
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
