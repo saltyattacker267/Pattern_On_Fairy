@@ -3,7 +3,7 @@
 //   게이지 완충 시 일러스트 테두리에서 상징색 열기가 피어오르는 오오라 + 상향 별빛 + 머리 위 ON! 표시 (2026-12-13 UI 개편)
 //   슬롯별로 화면 안쪽을 바라보는 백뷰(_left/_right)를 쓴다 (Balance.view.partnerBackFacing)
 // - 액티브 컷인 (전투 정지 구간): 화면 어둡게(dimAlpha) + 동료 쪽에서 미끄러져 들어오는 컷인 띠 (컷인 일러스트 크롭 + 이름 + 스킬명)
-// - 스킬 효과: 즉사(execute) 몬스터 위 보라 참격 / 참격 강화(slashBuff) 동안 주인공 머리 위 원형 버프 아이콘
+// - 스킬 효과: 즉사(execute) 몬스터 높이에서 화면을 가로로 가르는 일섬 + 종이처럼 위아래로 갈라지는 연출 (2026-12-13 사용자 요청, 검 캐릭터라 대각 3줄 대신) / 참격 강화(slashBuff) 동안 주인공 머리 위 원형 버프 아이콘
 //   (버프 동료 얼굴 + 남은 시간 테두리, 종료 1초 전 점멸. 2026-12-13 사용자 요청: 주인공 일러스트 위 오오라 대신)
 // - 치명타 참격: 타격 노드 위 CRITICAL! 상승 텍스트
 // - 패시브 서브 컷인: 상단 몬스터 필드 진행 헤더 아래 구석(1번 동료 왼쪽, 2번 동료 오른쪽)에 얼굴 + 이름 + 패시브 이름을 잠깐 표시.
@@ -13,7 +13,14 @@
   'use strict';
 
   var E = POF.Events;
-  var SLASH_SEC = 0.55;     // 즉사 참격 연출 시간
+  var SLASH_SEC = 0.75;     // 즉사 일섬 연출 시간
+  var SLASH_SWEEP = 0.18;   // 일섬 선이 화면을 가로지르는 구간 (진행률)
+  var TEAR_OPEN = 0.16;     // 갈라짐이 벌어지기 시작하는 진행률
+  var TEAR_FULL = 0.34;     // 최대로 벌어진 진행률
+  var TEAR_CLOSE = 0.62;    // 다시 붙기 시작하는 진행률
+  var TEAR_GAP = 30;        // 최대 벌어짐 (px)
+  var TEAR_JAGS = 24;       // 찢어진 가장자리 들쭉날쭉 점 수
+  var TEAR_EDGE = 3;        // 찢어진 종이 단면(흰 가장자리) 두께
   var CRIT_SEC = 0.8;       // CRITICAL! 표시 시간
   var BAND_H = 170;         // 액티브 컷인 띠 높이
   var CUTIN_ART_W = 210;    // 컷인 띠 안 일러스트 폭
@@ -52,6 +59,13 @@
     this._buffSlot = -1;    // 참격 강화(slashBuff) 스킬을 가진 동료 슬롯 (버프 아이콘 얼굴)
     this._silhouette = [];  // 슬롯별 상징색 실루엣 캔버스 (오오라용, 이미지 로드 후 1회 생성)
     this._silImg = [];      // 실루엣을 만든 원본 이미지 (바뀌면 다시 생성)
+    // 일섬 찢어진 가장자리 들쭉날쭉 높이 (-1 ~ 1, 생성 시 1회)
+    this._jagTop = new Float32Array(TEAR_JAGS + 1);
+    this._jagBot = new Float32Array(TEAR_JAGS + 1);
+    for (var j = 0; j <= TEAR_JAGS; j++) {
+      this._jagTop[j] = Math.random() * 2 - 1;
+      this._jagBot[j] = Math.random() * 2 - 1;
+    }
     for (var p = 0; p < partners.length; p++) {
       if (sprites) sprites.preloadPartnerBack(partners[p].id);
       this._passiveT.push(-1);
@@ -426,39 +440,117 @@
     ctx.shadowBlur = 0;
   };
 
-  // 즉사 참격: 몬스터 프레임 중앙에 보라 대각 참격 3줄이 그어진 뒤 흩어진다
+  // 즉사 일섬: 몬스터 중심 높이에서 굵은 선 하나가 화면을 왼쪽→오른쪽으로 가로지른 뒤,
+  // 몬스터 필드가 그 선을 따라 종이처럼 위아래로 갈라졌다가(찢어진 가장자리 + 틈 사이 상징색 빛) 다시 붙는다.
+  // 갈라짐은 이미 그린 화면(캔버스)을 위·아래 두 조각으로 복사해 밀어내는 방식이다.
   SkillFx.prototype._drawSlash = function (ctx, p) {
-    var g = this.mirror;
-    var cx = g.x[5];
-    var cy = g.y[5];
-    var len = g.spacing * 1.8;
+    var v = this.view;
+    var w = v.width;
+    var cy = this.mirror.y[5];
     var color = this.partners[this._slashSlot].color;
-    var draw = clamp01(p / 0.35);
-    var alpha = p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = '#FFFFFF';
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 22;
-    ctx.lineCap = 'round';
-    for (var i = 0; i < 3; i++) {
-      var off = (i - 1) * g.spacing * 0.35;
-      var d = clamp01(draw * 1.4 - i * 0.2);
-      if (d <= 0) continue;
-      var x0 = cx - len / 2 + off;
-      var y0 = cy - len / 2 - off * 0.3;
-      ctx.lineWidth = 7 * (1 - p * 0.6);
-      ctx.beginPath();
-      ctx.moveTo(x0, y0);
-      ctx.lineTo(x0 + len * d, y0 + len * d);
-      ctx.stroke();
+
+    // 1) 갈라짐: 벌어짐 정도 0~1
+    var open = 0;
+    if (p >= TEAR_OPEN && p < TEAR_FULL) open = (p - TEAR_OPEN) / (TEAR_FULL - TEAR_OPEN);
+    else if (p >= TEAR_FULL && p < TEAR_CLOSE) open = 1;
+    else if (p >= TEAR_CLOSE) open = 1 - clamp01((p - TEAR_CLOSE) / (1 - TEAR_CLOSE));
+    open = open * (2 - open); // ease-out
+    var half = TEAR_GAP * 0.5 * open;
+    if (half > 0.5) {
+      var top = v.fieldTop;
+      var bot = v.fieldBottom;
+      var src = ctx.canvas;
+      var k = src.width / w; // 논리 좌표 → 캔버스 픽셀
+      ctx.drawImage(src, 0, cy * k, w * k, (bot - cy) * k, 0, cy + half, w, bot - cy);
+      ctx.drawImage(src, 0, top * k, w * k, (cy - top) * k, 0, top - half, w, cy - top);
+      this._drawTearGap(ctx, cy, half, color, open);
     }
-    ctx.shadowBlur = 0;
-    // 보라 섬광
-    ctx.globalAlpha = 0.3 * (1 - p);
+
+    // 2) 일섬 선: 왼쪽에서 오른쪽으로 가로지르고, 이후 빛이 남았다가 흐려진다
+    var sweep = clamp01(p / SLASH_SWEEP);
+    var ex = w * sweep * (2 - sweep);
+    var lineAlpha = p < SLASH_SWEEP ? 1 : 1 - clamp01((p - SLASH_SWEEP) / 0.35);
+    if (lineAlpha > 0) {
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = lineAlpha;
+      ctx.strokeStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 26;
+      ctx.lineWidth = 16 * lineAlpha + 2;
+      ctx.beginPath();
+      ctx.moveTo(-10, cy);
+      ctx.lineTo(ex, cy);
+      ctx.stroke();
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.shadowBlur = 12;
+      ctx.lineWidth = 6 * lineAlpha + 1;
+      ctx.beginPath();
+      ctx.moveTo(-10, cy);
+      ctx.lineTo(ex, cy);
+      ctx.stroke();
+      // 선두 섬광
+      if (p < SLASH_SWEEP) {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 30;
+        ctx.beginPath();
+        ctx.arc(ex, cy, 9, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      ctx.lineCap = 'butt';
+    }
+
+    // 3) 베는 순간 상징색 섬광
+    ctx.globalAlpha = 0.28 * (1 - clamp01(p / 0.4));
     ctx.fillStyle = color;
-    ctx.fillRect(0, 0, this.view.width, this.topH);
+    ctx.fillRect(0, 0, w, this.topH);
     ctx.globalAlpha = 1;
-    ctx.lineCap = 'butt';
+  };
+
+  // 갈라진 틈: 어두운 틈 + 틈 사이로 새어 나오는 상징색 빛 + 위·아래 찢어진 종이 단면(두께 있는 흰 가장자리)
+  SkillFx.prototype._drawTearGap = function (ctx, cy, half, color, open) {
+    var w = this.view.width;
+    var step = w / TEAR_JAGS;
+    var jag = 1.5 + 1.5 * open;
+    var yTop = cy - half;
+    var yBot = cy + half;
+    var j;
+    // 틈 (찢어진 가장자리 모양으로 채움)
+    ctx.fillStyle = '#05050F';
+    ctx.beginPath();
+    ctx.moveTo(0, yTop + this._jagTop[0] * jag);
+    for (j = 1; j <= TEAR_JAGS; j++) ctx.lineTo(j * step, yTop + this._jagTop[j] * jag);
+    for (j = TEAR_JAGS; j >= 0; j--) ctx.lineTo(j * step, yBot + this._jagBot[j] * jag);
+    ctx.closePath();
+    ctx.fill();
+    // 틈 사이로 새어 나오는 빛 (가운데가 가장 밝다)
+    ctx.globalAlpha = 0.55 * open;
+    ctx.fillStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 24;
+    ctx.fillRect(0, cy - half * 0.5, w, half);
+    ctx.globalAlpha = 0.9 * open;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.shadowBlur = 10;
+    ctx.fillRect(0, cy - 1, w, 2);
+    ctx.shadowBlur = 0;
+    // 찢어진 종이 단면: 가장자리에서 틈 쪽으로 TEAR_EDGE 두께의 흰 띠 (단면 두께가 들쭉날쭉하게 섬유 느낌)
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = '#F2ECFA';
+    ctx.beginPath();
+    ctx.moveTo(0, yTop + this._jagTop[0] * jag);
+    for (j = 1; j <= TEAR_JAGS; j++) ctx.lineTo(j * step, yTop + this._jagTop[j] * jag);
+    for (j = TEAR_JAGS; j >= 0; j--) ctx.lineTo(j * step, yTop + this._jagTop[j] * jag + TEAR_EDGE * (1 + 0.5 * this._jagBot[j]));
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(0, yBot + this._jagBot[0] * jag);
+    for (j = 1; j <= TEAR_JAGS; j++) ctx.lineTo(j * step, yBot + this._jagBot[j] * jag);
+    for (j = TEAR_JAGS; j >= 0; j--) ctx.lineTo(j * step, yBot + this._jagBot[j] * jag - TEAR_EDGE * (1 + 0.5 * this._jagTop[j]));
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
   };
 
   SkillFx.prototype._drawCrit = function (ctx, p) {
