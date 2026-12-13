@@ -87,17 +87,16 @@
     return v < 0 ? 0 : (v > 1 ? 1 : v);
   }
 
-  // 사수 위치: -1 주인공 (중단 필드 중앙), 0/1 동료 백뷰 (주인공 좌/우)
+  // 사수 위치: -1 주인공, 0/1 동료 백뷰 (Balance.view 캐릭터 배치)
   FeverFx.prototype._shooterX = function (shooter) {
     var v = this.view;
-    if (shooter < 0) return v.width / 2;
-    return v.width / 2 + (shooter === 0 ? -1 : 1) * v.partnerBackOffsetX;
+    if (shooter < 0) return v.heroX;
+    return v.partnerBackX[shooter];
   };
 
   FeverFx.prototype._shooterY = function (shooter) {
     var v = this.view;
-    var footY = this.botTop - v.heroBottomGap;
-    return footY - (shooter < 0 ? v.heroHeight : v.partnerBackHeight) * 0.6;
+    return v.charTop + (shooter < 0 ? v.heroHeight : v.partnerBackHeight) * 0.3;
   };
 
   FeverFx.prototype._shooterColor = function (shooter) {

@@ -1,7 +1,7 @@
 # 동료 페어리 11인 - 캐릭터 시트
 
 - 저장 폴더: `assets/characters/partners/`
-- 파일 규격: `cutin_[영문명].png` (VIEW_ILLUST), `battle_back_[영문명].png` (VIEW_BATTLE_BACK)
+- 파일 규격: `cutin_[영문명].png` (VIEW_ILLUST), `battle_back_[영문명]_left.png` / `_right.png` (VIEW_BATTLE_BACK, 접미사는 고개 방향. 1장 생성 후 좌우 반전본 추가)
 - 공통 블록(STYLE_BASE, VIEW, LAYER) 및 작업 규칙은 `docs/art_style_guide.md`를 따른다.
 - 생성 순서: 동료마다 `cutin`을 먼저 확정한 뒤 `battle_back`을 생성한다. `battle_back`에는 `cutin`을 첨부하지 않는다 (가이드 규칙 8).
 
@@ -359,7 +359,9 @@ Pose: floating facing away from the viewer toward the enemy, arms spread with pr
 
 상태: `미생성` / `테스트` / `확정`. 확정 시 채택된 이미지를 만든 최종 프롬프트 전문을 기록한다.
 
-| 동료 | `cutin_[영문명].png` (VIEW_ILLUST) | `battle_back_[영문명].png` (VIEW_BATTLE_BACK) |
+`battle_back`은 2026-12-13부터 `battle_back_[영문명]_left.png` / `_right.png` 두 장이다 (접미사 = 고개가 향한 방향, 생성본 1장 + 좌우 반전본 1장). 생성본 방향: 카스미 left, 에이다 left, 비요른 right.
+
+| 동료 | `cutin_[영문명].png` (VIEW_ILLUST) | `battle_back_[영문명]_left/_right.png` (VIEW_BATTLE_BACK) |
 |---|---|---|
 | 카스미 | 확정 | 확정 |
 | 에이다 | 확정 | 확정 |

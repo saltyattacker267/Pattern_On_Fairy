@@ -197,21 +197,22 @@
     if (combat.combo <= 0) return;
     var L = this.layout;
     var n = combat.combo < MAX_COMBO_TEXT ? combat.combo : MAX_COMBO_TEXT - 1;
-    ctx.textAlign = 'right';
+    // 밧줄 공격 타이머 아래 가운데 (2026-12-13 UI 개편)
+    ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 20px sans-serif';
+    ctx.font = 'bold 16px sans-serif';
     ctx.fillStyle = '#FFE600';
     ctx.shadowColor = '#FFE600';
     ctx.shadowBlur = 10;
     ctx.fillText(this._comboTexts[n], L.comboX, L.comboY);
     ctx.shadowBlur = 0;
-    // 유지 시간 막대 (오른쪽 정렬, 남은 비율만큼)
-    var bw = 90;
+    // 유지 시간 막대 (가운데 정렬, 남은 비율만큼 양쪽에서 줄어든다)
+    var bw = 80;
     var ratio = combat.comboRatio();
     ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(L.comboX - bw, L.comboY + 14, bw, 4);
+    ctx.fillRect(L.comboX - bw / 2, L.comboY + 10, bw, 3);
     ctx.fillStyle = '#FFE600';
-    ctx.fillRect(L.comboX - bw * ratio, L.comboY + 14, bw * ratio, 4);
+    ctx.fillRect(L.comboX - bw * ratio / 2, L.comboY + 10, bw * ratio, 3);
   };
 
   POF.PartyHud = PartyHud;

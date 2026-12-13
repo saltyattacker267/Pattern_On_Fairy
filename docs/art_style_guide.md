@@ -40,7 +40,7 @@
 | `lobby_fairy_idle_A/B/C.png` | 로비 일상 모션 | VIEW_ILLUST | IDENTITY, OUTFIT_BASE | POSE_IDLE_A/B/C |
 | `fairy_costume_1~6.png` | 캐릭터 일러스트 | VIEW_ILLUST | IDENTITY | OUTFIT (코스튬별), POSE |
 | `fairy_battle_back.png` | 전투 (2.5D 백뷰, 기준 백뷰) | VIEW_BATTLE_BACK | IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK |
-| `battle_back_[동료영문명].png` | 전투 (2.5D 백뷰) | VIEW_BATTLE_BACK_PARTNER | 동료 IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK (동료별 고유 준비 자세) |
+| `battle_back_[동료영문명]_left.png` / `_right.png` | 전투 (2.5D 백뷰) | VIEW_BATTLE_BACK_PARTNER | 동료 IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK (동료별 고유 준비 자세). 접미사는 캐릭터 고개(얼굴)가 향한 방향. 한 장만 생성하고 나머지는 좌우 반전본으로 만든다. 게임은 왼쪽 슬롯에 `_right`, 오른쪽 슬롯에 `_left`를 써서 화면 안쪽을 보게 한다 (2026-12-13) |
 | `monster_[아이디].png` | 몬스터 필드 (노드별 소형 무리, 2026-12-10 변경) | VIEW_MONSTER | 몬스터 IDENTITY | 정면 중립 POSE 1종, 1:1 정사각형 구성 (궤적 표현 없음) |
 | `boss_N_phase_1~3.png` | 보스 필드 | VIEW_MONSTER | 보스 IDENTITY | 페이즈별 변화 묘사 + 노드 궤적 기반 POSE |
 | `bg_stage_N.png` | 스테이지 배경 | - | STYLE_BASE | 지역별 장면 묘사 |

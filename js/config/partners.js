@@ -1,4 +1,6 @@
 // 동료 페어리 데이터 (기획서 5장) 및 테스트 편성
+// - backHead: 전투 백뷰 이미지에서 머리 위치 비율 (게이지 완충 ON! 표시 위치). _left(왼쪽을 보는) 이미지 기준,
+//   _right 이미지는 좌우 반전본이므로 x를 1 - x로 쓴다.
 // - gaugeCells: 에너지 게이지 칸 수. 게이지 최대치 = 칸 수 x Balance.combo.cellPoints (6칸 120, 8칸 160).
 //   타격 점수는 동료 공통이므로 칸 수가 많을수록 완충이 느리다.
 //   (2026-12-12 사용자 결정: 1타 = n점 x 버프, 예) 카스미 6칸, 비요른 4칸. 수치는 [임시값])
@@ -16,13 +18,13 @@
   POF.Partners = {
     list: {
       kasumi: {
-        id: 'kasumi', name: '카스미', color: '#B36BFF', gaugeCells: 6, card: { cx: 0.56, top: 0.10, height: 0.62, faceY: 0.225 },
+        id: 'kasumi', name: '카스미', color: '#B36BFF', gaugeCells: 6, card: { cx: 0.56, top: 0.10, height: 0.62, faceY: 0.225 }, backHead: { x: 0.39, y: 0.08 },
         active: { type: 'execute', bossDamage: 2.0, label: '단일 즉사' },
         passive: { type: 'missShield', count: 1, label: '실수 무효' }
       },
       bjorn: {
         id: 'bjorn', name: '비요른', color: '#FF5A3A', gaugeCells: 8, // [임시값] 4칸은 버프(5초) 중에 다시 차서 연속 발동 → 8칸 (2026-12-13 실기기 피드백)
-        card: { cx: 0.548, top: 0.10, height: 0.62, faceY: 0.267 },
+        card: { cx: 0.548, top: 0.10, height: 0.62, faceY: 0.267 }, backHead: { x: 0.48, y: 0.15 },
         active: { type: 'slashBuff', add: 0.5, sec: 5.0, label: '참격 강화' },
         passive: { type: 'critAfterSkill', label: '확정 치명타' }
       }

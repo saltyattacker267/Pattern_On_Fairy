@@ -100,6 +100,7 @@
     this._heroH = 0;
     this._strikeT = -1;        // 섬광 돌진 경과 시간 (-1: 없음)
     this._strikeNode = 0;      // 타격 시작 노드
+    this._cell = 0;            // 이번 프레임 필드 칸 크기 (render에서 계산, renderFront에서 사용)
     this._heroX = view.width / 2;
     this._heroY = this.topH + this.midH / 2;
 
@@ -191,7 +192,7 @@
         self._hitPending = false;
       }
       self._gimmickShift = false;
-      self.typeText = 'TYPE: [' + combat.grade.label + '] ' + combat.def.name + ' (' + pattern.length + ' NODES)';
+      self.typeText = '[' + combat.grade.label + '] ' + combat.def.name;
       if (combat.isBoss()) {
         self.patternText = 'Phase ' + (index + 1) + ' · ' + combat.currentPatternName();
       } else if (combat.profile) {
@@ -369,21 +370,9 @@
     }
     this.swarm.update(realDt);
 
-    // 배경
+    // 배경 (상단·중단 구분 없이 한 화면, 2026-12-13 UI 개편)
     ctx.fillStyle = '#0B0B1A';
     ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = '#10102A';
-    ctx.fillRect(0, this.topH, w, this.midH);
-
-    // 구역 구분선
-    ctx.strokeStyle = 'rgba(255,255,255,0.12)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(0, this.topH);
-    ctx.lineTo(w, this.topH);
-    ctx.moveTo(0, this.topH + this.midH);
-    ctx.lineTo(w, this.topH + this.midH);
-    ctx.stroke();
 
     // 처치 타격 연출 / 페이즈 전환 연출 중에도 몬스터와 프레임을 표시한다
     var battle = combat.state === StageCombat.STATE_BATTLE || combat.state === StageCombat.STATE_FINISH ||
@@ -479,41 +468,50 @@
     if (battle && (combat.isGuarding() || assaultEnter)) this._drawClaws(ctx, cell);
     if (this._blockT >= 0) this._drawBlock(ctx, cell, realDt);
 
-    // 진행 헤더
+    // 진행 헤더: 1줄 스테이지(왼쪽)·TARGET(오른쪽), 2줄 보스 경고(왼쪽)·경과 시간(오른쪽)
+    var v = this.view;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 18px sans-serif';
     ctx.fillText(this.stageText, 16, 20);
-    ctx.font = '15px sans-serif';
-    ctx.fillStyle = '#C8C8FF';
-    ctx.fillText(this.typeText, 16, 44);
     ctx.textAlign = 'right';
     ctx.font = 'bold 16px sans-serif';
     ctx.fillStyle = this.warningText.length > 0 ? '#FF2A2A' : '#FFFFFF';
     ctx.fillText(this.targetText, w - 16, 20);
     if (this.warningText.length > 0 && ((this._time * 4) | 0) % 2 === 0) {
-      ctx.fillText(this.warningText, w - 16, 44);
+      ctx.textAlign = 'left';
+      ctx.fillText(this.warningText, 16, 44);
     }
+    var sec = combat.elapsed | 0;
+    if (sec >= MAX_TIME_TEXT) sec = MAX_TIME_TEXT - 1;
+    ctx.fillStyle = 'rgba(30,30,70,0.7)';
+    ctx.fillRect(w - 96, 33, 84, 22);
+    ctx.textAlign = 'right';
+    ctx.font = '15px sans-serif';
+    ctx.fillStyle = '#C8C8FF';
+    ctx.fillText(this._timeTexts[sec], w - 18, 44);
 
-    // 몬스터 HP 바
+    // 몬스터 정보: 이름(가운데) → HP 막대(숫자는 막대 안) → 밧줄 공격 타이머
     var barX = 70;
     var barW = w - 140;
-    var barY = this.topH - 28;
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(barX, barY, barW, 8);
-    ctx.fillStyle = '#FF2A2A';
-    ctx.fillRect(barX, barY, barW * this.hpRatio, 8);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '13px sans-serif';
-    ctx.fillText(this.hpText, w / 2, barY - 9);
+    ctx.font = 'bold 15px sans-serif';
+    ctx.fillStyle = '#C8C8FF';
+    ctx.fillText(this.typeText, w / 2, v.infoNameY);
+    var barY = v.hpBarY;
+    var barH = v.hpBarH;
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.fillStyle = '#FF2A2A';
+    ctx.fillRect(barX, barY, barW * this.hpRatio, barH);
+    this._barText(ctx, this.hpText, w / 2, barY + barH / 2, 'bold 11px sans-serif');
 
-    // 밧줄 공격 타이머 (HP 바 바로 아래 고정 위치). 등장 ③ 준비 구간에서 점화되며 늘어난다.
+    // 밧줄 공격 타이머 (HP 바 아래 고정 위치). 등장 ③ 준비 구간에서 점화되며 늘어난다.
     if (battle) {
-      this._drawRope(ctx, barX, barY + 18, barW, realDt, 1);
+      this._drawRope(ctx, barX, v.ropeY, barW, realDt, 1);
     } else if (intro && dirT >= bc.introAppearSec) {
-      this._drawRope(ctx, barX, barY + 18, barW, realDt,
+      this._drawRope(ctx, barX, v.ropeY, barW, realDt,
         clamp01((dirT - bc.introAppearSec) / (bc.introSec - bc.introAppearSec)));
     }
 
@@ -521,19 +519,29 @@
     if (intro) this._drawIntroFront(ctx, dirT);
     if (combat.state === StageCombat.STATE_PHASE) this._drawPhaseShift(ctx, dirT);
     if (shakeX !== 0) ctx.translate(-shakeX, 0);
+    this._cell = cell;
+  };
 
-    // 중단: 현재 폼/페이즈(좌상단), 경과 시간(우상단) - 가운데 주인공과 겹치지 않게 양옆 배치
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.textAlign = 'left';
-    ctx.fillText(this.patternText, 16, this.topH + 22);
-    var sec = combat.elapsed | 0;
-    if (sec >= MAX_TIME_TEXT) sec = MAX_TIME_TEXT - 1;
-    ctx.font = '15px sans-serif';
-    ctx.fillStyle = '#C8C8FF';
-    ctx.textAlign = 'right';
-    ctx.fillText(this._timeTexts[sec], w - 16, this.topH + 22);
+  // 막대 위 숫자 (어두운 외곽선으로 막대 색과 무관하게 읽히게)
+  FieldRenderer.prototype._barText = function (ctx, text, x, y, font) {
     ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = font;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.75)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(text, x, y);
+  };
+
+  // 주인공 백뷰 (캐릭터 중 가장 아래 레이어: 몬스터와 대치할 때 맨 앞에 선 주인공이므로 동료가 겹치면 동료가 위에 보인다).
+  // 동료 백뷰(SkillFx.renderField)보다 먼저 그린다 (2026-12-13 사용자 결정). 컨트롤 존 경계(botTop)에서 잘린다.
+  FieldRenderer.prototype.renderHero = function (ctx, realDt) {
+    var combat = this.combat;
+    if (!combat.stage) return;
+    var w = this.view.width;
+    var v = this.view;
+    var botTop = this.topH + this.midH;
 
     // 주인공 (중단 플레이어 필드, 2.5D 백뷰). 이미지가 없으면 [임시] 원형 플레이스홀더.
     // 주인공: 평소 제자리, 돌진 중에는 제자리에 옅은 잔상만 남기고 본체는 _drawStrike가 그린다, 복귀 시 점멸
@@ -549,27 +557,54 @@
     var heroImg = this.sprites ? this.sprites.hero() : null;
     var bob = Math.sin(this._time * 2) * 4;
     this._heroImg = heroImg;
-    this._heroX = w / 2;
+    this._heroX = v.heroX;
     if (heroImg) {
-      this._heroH = this.view.heroHeight;
+      this._heroH = v.heroHeight;
       this._heroW = this._heroH * heroImg.naturalWidth / heroImg.naturalHeight;
-      this._heroY = this.topH + this.midH - this.view.heroBottomGap - this._heroH / 2 + bob;
+      this._heroY = v.charTop + this._heroH / 2 + bob;
     } else {
       this._heroY = this.topH + this.midH * 0.55 + bob;
     }
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, botTop);
+    ctx.clip();
     this._drawHeroAt(ctx, this._heroX, this._heroY, 1, heroAlpha);
+    ctx.restore();
+  };
+
+  // 앞쪽 레이어: 컨트롤 존 테두리·섬광 돌진·플레이어 HP·결과 텍스트·플래시 (동료 백뷰 다음에 그린다).
+  // 돌진 중인 주인공은 잘리지 않고 동료보다 위에 그린다.
+  FieldRenderer.prototype.renderFront = function (ctx, realDt) {
+    var combat = this.combat;
+    if (!combat.stage) return;
+    var w = this.view.width;
+    var h = this.view.height;
+    var v = this.view;
+    var cell = this._cell;
+    var botTop = this.topH + this.midH;
+    var barX = 70;
+    var barW = w - 140;
+    var striking = this._strikeT >= 0 && this._strikeT < this.strikeSec;
+    ctx.textAlign = 'center';
+
+    // 컨트롤 존 테두리 (잘린 캐릭터 백뷰와 터치 패드 경계)
+    var inset = v.controlFrameInset;
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(inset, botTop + inset, w - inset * 2, h - botTop - inset * 2);
 
     if (striking) this._drawStrike(ctx, cell);
 
-    // 플레이어 HP
-    var hpY = this.topH + this.midH - 26;
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(barX, hpY + 12, barW, 6);
+    // 플레이어 HP (캐릭터 발치에 겹침, 숫자는 막대 안)
+    var hpY = v.playerHpY;
+    var hpH = v.playerHpH;
+    ctx.fillStyle = 'rgba(40,40,80,0.85)';
+    ctx.fillRect(barX, hpY, barW, hpH);
     ctx.fillStyle = '#4CFF8A';
-    ctx.fillRect(barX, hpY + 12, barW * this.playerHpRatio, 6);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 16px sans-serif';
-    ctx.fillText(this.playerHpText, w / 2, hpY - 4);
+    ctx.fillRect(barX, hpY, barW * this.playerHpRatio, hpH);
+    this._barText(ctx, this.playerHpText, w / 2, hpY + hpH / 2, 'bold 13px sans-serif');
+    ctx.textAlign = 'center';
 
     // 결과 텍스트
     if (this.resultText.length > 0) {

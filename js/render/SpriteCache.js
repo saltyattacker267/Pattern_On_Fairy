@@ -12,7 +12,7 @@
     this._hero = null;    // 주인공 백뷰 (최초 요청 시 로드)
     this._heroCutin = null; // 주인공 기본 일러스트 (피버 컷인 크롭, 최초 요청 시 로드)
     this._partners = {};  // 동료 아이디 -> 컷인 일러스트 항목 (초상화·컷인 크롭용)
-    this._partnerBacks = {}; // 동료 아이디 -> 전투 백뷰 항목 (중단 플레이어 필드)
+    this._partnerBacks = {}; // 동료 아이디 -> { left, right } 전투 백뷰 항목 (중단 플레이어 필드, 이미지가 바라보는 방향별)
   }
 
   function load(path) {
@@ -63,14 +63,22 @@
     return e && e.ok ? e.img : null;
   };
 
-  // 동료 전투 백뷰 미리 요청 (편성 시 1회)
+  // 동료 전투 백뷰 미리 요청 (편성 시 1회). 고개 방향별 두 장: battle_back_[id]_left / _right
   SpriteCache.prototype.preloadPartnerBack = function (id) {
-    if (!this._partnerBacks[id]) this._partnerBacks[id] = load(this.cfg.partnerBackPrefix + id + this.cfg.ext);
+    if (this._partnerBacks[id]) return;
+    var c = this.cfg;
+    this._partnerBacks[id] = {
+      left: load(c.partnerBackPrefix + id + '_left' + c.ext),
+      right: load(c.partnerBackPrefix + id + '_right' + c.ext)
+    };
   };
 
-  SpriteCache.prototype.partnerBack = function (id) {
-    var e = this._partnerBacks[id];
-    return e && e.ok ? e.img : null;
+  // facing: 'left' / 'right' (이미지 속 캐릭터가 바라보는 방향)
+  SpriteCache.prototype.partnerBack = function (id, facing) {
+    var pair = this._partnerBacks[id];
+    if (!pair) return null;
+    var e = facing === 'right' ? pair.right : pair.left;
+    return e.ok ? e.img : null;
   };
 
   SpriteCache.prototype.monster = function (id) {

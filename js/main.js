@@ -54,8 +54,8 @@
     panelY: botTop + panelPad,
     panelW: panelW,
     panelH: V.height - botTop - panelPad * 2,
-    comboX: V.width - 16,
-    comboY: topH + 52
+    comboX: V.width / 2,
+    comboY: V.comboY
   });
   // 동료 스킬 연출: 중단 필드 동료 백뷰·버프 오오라·즉사 참격·치명타 / 액티브 컷인 (기획서 4.4)
   var skillFx = new POF.SkillFx(V, combat, bus, sprites, party, B.skill, mirrorGrid);
@@ -114,7 +114,9 @@
     function render(realDt) {
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       fieldRenderer.render(ctx, realDt);
+      fieldRenderer.renderHero(ctx, realDt);
       skillFx.renderField(ctx, realDt);
+      fieldRenderer.renderFront(ctx, realDt);
       feverFx.renderField(ctx, realDt);
       gridRenderer.render(ctx);
       partyHud.render(ctx, realDt);

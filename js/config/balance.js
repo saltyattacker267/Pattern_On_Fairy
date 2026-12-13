@@ -8,20 +8,33 @@
     view: {
       width: 540,
       height: 960,
-      topRatio: 0.40,        // 몬스터 필드
-      midRatio: 0.25,        // 플레이어 필드
+      // 2026-12-13 UI 개편 (사용자 시안 'UI 예시.png'): 상단·중단을 배경 구분 없이 한 화면으로 잇고,
+      // 캐릭터 백뷰를 크게 그려 컨트롤 존 경계에서 잘리게 한다. 몬스터 정보(이름·HP·밧줄·콤보)는 헤더 아래로 압축.
+      topRatio: 0.47,        // 몬스터 필드 (캐릭터 백뷰 윗선까지)
+      midRatio: 0.18,        // 플레이어 필드 (캐릭터 백뷰, 컨트롤 존 위치는 0.65 유지)
       botRatio: 0.35,        // 컨트롤 존
-      fieldTop: 64,          // 몬스터 필드 그리드 영역 상단 (위쪽은 진행 헤더)
-      fieldBottom: 336,      // 몬스터 필드 그리드 영역 하단 (아래쪽은 HP 바 + 밧줄 공격 타이머)
+      fieldTop: 120,         // 몬스터 필드 그리드 영역 상단 (위쪽은 진행 헤더 + 몬스터 정보)
+      fieldBottom: 440,      // 몬스터 필드 그리드 영역 하단 (아래쪽은 캐릭터 백뷰)
+      infoNameY: 50,         // 몬스터 이름 (가운데)
+      hpBarY: 62,            // 몬스터 HP 막대 위쪽 (체력 숫자는 막대 안에)
+      hpBarH: 12,
+      ropeY: 86,             // 밧줄 공격 타이머
+      comboY: 101,           // 콤보 (밧줄 아래 가운데)
       swarmSpriteRatio: 0.8, // 무리 소형 몬스터 크기 = 필드 칸 크기 x 비율
       bossSpriteRatio: 3.0,  // 보스 페이즈 일러스트 크기 = 필드 칸 크기 x 비율 (3x3 칸)
-      heroHeight: 165,       // [조정 대상] 중단 플레이어 필드 주인공 백뷰 표시 높이 (가로는 이미지 비율)
-      heroBottomGap: 46,     // 플레이어 필드 하단에서 주인공 발끝까지 간격 (아래쪽은 플레이어 HP)
+      charTop: 447,          // 캐릭터 백뷰 이미지 위쪽 (아래는 컨트롤 존 경계에서 잘림)
+      heroHeight: 245,       // [조정 대상] 주인공 백뷰 이미지 높이 (가로는 이미지 비율)
+      heroX: 221,            // 주인공 중심 x. 백뷰가 완전 후면이 아니라서 가운데보다 왼쪽 (사용자 시안 의도)
+      playerHpY: 604,        // 플레이어 HP 막대 위쪽 (캐릭터 발치에 겹침, 숫자는 막대 안에)
+      playerHpH: 12,
+      controlFrameInset: 4,  // 컨트롤 존 테두리 안쪽 여백 (잘린 캐릭터와 터치 패드 경계)
       gridSpacing: 100,      // 하단 드로잉 그리드 노드 간격
       nodeHitRadius: 36,     // 노드 터치 판정 반경
       partyPanelPad: 12,     // 컨트롤 존 좌우 동료 패널 바깥 여백 (화면 가장자리 쪽)
-      partnerBackHeight: 120, // [조정 대상] 중단 플레이어 필드 동료 백뷰 표시 높이 (주인공보다 작게, 발끝은 주인공과 같은 높이)
-      partnerBackOffsetX: 150, // 주인공 중심에서 동료 백뷰 중심까지 가로 거리 (1번 동료 왼쪽, 2번 동료 오른쪽)
+      partnerBackHeight: 245, // [조정 대상] 동료 백뷰 이미지 높이 (주인공과 같은 크기)
+      partnerBackX: [78, 465], // [조정 중] 동료 백뷰 중심 x (1번 왼쪽 끝, 2번 오른쪽 끝, 화면 가장자리에서 일부 잘림. 2번은 몬스터를 보는 방향이 자연스럽게 439→465)
+      // 슬롯별 백뷰 고개 방향: 화면 안쪽을 바라보게 왼쪽 슬롯은 오른쪽을 보는 _right, 오른쪽 슬롯은 _left (2026-12-13 사용자 결정)
+      partnerBackFacing: ['right', 'left'],
       partyPanelW: 80        // [조정 중] 동료 패널 가로 폭 (2026-12-12 사용자 피드백: 110은 터치 패드가 비좁게 느껴져 축소)
     },
 
@@ -260,7 +273,7 @@
       hero: 'assets/characters/fairy/fairy_battle_back.png', // 주인공 전투 백뷰 (기획서 1.3)
       heroCutin: 'assets/characters/fairy/fairy_base.png',   // 주인공 기본 일러스트 (피버 컷인 얼굴 크롭)
       partnerCutinPrefix: 'assets/characters/partners/cutin_', // + 동료 아이디 + .png (초상화·컷인은 얼굴 영역 크롭)
-      partnerBackPrefix: 'assets/characters/partners/battle_back_', // + 동료 아이디 + .png (중단 필드 동료 백뷰)
+      partnerBackPrefix: 'assets/characters/partners/battle_back_', // + 동료 아이디 + _left/_right + .png (중단 필드 동료 백뷰, 이미지가 바라보는 방향)
       ext: '.png'
     }
   };
