@@ -30,15 +30,24 @@
     // 콤보 문자열 사전 생성 (프레임 내 문자열 결합 금지)
     this._comboTexts = [];
     for (var i = 0; i < MAX_COMBO_TEXT; i++) this._comboTexts.push(i + ' COMBO');
-    for (var p = 0; p < partners.length; p++) {
-      this._shown.push(0);
-      if (sprites) sprites.preloadPartner(partners[p].id);
-    }
+    for (var p = 0; p < partners.length; p++) this._shown.push(0);
+    this.refresh();
   }
+
+  // 편성이 바뀐 뒤 호출 (partners 배열은 main.js가 슬롯 순서로 갱신한다. 빈 슬롯은 null)
+  PartyHud.prototype.refresh = function () {
+    for (var p = 0; p < this.partners.length; p++) {
+      this._shown[p] = 0;
+      if (this.partners[p] && this.sprites) this.sprites.preloadPartner(this.partners[p].id);
+    }
+  };
 
   PartyHud.prototype.render = function (ctx, realDt) {
     this._time += realDt;
-    for (var s = 0; s < this.partners.length; s++) this._drawPanel(ctx, s, realDt);
+    // 빈 슬롯은 패널·게이지를 그리지 않는다
+    for (var s = 0; s < this.partners.length; s++) {
+      if (this.partners[s]) this._drawPanel(ctx, s, realDt);
+    }
     this._drawCombo(ctx);
   };
 

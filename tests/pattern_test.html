@@ -1384,6 +1384,37 @@
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.update(cfg.strikeSec + 0.01);
     check('진행: 보스 처치 시 스테이지 클리어 + 클리어 시간 전달', c.state === SC.STATE_CLEAR && approx(clearTime, c.elapsed) && clearTime > 0);
+    var resultEvt = [];
+    clearBus.on(POF.Events.STAGE_RESULT, function (idx, ok, t) { resultEvt.push(idx + ':' + ok); });
+    c.update(cfg.resultDelaySec * 0.5);
+    check('진행: 클리어 연출 중에는 결과 대기 전', c.state === SC.STATE_CLEAR && resultEvt.length === 0);
+    c.update(cfg.resultDelaySec);
+    check('진행: 클리어 연출 후 결과 화면 대기 (자동으로 다음 스테이지로 넘어가지 않음)',
+      c.state === SC.STATE_RESULT && resultEvt.join(',') === '0:true' && c.stageIndex === 0);
+    c.update(5);
+    check('진행: 결과 대기 중에는 아무것도 진행하지 않음', c.state === SC.STATE_RESULT && resultEvt.length === 1);
+    var deadEvt = [];
+    var deadBus = new POF.EventBus();
+    deadBus.on(POF.Events.STAGE_RESULT, function (idx, ok) { deadEvt.push(idx + ':' + ok); });
+    c = bossCombat(0, deadBus);
+    c.update(0.5);
+    c.playerHp = 0.5;
+    c.update(c.ringTimer + 0.01);
+    c.update(cfg.resultDelaySec + 0.01);
+    check('진행: 패배 연출 후 결과 화면 대기 (자동 재시작 없음)', c.state === SC.STATE_RESULT && deadEvt.join(',') === '0:false');
+
+    check('편성: 빈 슬롯 - 에너지 최대치 0, 충전·스킬 없음', (function () {
+      var c3 = new SC(POF.Balance, stages, bossesNoGimmick, new POF.EventBus());
+      c3.setPartner(0, PL.kasumi);
+      c3.setPartner(1, PL.bjorn);
+      c3.setPartner(1, null);
+      c3.startStage(0);
+      c3.debugSkipToBoss();
+      c3.update(bcfg.introSec);
+      c3.judgeStroke(c3.currentPattern(), c3.currentPattern().length);
+      return c3.party[1] === null && c3.energyCap[1] === 0 && c3.energy[1] === 0 && c3.energyRatio(1) === 0 &&
+        !c3.canUseSkill(1) && c3.energy[0] > 0;
+    })());
 
     c = newCombat(1);
     spawnKind(c, SC.KIND_ELITE);

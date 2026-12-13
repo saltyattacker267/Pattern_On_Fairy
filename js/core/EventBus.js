@@ -7,6 +7,7 @@
     STAGE_STARTED: 'stageStarted',   // (stageIndex)
     STAGE_CLEARED: 'stageCleared',   // (stageIndex, clearTimeSec)
     PLAYER_DEAD: 'playerDead',       // (stageIndex)
+    STAGE_RESULT: 'stageResult',     // (stageIndex, cleared, clearTimeSec) 클리어/패배 연출(resultDelaySec)이 끝나 결과 화면으로 넘어갈 시점
     PLAYER_HP: 'playerHp',           // (hp, maxHp)
     MONSTER_SPAWNED: 'monsterSpawned', // (waveIndex, kind)
     MONSTER_HP: 'monsterHp',         // (hp, maxHp)

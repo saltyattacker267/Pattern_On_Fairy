@@ -474,7 +474,7 @@
     ctx.textAlign = 'left';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(this.stageText, 16, 20);
+    ctx.fillText(this.stageText, 48, 20); // 왼쪽 위는 일시정지 버튼 (MenuUI)
     ctx.textAlign = 'right';
     ctx.font = 'bold 16px sans-serif';
     ctx.fillStyle = this.warningText.length > 0 ? '#FF2A2A' : '#FFFFFF';

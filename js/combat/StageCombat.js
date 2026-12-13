@@ -64,6 +64,7 @@
   var STATE_INTRO = 6;   // 보스 등장 연출 중 (기획서 3.5)
   var STATE_PHASE = 7;   // 보스 페이즈 전환 연출 중 (기획서 3.5)
   var STATE_ASSAULT = 8; // 보스 측면 강습 이탈·진입 연출 중 (입력 잠금, 타이머 정지)
+  var STATE_RESULT = 9;  // 클리어/패배 연출이 끝나 결과 화면 대기 (전투 정지)
 
   // 발톱 방어 궤적 (진행 방향별 대각선)
   var GUARD_RIGHT = [7, 5, 3]; // 오른쪽으로 내리꽂는 발톱
@@ -341,6 +342,7 @@
   StageCombat.STATE_INTRO = STATE_INTRO;
   StageCombat.STATE_PHASE = STATE_PHASE;
   StageCombat.STATE_ASSAULT = STATE_ASSAULT;
+  StageCombat.STATE_RESULT = STATE_RESULT;
   StageCombat.KIND_NORMAL = KIND_NORMAL;
   StageCombat.KIND_ELITE = KIND_ELITE;
   StageCombat.KIND_ASSAULT = KIND_ASSAULT;
@@ -352,9 +354,10 @@
   StageCombat.STROKE_BLOCK = STROKE_BLOCK;
 
   // 편성 동료 지정 (partners.js 항목). 게이지 최대치 = 칸 수(gaugeCells) x cellPoints, 칸 수가 많을수록 완충이 느리다.
+  // 편성 슬롯 설정 (def가 null이면 빈 슬롯: 에너지 충전·스킬 발동 없음). 다음 startStage부터 적용
   StageCombat.prototype.setPartner = function (slot, def) {
-    this.party[slot] = def;
-    this.energyCap[slot] = def.gaugeCells * this.comboCfg.cellPoints;
+    this.party[slot] = def || null;
+    this.energyCap[slot] = def ? def.gaugeCells * this.comboCfg.cellPoints : 0;
   };
 
   StageCombat.prototype.startStage = function (index) {
@@ -721,13 +724,12 @@
       this.spawnTimer -= dt;
       if (this.spawnTimer <= 0) this._spawn(this.waveIndex + 1);
     } else if (this.state === STATE_CLEAR || this.state === STATE_DEAD) {
+      // 클리어/패배 연출 후 결과 화면으로 (다음 스테이지·재시작은 결과 화면에서 고른다, 2026-12-13)
+      var cleared = this.state === STATE_CLEAR;
       this.resultTimer -= dt;
       if (this.resultTimer <= 0) {
-        if (this.state === STATE_CLEAR) {
-          this.startStage((this.stageIndex + 1) % this.stages.length);
-        } else {
-          this.startStage(this.stageIndex);
-        }
+        this.state = STATE_RESULT;
+        this.bus.emit(E.STAGE_RESULT, this.stageIndex, cleared, this.elapsed);
       }
     }
   };
@@ -1454,7 +1456,7 @@
 
   // 동료 슬롯 에너지 충전 비율 (0 ~ 1)
   StageCombat.prototype.energyRatio = function (slot) {
-    return this.energy[slot] / this.energyCap[slot];
+    return this.energyCap[slot] > 0 ? this.energy[slot] / this.energyCap[slot] : 0;
   };
 
   // 콤보 유지 남은 비율 (0 ~ 1, 콤보 없으면 0)

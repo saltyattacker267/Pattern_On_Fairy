@@ -1,4 +1,6 @@
 // 초기화 및 모듈 연결
+// 화면 흐름 (2026-12-13): 로비(MenuUI) → 스테이지 선택 → 편성 → 전투(캔버스) → 결과 → 편성 / 재시도
+// 전투 중에만 전투 갱신·키보드 입력을 켜고, 일시정지 시 멈춘 뒤 진행을 누르면 카운트다운 후 재개한다.
 (function (POF) {
   'use strict';
 
@@ -10,6 +12,7 @@
   var canvas = document.getElementById('game');
   var ctx = canvas.getContext('2d');
   var debugBar = document.getElementById('debugBar');
+  var uiRoot = document.getElementById('ui');
 
   var topH = V.height * V.topRatio;
   var midH = V.height * V.midRatio;
@@ -40,13 +43,14 @@
   });
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
 
+  // 계정 저장 데이터 (계정 이름, 편성, 클리어 기록, 보유 동료)
+  var save = new POF.SaveData(B.combo.partySlots, POF.Partners.party, POF.Partners.ownedDefault);
+
   // 편성 동료 세로 패널·에너지 게이지 및 콤보 표시. 1번 동료는 7번 노드 쪽(왼쪽), 2번 동료는 9번 노드 쪽(오른쪽)
   // 컨트롤 존 좌우 화면 가장자리에 세로 패널 (2026-12-12 사용자 결정, 폭은 Balance.view.partyPanelW)
+  // party: 슬롯 순서의 동료 전투 데이터 (빈 슬롯 null). 전투 시작 때 저장된 편성으로 채운다 (applyParty)
   var party = [];
-  for (var pi = 0; pi < POF.Partners.party.length && pi < B.combo.partySlots; pi++) {
-    party.push(POF.Partners.list[POF.Partners.party[pi]]);
-    combat.setPartner(pi, party[pi]);
-  }
+  for (var pi = 0; pi < B.combo.partySlots; pi++) party.push(null);
   var panelPad = V.partyPanelPad;
   var panelW = V.partyPanelW;
   var partyHud = new POF.PartyHud(V, combat, sprites, party, {
@@ -61,6 +65,18 @@
   var skillFx = new POF.SkillFx(V, combat, bus, sprites, party, B.skill, mirrorGrid);
   // 열정 게이지·피버 연출 (기획서 4.5)
   var feverFx = new POF.FeverFx(V, combat, bus, sprites, party, B.fever, mirrorGrid);
+
+  // 저장된 편성을 전투에 적용 (보유 + 스킬 구현된 동료만, 아니면 빈 슬롯)
+  function applyParty() {
+    for (var s = 0; s < party.length; s++) {
+      var id = save.data.party[s];
+      var def = id && save.isOwned(id) ? POF.Partners.list[id] || null : null;
+      party[s] = def;
+      combat.setPartner(s, def);
+    }
+    partyHud.refresh();
+    skillFx.refresh();
+  }
 
   // 키 표시 (기획서 4.1): 마지막에 누른 키 종류로 숫자/글자 전환, 로컬 저장. 기본값 숫자.
   // 터치 전용 기기(정밀 포인터 없음)에서는 키보드를 한 번 누르기 전까지 표시하지 않는다.
@@ -101,8 +117,35 @@
     }
   }
 
+  // 화면 상태: 'battle'(전투 진행) / 'result'(결과, 멈춘 전투 화면 위에 표시) / 그 밖의 메뉴 화면
+  var screen = '';
+  var currentStage = 0;
+  var paused = false;      // 일시정지 창이 열려 있음
+  var countdown = 0;       // 재개 카운트다운 남은 초 (0이면 없음)
+  var shownCount = 0;      // 화면에 표시 중인 카운트 숫자 (바뀔 때만 DOM 갱신)
+  var keyboard = null;
+
+  function battleRunning() {
+    return screen === 'battle' && !paused && countdown <= 0;
+  }
+
   var loop = new POF.GameLoop(
     function update(scaledDt) {
+      if (screen !== 'battle' || paused) return;
+      if (countdown > 0) {
+        countdown -= scaledDt;
+        var n = countdown > 0 ? Math.ceil(countdown) : 0;
+        if (n !== shownCount) {
+          shownCount = n;
+          ui.setCountdown(n);
+        }
+        if (countdown <= 0) {
+          countdown = 0;
+          ui.setPauseVisible(true);
+          keyboard.enabled = true;
+        }
+        return;
+      }
       combat.update(scaledDt);
       // 판정 기준 궤적이 바뀌었으면 입력 중이던 궤적을 비운다 (참조 비교, 할당 없음)
       var cur = combat.currentPattern();
@@ -112,6 +155,7 @@
       }
     },
     function render(realDt) {
+      if (screen !== 'battle' && screen !== 'result') return; // 메뉴 화면에서는 캔버스를 그리지 않는다
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       fieldRenderer.render(ctx, realDt);
       fieldRenderer.renderHero(ctx, realDt);
@@ -177,6 +221,7 @@
     var nodes = B.input.skillNodes;
     var r = inputGrid.hitRadius;
     for (var s = 0; s < nodes.length && s < party.length; s++) {
+      if (!party[s]) continue; // 빈 슬롯은 플릭 없음 (일반 드로잉)
       var dx = x - inputGrid.x[nodes[s]];
       var dy = y - inputGrid.y[nodes[s]];
       if (dx * dx + dy * dy <= r * r) return s;
@@ -271,7 +316,7 @@
   // 키보드 조작: 키를 순서대로 눌러 노드를 잇는다. 완성 전에 키를 떼도 Miss가 아니며 궤적을 유지한다.
   var keyLockUntil = 0;
 
-  new POF.KeyboardInput(window, {
+  keyboard = new POF.KeyboardInput(window, {
     onNodeDown: function (node, timeStamp, code) {
       updateKeyLabelMode(code);
       // 피버 중: 노드 키 아무거나 = 탭 1회
@@ -295,7 +340,7 @@
       if (!drag.active) endDrag();
     },
     onSkill: function (slot) {
-      if (slot >= party.length) return;
+      if (slot >= party.length || !party[slot]) return;
       // 키보드로 입력하던 궤적은 비운다 (터치 드로잉 중이면 궤적 유지)
       if (combat.useSkill(slot) && !drag.active) endDrag();
     }
@@ -321,6 +366,7 @@
 
     frame.style.width = cssW + 'px';
     frame.style.height = cssH + 'px';
+    uiRoot.style.setProperty('--u', (cssW / V.width) + 'px'); // 메뉴 크기 단위 (논리 해상도 1px)
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
     renderScale = canvas.width / V.width;
@@ -332,31 +378,101 @@
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
 
-  // 디버그: 스테이지 선택 버튼 (데이터 기반 생성)
-  var stages = POF.Monsters.stages;
-  for (var i = 0; i < stages.length; i++) {
-    var btn = document.createElement('button');
-    btn.type = 'button';
-    btn.textContent = stages[i].stage;
-    btn.setAttribute('data-stage', String(i));
-    btn.addEventListener('click', function (e) {
-      if (drag.active) return;
-      combat.startStage(parseInt(e.currentTarget.getAttribute('data-stage'), 10));
-    });
-    debugBar.appendChild(btn);
+  // 전투 시작 (편성 화면 출전 / 결과 화면 재시도)
+  function startBattle(stageIndex) {
+    endDrag();
+    applyParty();
+    currentStage = stageIndex;
+    paused = false;
+    countdown = 0;
+    shownCount = 0;
+    lastPattern = null;
+    combat.startStage(stageIndex);
+    ui.show('battle');
+    keyboard.enabled = true;
   }
 
-  // 디버그: 현재 스테이지 보스 웨이브로 건너뛰기
+  function openPause() {
+    if (screen !== 'battle' || paused) return;
+    paused = true;
+    countdown = 0;
+    shownCount = 0;
+    ui.setCountdown(0);
+    endDrag();
+    keyboard.enabled = false;
+    ui.openPause();
+  }
+
+  // 아웃게임 메뉴 (MenuUI는 화면 전환을 onScreenChange로 알린다)
+  var ui = new POF.MenuUI(uiRoot, {
+    save: save,
+    stages: POF.Monsters.stages,
+    bosses: POF.Patterns.bosses,
+    catalog: POF.Partners.catalog,
+    partnerList: POF.Partners.list,
+    partySlots: B.combo.partySlots,
+    progress: B.progress,
+    assets: B.assets,
+    handlers: {
+      onScreenChange: function (name) {
+        screen = name;
+        if (name !== 'battle') {
+          paused = false;
+          countdown = 0;
+          endDrag();
+          keyboard.enabled = false;
+        }
+      },
+      onStartBattle: startBattle,
+      onRetry: function () { startBattle(currentStage); },
+      onPause: openPause,
+      onResume: function () {
+        paused = false;
+        countdown = B.ui.resumeCountdownSec;
+        shownCount = 0;
+        ui.setPauseVisible(false);
+      },
+      onAbandon: function () {
+        ui.showResult({ stageIndex: currentStage, cleared: false, timeSec: combat.elapsed, newBest: false, abandoned: true });
+      },
+      getKeyLabelMode: function () { return keyLabelMode; },
+      onKeyLabelChange: function (mode) {
+        keyLabelMode = mode;
+        gridRenderer.keyLabels = B.input.keyLabels[mode];
+        try {
+          window.localStorage.setItem(B.input.keyLabelStorageKey, mode);
+        } catch (e) { /* 저장 실패는 무시 */ }
+      },
+      onReset: function () { save.reset(); }
+    }
+  });
+
+  // 클리어/패배 연출이 끝나면 결과 화면 (클리어 기록 저장)
+  bus.on(POF.Events.STAGE_RESULT, function (stageIndex, cleared, timeSec) {
+    if (screen !== 'battle') return;
+    var newBest = cleared ? save.recordClear(stageIndex, timeSec) : false;
+    ui.showResult({ stageIndex: stageIndex, cleared: cleared, timeSec: timeSec, newBest: newBest, abandoned: false });
+  });
+
+  // 전투 중 Esc = 일시정지, 앱 전환·화면 꺼짐 시 자동 일시정지
+  window.addEventListener('keydown', function (e) {
+    if (e.code === 'Escape' && screen === 'battle') openPause();
+  });
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && screen === 'battle') openPause();
+  });
+
+  // 디버그: 현재 스테이지 보스 웨이브로 건너뛰기 (전투 진행 중에만)
   var bossBtn = document.createElement('button');
   bossBtn.type = 'button';
   bossBtn.textContent = 'BOSS';
   bossBtn.addEventListener('click', function () {
-    if (drag.active) return;
+    if (drag.active || !battleRunning()) return;
     combat.debugSkipToBoss();
   });
   debugBar.appendChild(bossBtn);
 
   resize();
-  combat.startStage(0);
+  ui.show('lobby');
   loop.start();
 })(window.POF = window.POF || {});

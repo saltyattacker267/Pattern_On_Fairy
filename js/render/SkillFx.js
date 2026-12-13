@@ -56,7 +56,7 @@
     this._applyT = -1;      // 스킬 적용 직후 동료 백뷰 섬광
     this._passiveT = [];    // 슬롯별 패시브 서브 컷인 경과 시간 (-1: 없음)
 
-    this._buffSlot = -1;    // 참격 강화(slashBuff) 스킬을 가진 동료 슬롯 (버프 아이콘 얼굴)
+    this._buffSlot = -1;    // 참격 강화(slashBuff) 스킬을 가진 동료 슬롯 (버프 아이콘 얼굴, refresh에서 계산)
     this._silhouette = [];  // 슬롯별 상징색 실루엣 캔버스 (오오라용, 이미지 로드 후 1회 생성)
     this._silImg = [];      // 실루엣을 만든 원본 이미지 (바뀌면 다시 생성)
     // 일섬 찢어진 가장자리 들쭉날쭉 높이 (-1 ~ 1, 생성 시 1회)
@@ -67,12 +67,11 @@
       this._jagBot[j] = Math.random() * 2 - 1;
     }
     for (var p = 0; p < partners.length; p++) {
-      if (sprites) sprites.preloadPartnerBack(partners[p].id);
       this._passiveT.push(-1);
       this._silhouette.push(null);
       this._silImg.push(null);
-      if (partners[p] && partners[p].active.type === 'slashBuff') this._buffSlot = p;
     }
+    this.refresh();
 
     var self = this;
     bus.on(E.SKILL_HIT, function (slot) {
@@ -99,6 +98,17 @@
     });
   }
 
+  // 편성이 바뀐 뒤 호출 (빈 슬롯은 null): 백뷰 미리 요청, 버프 동료 슬롯 다시 계산
+  SkillFx.prototype.refresh = function () {
+    this._buffSlot = -1;
+    for (var p = 0; p < this.partners.length; p++) {
+      var pd = this.partners[p];
+      if (!pd) continue;
+      if (this.sprites) this.sprites.preloadPartnerBack(pd.id);
+      if (pd.active.type === 'slashBuff') this._buffSlot = p;
+    }
+  };
+
   function clamp01(v) {
     return v < 0 ? 0 : (v > 1 ? 1 : v);
   }
@@ -114,7 +124,7 @@
     ctx.rect(0, 0, v.width, this.topH + this.midH);
     ctx.clip();
     for (var s = 0; s < this.partners.length; s++) {
-      this._drawPartnerBack(ctx, s, v.partnerBackX[s], footY);
+      if (this.partners[s]) this._drawPartnerBack(ctx, s, v.partnerBackX[s], footY);
     }
     ctx.restore();
     if (this._slashT >= 0) {
