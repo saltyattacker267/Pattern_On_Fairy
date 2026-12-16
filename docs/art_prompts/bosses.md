@@ -45,31 +45,34 @@
 ## 3. 스테이지 배경 프롬프트 블록 (`assets/backgrounds/bg_stage_N.png`)
 
 - 조합: `[LAYER_BG_HEAD] + [SCENE] + [STYLE_BASE] + [LAYER_BG_TAIL]` (`--rembg` 미사용, 세로 9:16)
-- 중앙~상단 몬스터 필드 영역이 어둡고 차분한 배경으로 받쳐 주어 룬 노드와 몬스터 스프라이트 시인성을 해치지 않도록 구성한다.
+- 용도 (2026-12-16 사용자 결정, 기획서 3.4): 전투 화면 전체에 깔고 위에서 아래로 반복 스크롤한다. 그래서 위아래 끝이 이어지는 **세로 반복 이미지**여야 한다.
+- 시점: 하늘과 지평선이 없는 높은 부감 시점(날아가며 아래 지형을 내려다봄). 정면 시점이나 위쪽에 하늘·빈터를 둔 액자형 구도는 위아래를 이으면 하늘과 땅이 맞닿아 쓰지 않는다 (2026-12-16 이전 블록 폐기).
+- 구성: 지형 요소는 위아래 방향으로 고르게 흩어 놓고, 큰 단일 대상(건물 한 채, 큰 원형 문양 하나 등)이 위아래 끝에 걸리지 않게 한다. 장식은 좌우 가장자리에 두고 가운데 세로 띠는 어둡고 차분하게 비워 몬스터·룬 노드 시인성을 지킨다. 구역별 어둡기는 게임에서 가독성 막으로 따로 덮는다.
+- 생성 후 위아래 끝 이음매를 확인하고, 이어지지 않으면 위아래 끝을 섞는 후처리를 한다 (방법은 첫 생성 때 정한다).
 
 ### 3.1 1스테이지 배경 (`bg_stage_1.png`) - 이끼 덮인 고성 정원
 ```
-An ancient overgrown fairy fortress garden courtyard at twilight seen from a slightly elevated front perspective: weathered crumbling granite stone archways and carved moss-draped pillars framing the left and right edges, thick emerald ivy vines and wild clover blanketing cracked flagstones, a shadowed open courtyard clearing in the upper-center beneath a deep misty dusk-indigo and mossy teal sky, subtle distant violet void haze far on the horizon.
+An ancient overgrown fairy fortress garden at twilight seen from high above while flying forward: crumbling moss-draped granite wall tops, broken archway ruins and carved pillar stumps running along the left and right edges, thick emerald ivy vines and wild clover spilling over cracked flagstone paths, a long dark mossy flagstone courtyard running down the calm center, patches of misty dusk-indigo shadow and faint mossy teal light, small wisps of violet void haze creeping between the stones.
 ```
 
 ### 3.2 2스테이지 배경 (`bg_stage_2.png`) - 뇌운의 절벽 섬
 ```
-A dramatic floating thundercloud cliff island seen from a slightly elevated front perspective: jagged dark slate-rock cliffs and weathered stone watchtower ruins framing the left and right edges, windswept dark cliff grass along the foreground rim, a vast brooding expanse of deep storm-indigo and slate-grey thunderclouds filling the upper-center backdrop with distant muted golden forked lightning deep inside the storm banks.
+A floating thundercloud cliff island seen from high above while flying forward: jagged dark slate-rock cliff edges and weathered stone watchtower ruins running along the left and right edges, windswept dark cliff grass clinging to the rocks, a deep chasm of brooding storm-indigo and slate-grey thunderclouds filling the calm center far below, distant muted golden forked lightning flickering deep inside the cloud banks.
 ```
 
 ### 3.3 3스테이지 배경 (`bg_stage_3.png`) - 독안개 늪 숲
 ```
-A dense ancient poison-mist swamp forest at night seen from a slightly elevated front perspective: towering gnarled dark cypress trunks draped with hanging moss and clusters of dark plum-purple and muted chartreuse toadstools framing the left and right edges, dark reflective swamp bog water below, a moody misty clearing in the upper-center shrouded in low pale olive-green and deep violet swamp fog.
+A dense ancient poison-mist swamp forest at night seen from high above while flying forward: gnarled dark cypress canopies and twisted roots draped with hanging moss running along the left and right edges, clusters of dark plum-purple and muted chartreuse toadstools on mossy islets, a winding channel of dark reflective swamp water running down the calm center, drifting low pale olive-green and deep violet swamp fog.
 ```
 
 ### 3.4 4스테이지 배경 (`bg_stage_4.png`) - 버려진 연금술 공방
 ```
-A grand abandoned royal alchemy workshop interior seen from a front perspective: soaring gothic vaulted dark stone arches, tall wooden shelves crowded with dusty glass alembics, tarnished brass pipes, and copper retorts framing the left and right edges, cracked stone floor etched with weathered bronze alchemical circles, tall arched windows in the deep center-back admitting moody midnight-indigo moonlight and muted emerald reflections.
+An endless abandoned royal alchemy workshop hall seen from high above while flying forward: tops of tall wooden shelves crowded with dusty glass alembics, tarnished brass pipes and copper retorts running along the left and right edges, a long cracked dark stone floor running down the calm center etched with small scattered weathered bronze alchemical rune marks, moody midnight-indigo moonlight pooling on the floor with muted emerald reflections.
 ```
 
 ### 3.5 5스테이지 배경 (`bg_stage_5.png`) - 공허에 잠긴 요정 왕궁
 ```
-A majestic void-submerged fairy palace throne hall seen from a front perspective: towering shattered royal-blue marble and antique-gold filigree pillars cracked by deep violet void fissures framing the left and right edges, weathered velvet banners and drifting ancient parchment pages far in the distance, a broken vaulted palace roof opening onto a vast dark obsidian-indigo and deep violet starry void expanse in the upper-center.
+An endless void-submerged fairy palace hall seen from high above while flying forward: tops of shattered royal-blue marble and antique-gold filigree pillars cracked by deep violet void fissures running along the left and right edges, torn velvet banners and drifting ancient parchment pages, a long broken marble floor running down the calm center crumbling away into a dark obsidian-indigo and deep violet starry void beneath.
 ```
 
 ---

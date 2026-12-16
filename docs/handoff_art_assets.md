@@ -71,7 +71,7 @@
 2. **몬스터 1~4스테이지 폐기 대상 10종 재생성 (파일 덮어쓰기 교체)** (`moss_pebble` ~ `lab_rat`)
    - `docs/art_prompts/monsters.md`의 수정 완료된 프롬프트 블록 사용 (`fairy_base.png` 첨부, `spark_bat`·`storm_harpy`·`thunder_griffon` 등 날개 개체는 날개 복사 금지 문구 포함 권장).
 3. **보스 5종(15장) + 배경 5종 생성** (`docs/art_prompts/bosses.md`)
-   - 배경(`bg_stage_1~5.png`): 9:16, `--rembg` 미사용 (워터마크 확인 필요).
+   - 배경(`bg_stage_1~5.png`): 9:16, `--rembg` 미사용 (워터마크 확인 필요). 2026-12-16 세로 반복 스크롤용 부감 시점으로 프롬프트 교체, 생성 후 위아래 끝 이음매 확인 (`bosses.md` 3장).
    - 보스(`boss_N_phase_1~3.png`): P1은 `fairy_base.png` 첨부, P2·P3은 P1 이미지(`boss_N_phase_1.png`) 첨부.
 4. **동료 백뷰 8인 생성** (`docs/art_prompts/partners.md`)
    - 첨부 없이 5블록 텍스트 전용 생성 후, 좌우 반전본과 함께 `_left.png` / `_right.png` 쌍으로 저장.

@@ -63,7 +63,7 @@
 | `battle_back_[동료영문명]_left.png` / `_right.png` | 전투 (2.5D 백뷰) | VIEW_BATTLE_BACK_PARTNER | 동료 IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK (동료별 고유 준비 자세). 접미사는 캐릭터 고개(얼굴)가 향한 방향. 한 장만 생성하고 나머지는 좌우 반전본으로 만든다. 게임은 왼쪽 슬롯에 `_right`, 오른쪽 슬롯에 `_left`를 써서 화면 안쪽을 보게 한다 (2026-12-13) |
 | `monster_[아이디].png` | 몬스터 필드 (노드별 소형 무리, 2026-12-10 변경) | VIEW_MONSTER | 몬스터 IDENTITY | 정면 중립 POSE 1종, 1:1 정사각형 구성 (궤적 표현 없음) |
 | `boss_N_phase_1~3.png` | 보스 필드 | VIEW_MONSTER | 보스 IDENTITY | 페이즈별 변화 묘사 + 노드 궤적 기반 POSE |
-| `bg_stage_N.png` | 스테이지 배경 | - | STYLE_BASE | 지역별 장면 묘사 |
+| `bg_stage_N.png` | 스테이지 배경 (화면 전체 세로 반복 스크롤) | - | STYLE_BASE | 지역별 장면 묘사 (부감 시점) |
 | `ui_icon_[이름].png` | UI 아이콘 | - (LAYER_ICON_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL | 아이콘 대상 묘사, PALETTE |
 | `ui_[panel/btn/header/gauge]_[이름].png` | UI 부품 (기획서 3.6) | - (LAYER_UI_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL, UI_MATERIAL | 부품 묘사 (9-slice 문장 또는 액자형 문장 포함), PALETTE |
 
@@ -137,8 +137,9 @@ No text, no letters, no watermark, no borders, no ground shadow, no background e
 
 ### LAYER_BG_HEAD (배경 앞부분)
 ```
-Game background illustration, vertical 9:16 composition, no characters, no text, no letters, no watermark, no borders.
+Game background illustration, vertical 9:16 composition, seamless vertical tiling texture: the top edge continues seamlessly into the bottom edge, high-angle bird's-eye view looking down at the ground below, no sky, no horizon, no characters, no text, no letters, no watermark, no borders.
 ```
+- 2026-12-16: 전투 배경을 화면 전체 세로 반복 스크롤로 쓰기로 해(기획서 3.4) 세로 반복·부감 시점·하늘/지평선 금지 문장을 추가했다.
 
 ### LAYER_BG_TAIL (배경 끝부분)
 ```
