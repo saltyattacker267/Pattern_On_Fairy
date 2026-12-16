@@ -173,9 +173,17 @@ Color palette: rose pink, deep magenta, gold, brown leather.
 ```
 Pose: drawing the recurved bow at full draw aimed to the side, winking with one eye closed, ponytail and sash ends swinging.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2)
 ```
-Pose: standing facing away from the viewer toward the enemy, drawing the recurved bow, quiver at her hip, turban-style cap with high ponytail, split kaftan hem and rose-petal wings clearly visible.
+Pose: taut mid-air archery ready stance, locked onto a distant opponent in the upper right. Torso twisted cleanly and leaning forward with back muscles compressed. Left arm extended firmly forward-right gripping a recurved composite bow lacquered deep rose with gold rose motifs and thorned vine carvings, the bow angled sharply toward the upper right. Right hand drawn back tightly near her right shoulder gripping a rose-fletched arrow nocked onto the taut bowstring, poised to loose. Knees bent and tucked lightly beneath her split kaftan while hovering in mid-air. Wings held wide and steady in a poised hovering beat. High ponytail, waist sash ends, and split kaftan panels swaying with light tension.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+A tall and slender female fairy, young adult, 7 heads tall, seen from behind. Back of her head and high ponytail are clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Long wavy rose pink hair tied in a high ponytail, wrapped at the base with a small rose turban-style cap adorned with a gold jewel and a pink feather. Four layered rose-petal shaped butterfly wings in shades of pink and deep magenta, growing from her upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing a fantasy-adapted Persian Safavid-era archer outfit seen from the back: fitted sleeveless deep rose silk kaftan bodice with a high stand collar and embroidered gold rose garden and arabesque patterns, shoulders and upper back clear around the wing roots. Gold-trimmed magenta sash tied around her waist with long flowing ends hanging down the back. Long split kaftan panels parted cleanly at the back and sides with a rose-petal scalloped hem, revealing short magenta silk shorts beneath. Carved archer's thumb ring and brown leather bracers on both forearms with an extra gold arm cuff on her left arm. Ornate gold-tooled leather quiver filled with rose-fletched arrows hanging at her left hip, and a matching gold-tooled leather bow case hanging at her right hip. Tall pointed brown leather boots above the knees with V-cut tops seen from behind.
 ```
 
 ### 3.5 카밀라 (`camilla`) - 흡혈 귀족 / 동유럽 보야르 귀족
@@ -198,9 +206,17 @@ Color palette: blood red, black, gold, ruby.
 ```
 Pose: raising the crystal goblet in an elegant toast toward the viewer with a sly smile, other hand holding the long sword lowered at her side, bat wings spread wide behind her.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2)
 ```
-Pose: standing facing away from the viewer toward the enemy, long sword in hand, tall kokoshnik headdress, long black hair, bat-like membrane wings spread wide from her shoulders clearly visible.
+Pose: poised predatory mid-air ready stance, locked onto a distant opponent in the upper right. Tall slender torso leaning slightly forward with shoulders tense and coiled. Right arm angled low and forward-right firmly gripping a long straight sword with a ruby-studded cross guard, the blade tilted upward toward the opponent. Left hand raised steady at chest height gripping a crystal goblet filled with dark red liquid. Legs hovered gracefully with one knee bent slightly higher than the other while suspended in mid-air. Huge bat-like wings spread wide and steady in a commanding hovering beat. Long straight hair and sheer chiffon hanging sleeves swaying with light tension.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+A slender, tall, pale female fairy, young adult, 7.5 heads tall, seen from behind. Back of her head and tall jeweled kokoshnik headdress are clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Long straight black hair with dark red streaks and tips flowing down her back and parting gently around the wing roots. Two large opaque dark crimson bat-like membrane wings with delicate fairy-like ribs, growing from her upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing a fantasy-adapted Eastern European boyar noblewoman outfit seen from the back: back of a tall jeweled kokoshnik headdress in black and gold set with rubies and hanging garnet bead strands resting on her head. Off-the-shoulder dark blood red silk mini dress with a fitted gold-embroidered brocade corset back and black sable fur trim along the lower shoulder neckline, upper back clear around the wing roots. Short red puffed sleeves under the fur trim with detached long hanging sleeves of sheer black chiffon draped from the elbows. Short layered high-low skirt parted gently by her stance with a black lace underlayer and scalloped hem. Crimson painted nails. Black thigh-high stockings with red ribbon garters and garter straps, and black heeled ankle boots with gold trim seen from behind.
 ```
 
 ### 3.6 카탈리나 (`catalina`) - 바람 항해사 / 대항해시대 스페인 갈레온 항해사
@@ -223,9 +239,17 @@ Color palette: sky blue, navy, polished steel, brass, brown leather.
 ```
 Pose: dashing forward through the air leaning into the wind, pointing ahead with her finger, holding the brass spyglass and the astrolabe on its chain in the other hand, long scarf streaming behind her.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2)
 ```
-Pose: hovering facing away from the viewer toward the enemy, spyglass raised in one hand, plumed morion helmet, long striped scarf streaming and long narrow dragonfly wings clearly visible.
+Pose: agile forward-leaning mid-air ready stance, locked onto a distant opponent in the upper right. Slim body pitched eagerly forward into the breeze with shoulders squared and tense. Right hand raised high near her helmet gripping a brass spyglass aimed steadily toward the distant opponent in the upper right. Left hand held out at her side gripping a brass astrolabe hanging from a fine chain. Knees bent and tucked lightly beneath her while hovering in mid-air. Long narrow wings held wide and steady in a brisk hovering beat. Very long striped scarf trailing back cleanly with taut wind tension.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+A slim and agile female fairy, young adult, 6.5 heads tall, seen from behind. Back of her polished steel morion helmet with a curved crest and sky blue plume is clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Short tousled sky blue hair peeking out at the nape beneath the helmet rim. Four long and narrow swift-shaped dragonfly wings, very pale sky blue tinted and translucent, with fine geometric pale blue filigree veins, growing from her upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing a fantasy-adapted 16th-century Spanish galleon navigator outfit seen from the back: back of a small pale sky blue tinted pleated ruff collar above a cropped fitted sky blue doublet with a brown leather laced corset jerkin across her waist and back, upper back clear around the wing roots. Long slashed puffed sleeves showing navy lining and frilled cuffs. Very long flowing scarf in sky blue and navy stripes knotted around her neck and streaming outward to both sides. Short navy puffed trunk hose shorts with sky blue slashes. Sky blue thigh-high stockings and folded-top light brown leather boots seen from behind.
 ```
 
 ### 3.7 아이아스 (`aias`) - 성기사 / 고대 그리스 호플리트
@@ -248,9 +272,17 @@ Color palette: steel grey, dark blue, brass, gold.
 ```
 Pose: standing relaxed and confident facing the viewer, the huge round shield held at his side on one arm, the long spear held low and diagonal in the other hand, gentle smile.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2, VIEW_BATTLE_BACK_PARTNER의 her는 his로 교체)
 ```
-Pose: standing firm facing away from the viewer toward the enemy, huge round shield raised on his arm, spear in the other hand, front-to-back crested Corinthian helmet with long dark ash brown hair flowing down his back, pteruges skirt and beetle elytra wings clearly visible.
+Pose: heavy braced mid-air phalanx guard stance, locked onto a distant opponent in the upper right. Massive broad torso leaning forward with shoulders squared and back muscles coiled. Left arm braced firmly forward-left holding a huge round hoplon shield in polished steel with a raised brass rim and embossed gold fairy crest angled defensively toward the upper right. Right arm raised and cocked back at shoulder height firmly gripping a long spear with a leaf-shaped steel tip and pointed steel butt spike, the spearhead aimed sharply toward the opponent. Legs braced wide with knees bent solidly while hovering in mid-air. Beetle elytra shells parted wide with smoke grey membrane wings humming steadily beneath. Long hair and layered leather pteruges strips hanging steady with heavy tension.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+A very tall, broad-shouldered and muscular male fairy, young man in his late twenties, 8 heads tall, seen from behind. Back of his polished steel Corinthian helmet topped with a tall dark blue horsehair crest running front to back is clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Long flowing dark ash brown hair falling from beneath the back of his helmet down past his shoulders and parting around the wing roots. A pair of hard dark steel blue beetle elytra shells, partially open, with smaller smoke grey membrane wings beneath, growing from his upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing ancient Greek hoplite armor seen from the back: back plate of a polished steel muscled cuirass with brass trim over a dark blue linen chiton, upper back contoured around the beetle wing roots. Dark blue cloth wrap and steel bracer on his right arm. Layered skirt of dark blue leather pteruges strips hanging from his waist to his knees, parted cleanly by his braced stance. Polished steel greaves on his shins and leather sandals seen from behind.
 ```
 
 ### 3.8 에이린 (`eirin`) - 치유 사제 / 켈트 드루이드
@@ -273,9 +305,17 @@ Color palette: forest green, mint green, sage, bronze, gold, brown leather.
 ```
 Pose: holding the oak staff forward with a gentle smile, other hand offering a small potion bottle toward the viewer.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2)
 ```
-Pose: standing facing away from the viewer toward the enemy, oak staff held upright, mistletoe crown with short sage green veil, long braid, herb satchel and green leaf wings clearly visible.
+Pose: calm focused mid-air casting ready stance, locked onto a distant opponent in the upper right. Slender torso leaning slightly forward with poised stillness. Right hand firmly gripping a gnarled oak staff with a hooked curling top sprouting green leaves and hanging mistletoe, the staff angled upright and slightly forward toward the upper right. Left hand raised near shoulder height carefully gripping a small glass potion bottle filled with green herbal tonic. Knees gently bent beneath her layered leaf skirt while hovering in mid-air. Green leaf wings spread wide and steady in a smooth hovering beat. Long braid, short sage veil, and sheer chiffon sleeves swaying gently.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성. 컷인 기록 반영: 땋은 머리가 등 중앙으로 내려오도록 명시)
+```
+A slender and poised female fairy, young adult, 7 heads tall, seen from behind. Back of her head topped with a crown of mistletoe with pale green berries and oak leaves is clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Long thick leaf green hair woven into a single long braid hanging straight down the center of her back. Four green leaf-insect wings with detailed leaf vein patterns, growing from her upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing a fantasy-adapted Celtic druid priestess outfit seen from the back: short sheer sage green veil hanging softly from the back of her mistletoe crown down to her upper neck, shoulders and upper back clear around the wing roots. Fitted sleeveless deep forest green silk dress with woven gold Celtic knotwork borders along the back seams. Sheer sage green chiffon sleeves draped loosely from gold upper arm bands. Mint green woven belt around her waist with a small golden sickle tucked at the back and a brown leather herb satchel holding small glass potion bottles hanging at her hip. Knee-length skirt with a layered leaf-shaped hem and split overskirt panel. Brown leather sandals laced up to the knees seen from behind.
 ```
 
 ### 3.9 셰헤라자드 (`scheherazade`) - 음유시인(무희) / 아랍 무희
@@ -298,9 +338,17 @@ Color palette: jade green, gold, deep teal.
 ```
 Pose: twirling mid-spin in the air toward the viewer, both arms raised snapping the tiny finger cymbals between thumb and middle finger, silk dance scarf and hip scarf coins swirling around her, big grin.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2)
 ```
-Pose: hovering facing away from the viewer toward the enemy, arms raised with finger cymbals, coin headband veil, coin hip scarf, harem pants and lacewing wings clearly visible.
+Pose: coiled agile mid-air dancer ready stance, locked onto a distant opponent in the upper right. Lithe torso arched slightly forward and twisted with coiled energy. Both arms raised gracefully to shoulder height, thumbs and middle fingers poised to snap tiny coin-sized gold finger cymbals (zills) strapped to her fingers, with both ends of a long jade green silk dance scarf wrapped around her wrists curving behind her in taut arcs. Knees bent and tucked tightly while hovering lightly in mid-air. Pale jade lacewing wings held wide and steady in a brisk hovering beat. Short veil, silk dance scarf, and gold hip-scarf coins swaying with crisp poised tension.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+A lively slender female fairy, young adult, 6 heads tall, seen from behind. Back of her head with a jade green bob haircut and gold coin headband is clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Four pale jade tinted lacewing wings with angular gold geometric vein patterns, growing from her upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing a fantasy-adapted Arabian dancer outfit seen from the back: short semi-opaque jade green silk veil attached to the back of her gold coin headband hanging down just behind her bob hair, leaving her neck, shoulders, and upper back clear around the wing roots. Short-sleeved gold-trimmed jade green bolero jacket over a jade green crop top with gold arabesque embroidery and a row of small dangling gold coins, bare lower back and waist visible below. Jade green hip scarf belt knotted at the side with a gold tassel and lined with rows of small gold coins. Flowing semi-sheer jade green chiffon harem pants with side slits gathered at the ankles. Wide gold wrist cuffs, gold anklets with tiny bells, and soft pointed gold slippers seen from behind.
 ```
 
 ### 3.10 알렉세이 (`aleksei`) - 빙결 마법사 / 제정 러시아 궁정 마법사
@@ -323,9 +371,17 @@ Color palette: ice blue, dark navy, silver, pale cyan.
 ```
 Pose: standing holding the ice crystal staff diagonally in one hand, the other hand raised with fingers spread casting a spell, calm and focused.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2, VIEW_BATTLE_BACK_PARTNER의 her는 his로 교체)
 ```
-Pose: standing facing away from the viewer toward the enemy, ice crystal staff raised, tall fur hat, long greatcoat skirts and snowflake-patterned moth wings clearly visible.
+Pose: composed taut mid-air spell-casting ready stance, locked onto a distant opponent in the upper right. Slender torso upright with a sharp disciplined forward lean. Right hand firmly gripping a tall staff made entirely of pale blue ice crystal topped with a sharp crystal cluster, the staff angled diagonally forward toward the opponent in the upper right. Left hand raised steadily at chest-to-shoulder height to his left with gloved fingers splayed and tense, ready to channel frost magic. Legs poised cleanly with one knee slightly bent beneath the parted greatcoat vent while hovering in mid-air. Snowflake-patterned moth wings spread wide and steady in a calm hovering beat. Greatcoat skirts and navy sash ends swaying with controlled stillness.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+A cool slender male fairy, young man in his early twenties, 7 heads tall, seen from behind. Back of his tall cylindrical dark navy fur hat is clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Messy frosty pale blue hair peeking out at the nape beneath the fur hat. Four rounded moth wings with snowflake crystal patterns, pale ice blue tinted, growing from his upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing an Imperial Russian court mage outfit seen from the back: back of a long fitted ice blue greatcoat with a high stand collar, wide dark navy fur collar neatly framing the neck while leaving his upper back clear around the wing roots, silver piping along the back seams, silver snowflake and vine embroidery along the lower hem, and dark navy fur-trimmed cuffs and hem. Dark navy sash belt knotted at the side with hanging ends. Long greatcoat skirts parted cleanly down the center back vent, revealing dark navy trousers tucked into tall polished black boots seen from behind. Dark navy gloves on both hands.
 ```
 
 ### 3.11 다온 (`daon`) - 프리즘 정령술사 / 한국 한복 선녀
@@ -348,9 +404,17 @@ Color palette: lavender blue, saekdong rainbow stripes, iridescent rainbow accen
 ```
 Pose: floating with both arms open gracefully, guiding the prism crystals floating on both sides of her, eyes gently closed, hair, saekdong sleeves, otgoreum ribbon and silk ribbon flowing softly.
 ```
-**POSE_BATTLE_BACK**
+**POSE_BATTLE_BACK** (2026-12-16 5블록 구조 Block 2)
 ```
-Pose: floating facing away from the viewer toward the enemy, arms spread with prism crystals floating on both sides of her, very long lavender hair with gold hwagwan crown, saekdong sleeves, full chima skirt, floating silk ribbon and large morpho wings clearly visible.
+Pose: serene poised mid-air resonance ready stance, locked onto a distant opponent in the upper right. Graceful torso hovering upright with a gentle forward inclination. Both arms lifted smoothly outward and slightly forward with open palms guiding several small faceted pale iridescent prism crystals hovering cleanly in balanced arcs on both sides of her. Knees relaxed and lightly bent inside her flowing chima skirt while suspended in mid-air. Large morpho butterfly wings spread wide and steady in a graceful hovering beat. Very long pastel lavender hair, wide saekdong sleeves, and floating iridescent silk ribbon drifting with calm poised tension.
+```
+**IDENTITY_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+A graceful slender female fairy, young adult, 7 heads tall, seen from behind. Back of her head crowned with an ornate gold hwagwan crown of gold flowers and several gold tteoljam trembling hairpins fanning out on both sides is clearly visible, head pointing toward the upper right. Long pointed elf ear tips poking out. Very long flowing pastel lavender hair with iridescent highlights cascading straight down her back and parting gently around the wing roots. Four large morpho butterfly wings with an iridescent blue sheen shifting into rainbow hues at the edges, dark violet wing borders, and small swallowtail-like tails on the lower wings, growing from her upper back between the shoulder blades.
+```
+**OUTFIT_BACK** (전투 백뷰 전용, 2026-12-16 작성)
+```
+Wearing a fantasy-adapted Korean hanbok celestial maiden (seonnyeo) outfit seen from the back: short off-the-shoulder lavender blue jeogori jacket leaving her shoulders and upper back clear around the wing roots, wide saekdong rainbow-striped sleeves ending in gold-patterned cuff bands and gold-stamped geumbak patterns. Soft rainbow gradient sash wrapped around the high waist, with a norigae tassel ornament featuring a jade piece and a small butterfly charm hanging at her waist. High-waisted chima skirt flowing long at the back in soft gradient rainbow hues with a sheer lavender chiffon overlayer, parted gently at the bottom to reveal soft violet embroidered kkotsin flower shoes seen from behind. Long iridescent lavender silk ribbon draped over her forearms and arching around her body below her shoulders.
 ```
 
 ---

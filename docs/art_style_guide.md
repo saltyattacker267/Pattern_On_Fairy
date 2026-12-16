@@ -1,7 +1,8 @@
 # 패턴 온 페어리 - 아트 스타일 가이드 (Asset Prompt Guide)
 
-`asset_bridge.py`로 에셋을 생성할 때 사용하는 프롬프트 블록 모음이다.
-실행 규칙(순차 실행, 명령어 형식 등)은 `CLAUDE.md`의 Asset Bridge Protocol을 따르고, 이 문서는 프롬프트에 들어갈 **내용(데이터)** 만 관리한다.
+에셋을 생성할 때 사용하는 프롬프트 블록 모음이다.
+생성 경로는 두 가지다 (2026-12-16 투트랙): **트랙 A** `asset_bridge.py`(Claude Code가 프롬프트 전달, 사용자가 Gemini 웹에서 생성·다운로드, 스크립트가 배경 제거) / **트랙 B** Antigravity(직접 생성, 배경 제거 후 `assets/`에 저장). 두 트랙 모두 이 문서의 블록과 규칙, `docs/art_prompts/`의 캐릭터 시트와 체크리스트를 똑같이 따른다.
+실행 규칙(트랙 구분, 순차 실행, 명령어 형식 등)은 `CLAUDE.md`의 Asset Bridge Protocol을 따르고, 이 문서는 프롬프트에 들어갈 **내용(데이터)** 만 관리한다. 문서 안의 `asset_bridge.py`, `--rembg` 표기는 트랙 B에서는 "배경 제거(누끼) 처리"로 읽는다.
 
 ---
 
@@ -35,10 +36,22 @@
 
 ### 1.2.1 UI 아이콘 (`--rembg` 사용, 2026-12-13 추가)
 ```
-[LAYER_ICON_HEAD] + [아이콘 대상 묘사] + [PALETTE] + [STYLE_BASE] + [LAYER_SPRITE_TAIL]
+[LAYER_ICON_HEAD] + [아이콘 대상 묘사] + [PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]
 ```
 - 블록 원문은 `docs/art_prompts/ui.md`에 있다.
 - **예외 (2026-12-13 사용자 결정):** 아티팩트 아이콘은 이미지를 생성하지 않고 코드로 그린 단순 SVG 아이콘(`js/ui/ArtifactIcons.js`)을 쓴다. 다른 에셋 생성 작업이 많아 우선순위를 낮춘 것으로, 등급은 아이콘 색으로 구분한다. 임의 대체재 금지 규칙(CLAUDE.md)의 사용자 승인 예외이며, 다른 에셋에는 적용하지 않는다.
+
+### 1.2.2 UI 부품 (`--rembg` 사용, 2026-12-16 추가)
+```
+[LAYER_UI_HEAD] + [부품 묘사] + [UI_MATERIAL] + [PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]
+```
+- 대상: 패널, 버튼, 게이지 틀/채움, 헤더 띠 등 화면 틀을 이루는 그래픽 (기획서 3.6 그래픽 UI 원칙).
+- 블록 원문과 부품 목록·체크리스트는 `docs/art_prompts/ui.md`에 있다.
+- 늘어나는 부품(9-slice)은 부품 묘사에 "가운데는 비우고 장식은 네 모서리에만, 모서리 사이 변은 장식 없는 곧은 선"을 넣는다. 변에 무늬가 있으면 늘릴 때 깨진다.
+- 액자형 프레임(가운데가 투명하게 뚫린 부품: 동료 패널 틀, 게이지 틀)은 9-slice 문장 대신 액자형 문장(ui.md 1장)을 넣는다. "empty center"만 쓰면 가운데가 불투명한 빈 면으로 생성될 수 있다. 가운데를 흰 배경 그대로 두어 배경 제거 때 함께 지워지게 한다.
+- 아이콘과 UI 부품은 `STYLE_BASE` 대신 `STYLE_BASE_UI`를 쓴다 (몸·날개·얼굴 구절이 들어가 장식이 섞이는 것 방지).
+- 글자, 숫자, 기호를 이미지에 넣지 않는다 (코드로 출력). 예외: HOME, 일시정지 원형 버튼은 기호를 그림에 포함한다 (2026-12-16 사용자 결정, 기획서 3.6).
+- 모든 UI 부품에 `docs/art_prompts/ui.md`의 `UI_MATERIAL` 공통 블록(재질·색감)을 넣는다.
 
 ### 1.3 블록 교체 규칙
 | 에셋 | 용도 | VIEW | 고정 블록 | 교체 블록 |
@@ -51,6 +64,8 @@
 | `monster_[아이디].png` | 몬스터 필드 (노드별 소형 무리, 2026-12-10 변경) | VIEW_MONSTER | 몬스터 IDENTITY | 정면 중립 POSE 1종, 1:1 정사각형 구성 (궤적 표현 없음) |
 | `boss_N_phase_1~3.png` | 보스 필드 | VIEW_MONSTER | 보스 IDENTITY | 페이즈별 변화 묘사 + 노드 궤적 기반 POSE |
 | `bg_stage_N.png` | 스테이지 배경 | - | STYLE_BASE | 지역별 장면 묘사 |
+| `ui_icon_[이름].png` | UI 아이콘 | - (LAYER_ICON_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL | 아이콘 대상 묘사, PALETTE |
+| `ui_[panel/btn/header/gauge]_[이름].png` | UI 부품 (기획서 3.6) | - (LAYER_UI_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL, UI_MATERIAL | 부품 묘사 (9-slice 문장 또는 액자형 문장 포함), PALETTE |
 
 블록 원문은 `docs/art_prompts/`의 캐릭터 시트에 있다 (3장 참조).
 
@@ -63,6 +78,12 @@
 Art style: bold, thick, dark comic ink outlines with sharp chiseled edges on the body, clothing, props and wings (American cartoon inspired dynamic linework), but thin, soft, delicate lineart on the face for a gentler expression, combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows on the body and clothing, pronounced volumetric three-dimensional shading.
 ```
 - 2026-11-04: 기준 이미지 `fairy_base.png` v4 생성 프롬프트의 STYLE을 일반화하여 반영 (얼굴 선 약화, 몸 그림자·입체감 강화). 배경 제거 시 바닥 그림자 잔상을 막기 위해 `cast shadows`는 제외했다.
+
+### STYLE_BASE_UI (UI 아이콘·부품 전용 화풍, 2026-12-16 추가)
+```
+Art style: bold, thick, dark comic ink outlines with sharp chiseled edges (American cartoon inspired dynamic linework), combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows, pronounced volumetric three-dimensional shading.
+```
+- STYLE_BASE에서 `on the body, clothing, props and wings`, 얼굴 선 구절, `on the body and clothing`을 뺀 것이다. 화풍은 같게 유지하면서 UI 부품에 날개나 얼굴 장식이 섞이지 않게 한다 (백뷰에서 STYLE_BASE_BACK을 분리한 것과 같은 이유).
 
 ### STYLE_BASE_BACK (전투 백뷰 전용 화풍, 2026-11-12 추가)
 ```
@@ -136,7 +157,7 @@ Subtle canvas and aged paper grain texture.
 | `docs/art_prompts/partners.md` | 동료 페어리 11인 (컷인, 전투 백뷰) | `assets/characters/partners/` |
 | `docs/art_prompts/monsters.md` | 스테이지 몬스터 15종 (폼별) | `assets/monsters/` |
 | `docs/art_prompts/bosses.md` | 스테이지 보스 5종 (페이즈별) + 스테이지 배경 | `assets/bosses/`, `assets/backgrounds/` |
-| `docs/art_prompts/ui.md` | UI 아이콘 (장비 부위 등) | `assets/ui/` |
+| `docs/art_prompts/ui.md` | UI 아이콘, UI 부품 (패널, 버튼, 게이지 등) | `assets/ui/` |
 | - | 테스트 생성물 | `assets/test/` |
 
 에셋을 확정하면 해당 시트의 체크리스트 상태를 갱신하고, 채택된 이미지를 만든 최종 프롬프트 전문을 기록한다.
@@ -190,6 +211,9 @@ Subtle canvas and aged paper grain texture.
      - [ ] LAYER_BACK_TAIL 외에 `no`, `not`, `without`이 없는가?
      - [ ] 머리카락·천·날개의 흔들림 정도가 자세의 긴장 상태와 일치하는가? (정지된 긴장 = 가벼운 흔들림, 격렬한 휘날림은 이미 움직이는 동작으로 읽힘)
      - [ ] `face`, `eyes`, `smile` 등 얼굴 관련 단어가 없는가? (1.1.1)
+13. **기획에 없는 획일적 공통 요소 금지 및 개체별 공허 표현 (2026-12-16 갱신):** 몬스터·보스 프롬프트에 모든 개체에 똑같이 붙이는 획일적 공통 도장(동일한 눈 색 지정 `golden-amber eyes`, 전 개체 공통 가슴 균열·별가루 `void crack`/`tiny pale violet specks` 등)을 넣지 않는다.
+   - 세계관("공허에 물든 몬스터")의 표현은 전체를 보라색으로 덮지 않고, 각 개체의 고유 특징(소재·무기·소품·신체 일부)에 어울리는 **국소적이고 서로 다른 공허 침식 포인트**로만 자연스럽게 녹여낸다.
+   - 눈 색은 개체별 특성에 맡기며 임의로 통일하지 않는다. 보스의 경우 기획 표에 명시된 고유 설정(골렘 타이탄의 가슴 공허 균열, 스파이더 퀸의 공허 알, 키메라의 공허 촉매 연금 심장, 오버로드의 공허 핵)을 그대로 따른다.
 
 ---
 
