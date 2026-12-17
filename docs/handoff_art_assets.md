@@ -1,4 +1,4 @@
-# 그래픽 에셋 작업 인계서 (2026-12-16)
+# 그래픽 에셋 작업 인계서 (2026-12-17 갱신)
 
 > 다른 PC(메인 작업 PC) 또는 다음 세션에서 Claude Code / Antigravity 어느 쪽으로든 작업을 바로 이어서 진행하기 위한 현황 기록입니다.
 > 모든 에셋 규격과 개별 체크리스트의 정본은 `docs/art_style_guide.md`와 `docs/art_prompts/*.md`입니다.
@@ -7,9 +7,12 @@
 
 ## 1. 작업 중단 시점 및 사유
 
-- **중단 시각:** 2026-12-16 22:38
-- **직전 진행 작업:** 트랙 B(Antigravity)로 5스테이지 몬스터 3종(`page_imp`, `void_wraith`, `void_bug`) + 1~4스테이지 재생성 대상 10종 중 9종(`moss_pebble`~`lab_rat`, `shadow_mantis` 제외) 생성·배경 제거·교체 완료
-- **중단 사유:** Antigravity 이미지 생성 모델 할당량 소진 (`HTTP 429 RESOURCE_EXHAUSTED`, 약 3시간 52분 후인 2026-12-17 02:31 KST경 리셋 예정). 몬스터 15종 중 `shadow_mantis` 1종만 재생성 미완료.
+- **중단 시각:** 2026-12-17 09:17
+- **직전 진행 작업:** 트랙 B(Antigravity)로 총 12장 생성·후처리 완료
+  - 몬스터 잔여 1종: `monster_shadow_mantis.png` 재생성·배경 제거 완료 → **몬스터 15종 전체 완료(검수 대기)**
+  - 스테이지 배경 5종: `bg_stage_1~5.png` 부감 9:16 생성 + 세로 반복 이음매 후처리(16% 겹침 최소 오차 경계 컷 + 2밴드 블렌딩, H/2 롤링 검수) 완료 → **배경 5종 전체 완료(검수 대기)**
+  - 스테이지 보스 6장: 1~5스테이지 보스 P1 전체(`boss_1~5_phase_1.png`) + 2스테이지 보스 P2(`boss_2_phase_2.png`) 생성·배경 제거 완료
+- **중단 사유:** Antigravity 이미지 생성 모델 할당량 소진 (`HTTP 429 RESOURCE_EXHAUSTED`, 약 4시간 51분 후인 **2026-12-17 14:08 KST경** 리셋 예정). 보스 15장 중 P2/P3 9장 미생성.
 
 ---
 
@@ -48,12 +51,12 @@
 
 | 분류 | 시트 문서 | 확정 | 테스트(검수 대기) | 폐기 예정(재생성) | 미생성 | 비고 |
 |---|---|---|---|---|---|---|
-| 몬스터 15종 | `docs/art_prompts/monsters.md` | 0 | 14 (`shadow_mantis` 제외 전체) | 1 (`shadow_mantis`) | 0 | 15종 프롬프트 완료, 14종 생성 완료 |
+| 몬스터 15종 | `docs/art_prompts/monsters.md` | 0 | 15 (전체) | 0 | 0 | 15종 전체 생성 완료 (검수 대기) |
 | UI 1단계 (공통) | `docs/art_prompts/ui.md` | 0 | 12 (전체) | 0 | 0 | 검수·확정 후 코드 반영 가능 |
 | UI 2단계 (아웃게임) | `docs/art_prompts/ui.md` | 0 | 0 | 0 | 7 | 프롬프트 미작성 (`UI_MATERIAL` 유지) |
 | UI 3단계 (전투 HUD) | `docs/art_prompts/ui.md` | 0 | 0 | 0 | 9 (6항목) | 프롬프트 미작성 (`UI_MATERIAL` 유지) |
-| 스테이지 배경 | `docs/art_prompts/bosses.md` | 0 | 0 | 0 | 5 | 프롬프트 완료 (9:16, `--rembg` 미사용) |
-| 스테이지 보스 | `docs/art_prompts/bosses.md` | 0 | 0 | 0 | 15 (5종 × P1~P3) | 프롬프트 완료 (P2/P3은 P1 첨부) |
+| 스테이지 배경 | `docs/art_prompts/bosses.md` | 0 | 5 (전체) | 0 | 0 | 부감 세로 반복 후처리·롤링 검수 완료 |
+| 스테이지 보스 | `docs/art_prompts/bosses.md` | 0 | 6 (P1 5종 + `boss_2_phase_2`) | 0 | 9 (P2 4종 + P3 5종) | P1 전체 완료, 잔여 P2/P3는 P1 첨부 |
 | 동료 컷인 | `docs/art_prompts/partners.md` | 11 | 0 | 0 | 0 | 완료 |
 | 동료 전투 백뷰 | `docs/art_prompts/partners.md` | 3 (카스미·에이다·비요른) | 0 | 0 | 8 (록사나~다온) | 프롬프트 완료 (첨부 없음 5블록 + 좌우 반전본) |
 
@@ -64,12 +67,11 @@
 이어서 작업할 때는 아래 순서대로 진행하면 됩니다. (사용자가 트랙 A/B 중 사용할 경로를 지정)
 
 1. ~~**5스테이지 미생성 몬스터 3종 생성**~~ — **완료 (2026-12-16 22:34)**
-2. **몬스터 3스테이지 잔여 1종 재생성 (파일 덮어쓰기 교체)** — *(직전 중단 지점)*
-   - `monster_shadow_mantis.png` 1종만 남음 (`docs/art_prompts/monsters.md` 수정 프롬프트 + `fairy_base.png` 화풍 참고 첨부, 1:1 정사각형, 흰 배경 생성 후 배경 제거, 저장 후 `monsters.md` 체크리스트 갱신).
+2. ~~**몬스터 3스테이지 잔여 1종(`shadow_mantis`) 재생성**~~ — **완료 (2026-12-17 09:08)**
    - 참고: `monster_bog_jumper.png`는 1차 생성본으로 저장됨(추후 일괄 플레이 테스트 시 뒷다리 주변 미세 잔상·복부 문양 검수 대상).
-3. **보스 5종(15장) + 배경 5종 생성** (`docs/art_prompts/bosses.md`)
-   - 배경(`bg_stage_1~5.png`): 9:16, `--rembg` 미사용 (워터마크 확인 필요). 2026-12-16 세로 반복 스크롤용 부감 시점으로 프롬프트 교체, 생성 후 위아래 끝 이음매 확인 (`bosses.md` 3장).
-   - 보스(`boss_N_phase_1~3.png`): P1은 `fairy_base.png` 첨부, P2·P3은 P1 이미지(`boss_N_phase_1.png`) 첨부.
+3. **보스 잔여 9장 생성** (`docs/art_prompts/bosses.md`) — *(직전 중단 지점, 배경 5종·보스 P1 5종·`boss_2_phase_2` 완료)*
+   - 미생성 9장: `boss_1_phase_2`, `boss_1_phase_3`, `boss_2_phase_3`, `boss_3_phase_2`, `boss_3_phase_3`, `boss_4_phase_2`, `boss_4_phase_3`, `boss_5_phase_2`, `boss_5_phase_3`
+   - 모두 해당 보스의 P1 이미지(`boss_N_phase_1.png`) 첨부 + 성장 지시문, 1:1 정사각형, 흰 배경 생성 후 배경 제거.
 4. **동료 백뷰 8인 생성** (`docs/art_prompts/partners.md`)
    - 첨부 없이 5블록 텍스트 전용 생성 후, 좌우 반전본과 함께 `_left.png` / `_right.png` 쌍으로 저장.
 5. **UI 2단계(7종) · 3단계(9장) 프롬프트 작성 및 생성** (`docs/art_prompts/ui.md`)
