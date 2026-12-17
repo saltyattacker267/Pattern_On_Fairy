@@ -1,8 +1,8 @@
 # 스테이지 보스 5종 및 배경 - 캐릭터 시트
 
 - 보스 저장 폴더: `assets/bosses/` (파일 규격: `boss_[스테이지]_phase_[1~3].png`, 페이즈당 1폼)
-- 배경 저장 폴더: `assets/backgrounds/` (파일 규격: `bg_stage_[스테이지].png`)
-- 보스 시점: `VIEW_MONSTER` / 배경: 가이드 1.2 배경 조합
+- 배경 저장 폴더: `assets/backgrounds/` (파일 규격: `bg_stage_[스테이지]_sky.png`, `bg_stage_[스테이지]_ground.png`, `bg_prop_[스테이지]_[이름].png`, 2026-12-17 변경)
+- 보스 시점: `VIEW_MONSTER` / 배경: 가이드 1.2 배경 조합 (3D 백뷰 원근 3분할)
 - 공통 블록 및 작업 규칙은 `docs/art_style_guide.md`, 궤적/기믹/연출 규칙은 기획서 3.5 및 6장을 따른다.
 - 보스별 IDENTITY / PALETTE 영문 블록은 생성 착수 시 작성한다.
 - 노드 번호는 숫자패드 배치(윗줄 `7 8 9`, 가운데 `4 5 6`, 아랫줄 `1 2 3`)를 따른다 (2026-12-10 변경, 기획서 상단 참조).
@@ -42,37 +42,135 @@
 
 ---
 
-## 3. 스테이지 배경 프롬프트 블록 (`assets/backgrounds/bg_stage_N.png`)
+## 3. 스테이지 배경 프롬프트 블록 (2026-12-17 변경: 3D 백뷰 원근 3분할)
 
-- 조합: `[LAYER_BG_HEAD] + [SCENE] + [STYLE_BASE] + [LAYER_BG_TAIL]` (`--rembg` 미사용, 세로 9:16)
-- 용도 (2026-12-16 사용자 결정, 기획서 3.4): 전투 화면 전체에 깔고 위에서 아래로 반복 스크롤한다. 그래서 위아래 끝이 이어지는 **세로 반복 이미지**여야 한다.
-- 시점: 하늘과 지평선이 없는 높은 부감 시점(날아가며 아래 지형을 내려다봄). 정면 시점이나 위쪽에 하늘·빈터를 둔 액자형 구도는 위아래를 이으면 하늘과 땅이 맞닿아 쓰지 않는다 (2026-12-16 이전 블록 폐기).
-- 구성: 지형 요소는 위아래 방향으로 고르게 흩어 놓고, 큰 단일 대상(건물 한 채, 큰 원형 문양 하나 등)이 위아래 끝에 걸리지 않게 한다. 장식은 좌우 가장자리에 두고 가운데 세로 띠는 어둡고 차분하게 비워 몬스터·룬 노드 시인성을 지킨다. 구역별 어둡기는 게임에서 가독성 막으로 따로 덮는다.
-- 생성 후 위아래 끝 이음매를 확인하고, 이어지지 않으면 위아래 끝을 섞는 후처리를 한다 (2026-12-17 확정 방식: 위아래 16% 겹침 구간에서 최소 오차 경계 컷(Image Quilting DP) + 2밴드 라플라시안 블렌딩 후 H/2 롤링 검수).
+- 용도 (2026-12-17 사용자 결정, 기획서 3.4): 전투 화면 전체에 까는 3D 백뷰 원근 배경. 카메라가 요정 뒤에서 앞을 보고, 지형이 지평선 쪽에서 화면 아래쪽으로 다가온다. 스테이지마다 아래 세 가지를 만든다.
+  - 하늘·지평선 `bg_stage_N_sky.png`: `[LAYER_BG_SKY_HEAD] + [SKY] + [STYLE_BASE_UI] + [LAYER_BG_TAIL]`, 가로 16:9, `--rembg` 미사용. 고정 레이어.
+  - 원근 바닥 `bg_stage_N_ground.png`: `[LAYER_BG_GROUND_HEAD] + [GROUND] + [STYLE_BASE_UI] + [LAYER_BG_TAIL]`, 1:1, `--rembg` 미사용. 위아래·좌우가 모두 이어지는 반복 이미지.
+  - 양옆 장식 `bg_prop_N_[이름].png` 3종: `[LAYER_PROP_HEAD] + [PROP] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]`, 세로 3:4, `--rembg` 사용. 좌우 반전본은 게임에서 뒤집어 쓰므로 따로 저장하지 않는다.
+- 블록 원문과 작성 원칙(바닥에 세워진 물체 금지, 부정문 명사 금지, 이음매·대칭 확인)은 `docs/art_style_guide.md` 1.2와 2장을 따른다.
+- 바닥은 가운데에 몬스터·룬 노드가 올라가므로 어둡고 차분한 색으로 하고, 반듯한 바둑판 줄눈처럼 3×3 노드와 헷갈리는 규칙적인 격자를 피한다.
+- 하늘의 아래쪽 안개 색과 바닥의 색조를 맞춰 지평선에서 자연스럽게 이어지게 한다.
+- 2026-12-16 부감 세로 반복 1장 블록(`bg_stage_N.png`)은 폐기했다. 생성본 5장은 새 에셋이 확정되면 삭제한다.
 
-### 3.1 1스테이지 배경 (`bg_stage_1.png`) - 이끼 덮인 고성 정원
+### 3.1 1스테이지 - 이끼 덮인 고성 정원
+
+**SKY (`bg_stage_1_sky.png`)**
 ```
-An ancient overgrown fairy fortress garden at twilight seen from high above while flying forward: crumbling moss-draped granite wall tops, broken archway ruins and carved pillar stumps running along the left and right edges, thick emerald ivy vines and wild clover spilling over cracked flagstone paths, a long dark mossy flagstone courtyard running down the calm center, patches of misty dusk-indigo shadow and faint mossy teal light, small wisps of violet void haze creeping between the stones.
+Scene: an ancient overgrown fairy fortress garden at twilight stretching toward the horizon, distant silhouettes of crumbling moss-draped granite towers and broken archways on the far horizon, a deep misty dusk-indigo sky with faint mossy teal light near the horizon, small wisps of violet void haze drifting far away, the low fog below the horizon in dark mossy teal-grey.
+```
+**GROUND (`bg_stage_1_ground.png`)**
+```
+Ground: dark weathered granite flagstones of irregular sizes and shapes with mossy cracks between them, patches of emerald moss, wild clover and creeping ivy tendrils, scattered small fallen pebbles and leaves, a few faint wisps of violet void haze seeping from thin cracks, muted dusk-indigo and dark mossy green tones.
+```
+**PROP**
+- `bg_prop_1_pillar.png`
+```
+Object: a tall crumbling carved granite garden pillar with a broken top, wrapped in thick emerald ivy vines and patches of moss, dark weathered grey stone with dusk-indigo shadows.
+```
+- `bg_prop_1_arch.png`
+```
+Object: a ruined fragment of a moss-draped granite fortress archway, one standing side with half of the broken arch curving overhead, ivy hanging from the stones, dark weathered grey stone with dusk-indigo shadows.
+```
+- `bg_prop_1_oak.png`
+```
+Object: a gnarled ancient oak tree with a twisted trunk and a dense dark emerald leaf canopy, moss on the bark, thick roots spreading at the base.
 ```
 
-### 3.2 2스테이지 배경 (`bg_stage_2.png`) - 뇌운의 절벽 섬
+### 3.2 2스테이지 - 뇌운의 절벽 섬
+
+**SKY (`bg_stage_2_sky.png`)**
 ```
-A floating thundercloud cliff island seen from high above while flying forward: jagged dark slate-rock cliff edges and weathered stone watchtower ruins running along the left and right edges, windswept dark cliff grass clinging to the rocks, a deep chasm of brooding storm-indigo and slate-grey thunderclouds filling the calm center far below, distant muted golden forked lightning flickering deep inside the cloud banks.
+Scene: a vast sea of brooding storm clouds stretching toward the horizon, distant floating slate-rock cliff islands with tiny ruined stone watchtowers on the far horizon, a deep storm-indigo and slate-grey sky with muted golden forked lightning deep inside the far cloud banks, the low fog below the horizon in dark slate-grey.
+```
+**GROUND (`bg_stage_2_ground.png`)**
+```
+Ground: a dense flat sea of dark storm-indigo and slate-grey thunderclouds seen from above, soft rolling cloud tops of varied sizes spread evenly, faint muted golden glows of lightning flickering inside a few scattered clouds, small dark gaps of shadow between the cloud tops.
+```
+**PROP**
+- `bg_prop_2_crag.png`
+```
+Object: a floating jagged dark slate-rock crag with windswept dark cliff grass on top and small rocks crumbling from its pointed underside.
+```
+- `bg_prop_2_tower.png`
+```
+Object: a weathered ruined stone watchtower standing on a small floating slate-rock island, broken battlements at the top, dark cliff grass around its base, the rock island tapering to a jagged point underneath.
+```
+- `bg_prop_2_deadtree.png`
+```
+Object: a storm-bent dead tree with bare twisted dark branches leaning to one side, growing from a small floating chunk of dark slate rock.
 ```
 
-### 3.3 3스테이지 배경 (`bg_stage_3.png`) - 독안개 늪 숲
+### 3.3 3스테이지 - 독안개 늪 숲
+
+**SKY (`bg_stage_3_sky.png`)**
 ```
-A dense ancient poison-mist swamp forest at night seen from high above while flying forward: gnarled dark cypress canopies and twisted roots draped with hanging moss running along the left and right edges, clusters of dark plum-purple and muted chartreuse toadstools on mossy islets, a winding channel of dark reflective swamp water running down the calm center, drifting low pale olive-green and deep violet swamp fog.
+Scene: a dense ancient swamp forest at night stretching toward the horizon, distant dark silhouettes of towering cypress trees draped with hanging moss along the far horizon, a deep violet night sky veiled by drifting pale olive-green poison mist, the low fog below the horizon in murky olive-green.
+```
+**GROUND (`bg_stage_3_ground.png`)**
+```
+Ground: dark murky reflective swamp water covered with scattered patches of duckweed and lily pads, small mossy mud islets of varied sizes with tiny dark plum-purple and muted chartreuse toadstools, floating twigs, thin wisps of pale olive-green fog drifting over the surface, deep teal and dark olive tones.
+```
+**PROP**
+- `bg_prop_3_cypress.png`
+```
+Object: a tall gnarled dark swamp cypress tree with long curtains of hanging moss and twisted knobby roots at its base.
+```
+- `bg_prop_3_toadstool.png`
+```
+Object: a cluster of giant swamp toadstools of different heights, dark plum-purple and muted chartreuse caps with pale olive-green spots, growing from a small mossy mud mound.
+```
+- `bg_prop_3_stump.png`
+```
+Object: a broken dead tree snag with splintered top, dark rotting bark draped with hanging moss, sprawling twisted roots at the base.
 ```
 
-### 3.4 4스테이지 배경 (`bg_stage_4.png`) - 버려진 연금술 공방
+### 3.4 4스테이지 - 버려진 연금술 공방
+
+**SKY (`bg_stage_4_sky.png`)**
 ```
-An endless abandoned royal alchemy workshop hall seen from high above while flying forward: tops of tall wooden shelves crowded with dusty glass alembics, tarnished brass pipes and copper retorts running along the left and right edges, a long cracked dark stone floor running down the calm center etched with small scattered weathered bronze alchemical rune marks, moody midnight-indigo moonlight pooling on the floor with muted emerald reflections.
+Scene: the far end of an endless abandoned royal alchemy workshop hall stretching toward the horizon, distant soaring gothic vaulted dark stone arches and tall arched windows admitting moody midnight-indigo moonlight with muted emerald reflections, rows of dusty shelves fading into the distance, the low fog below the horizon in dusty dark indigo-grey.
+```
+**GROUND (`bg_stage_4_ground.png`)**
+```
+Ground: a cracked dark stone workshop floor of irregular worn flagstones in varied sizes, small scattered faint weathered bronze alchemical rune marks, spilled glass shards, small puddles of muted emerald liquid, scattered loose parchment scraps, dust in the cracks, dark midnight-indigo and slate tones.
+```
+**PROP**
+- `bg_prop_4_shelf.png`
+```
+Object: a tall dark wooden alchemy shelf crowded with dusty glass alembics, flasks of muted emerald and amber liquid and old books, a tarnished brass pipe running up its side.
+```
+- `bg_prop_4_boiler.png`
+```
+Object: a tall tarnished brass and copper alchemical boiler column with riveted plates, coiled pipes, gauges and a small furnace door glowing faint muted emerald.
+```
+- `bg_prop_4_retort.png`
+```
+Object: a heavy dark wooden workbench stand holding large copper retorts and a tall glass distillation apparatus with muted emerald liquid, tarnished brass clamps and tubes.
 ```
 
-### 3.5 5스테이지 배경 (`bg_stage_5.png`) - 공허에 잠긴 요정 왕궁
+### 3.5 5스테이지 - 공허에 잠긴 요정 왕궁
+
+**SKY (`bg_stage_5_sky.png`)**
 ```
-An endless void-submerged fairy palace hall seen from high above while flying forward: tops of shattered royal-blue marble and antique-gold filigree pillars cracked by deep violet void fissures running along the left and right edges, torn velvet banners and drifting ancient parchment pages, a long broken marble floor running down the calm center crumbling away into a dark obsidian-indigo and deep violet starry void beneath.
+Scene: the far end of an endless void-submerged fairy palace hall stretching toward the horizon, distant silhouettes of shattered royal-blue marble pillars and a broken vaulted roof opening onto a dark obsidian-indigo and deep violet starry void, faint antique-gold glints on far ruins, the low fog below the horizon in deep violet-indigo.
+```
+**GROUND (`bg_stage_5_ground.png`)**
+```
+Ground: irregular broken royal-blue marble floor slabs of varied sizes floating apart over a dark obsidian-indigo and deep violet starry void, thin worn antique-gold inlay lines on some slabs, deep violet void fissures, scattered drifting parchment pages and small marble debris, dark muted tones with the void showing between slabs.
+```
+**PROP**
+- `bg_prop_5_pillar.png`
+```
+Object: a tall shattered royal-blue marble palace pillar with antique-gold filigree bands, its upper part broken off, cracked by glowing deep violet void fissures.
+```
+- `bg_prop_5_banner.png`
+```
+Object: a tall antique-gold royal banner pole with a torn deep crimson-violet velvet banner hanging from it, frayed edges and faded gold embroidery.
+```
+- `bg_prop_5_arch.png`
+```
+Object: a floating broken fragment of a royal-blue marble palace archway with antique-gold filigree trim, its underside crumbling into small pieces, cracked by deep violet void fissures.
 ```
 
 ---
@@ -204,10 +302,20 @@ Pose: berserk colossal final-form majesty filling the entire 1:1 square (nodes 7
 
 상태: `미생성` / `테스트` / `확정`. 확정 시 채택된 이미지를 만든 최종 프롬프트 전문을 기록한다.
 
-| 스테이지 | 배경 `bg_stage_N.png` | 보스 P1 | 보스 P2 | 보스 P3 |
-|---|---|---|---|---|
-| 1 | 테스트 (2026-12-17, 세로 이음매 후처리 완료, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
-| 2 | 테스트 (2026-12-17, 세로 이음매 후처리 완료, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 미생성 |
-| 3 | 테스트 (2026-12-17, 세로 이음매 후처리 완료, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
-| 4 | 테스트 (2026-12-17, 세로 이음매 후처리 완료, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
-| 5 | 테스트 (2026-12-17, 세로 이음매 후처리 완료, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
+| 스테이지 | 보스 P1 | 보스 P2 | 보스 P3 |
+|---|---|---|---|
+| 1 | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
+| 2 | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 미생성 |
+| 3 | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
+| 4 | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
+| 5 | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
+
+배경 (2026-12-17 3분할로 변경. 이전 부감 세로 반복 `bg_stage_1~5.png`는 5장 모두 폐기, 새 에셋 확정 후 삭제):
+
+| 스테이지 | 하늘 `_sky` | 바닥 `_ground` | 장식 1 | 장식 2 | 장식 3 |
+|---|---|---|---|---|---|
+| 1 | 미생성 | 미생성 | `pillar` 미생성 | `arch` 미생성 | `oak` 미생성 |
+| 2 | 미생성 | 미생성 | `crag` 미생성 | `tower` 미생성 | `deadtree` 미생성 |
+| 3 | 미생성 | 미생성 | `cypress` 미생성 | `toadstool` 미생성 | `stump` 미생성 |
+| 4 | 미생성 | 미생성 | `shelf` 미생성 | `boiler` 미생성 | `retort` 미생성 |
+| 5 | 미생성 | 미생성 | `pillar` 미생성 | `banner` 미생성 | `arch` 미생성 |

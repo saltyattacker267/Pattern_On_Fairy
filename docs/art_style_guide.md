@@ -29,10 +29,23 @@
 - `[FACE]`는 넣지 않는다. IDENTITY_BACK/OUTFIT_BACK은 일반 IDENTITY/OUTFIT에서 **뒤에서 보이지 않는 요소(눈, 표정, 볼, 앞머리, 가슴 장식, 앞쪽 매듭/끈 등)를 삭제**하고 뒷면 요소(뒤통수, 머리끈, 귀끝, 날개 뿌리, 등·허리 뒤 장식)만 남긴 백뷰 전용 블록이다.
 - 생성 모델은 문맥보다 명사에 반응하므로 `face`, `eyes`, `smile`, `expression`, `bangs` 등의 단어는 부정문(`not visible` 등)으로도 쓰지 않는다. 대신 "보이는 것만" 긍정형으로 쓴다 (예: `only the back of her head, her hat and her ponytail are visible`).
 
-### 1.2 배경 (`--rembg` 미사용)
+### 1.2 배경 (2026-12-17 변경: 3D 백뷰 원근 3분할, 기획서 3.4)
+- 하늘·지평선 `bg_stage_N_sky.png` (`--rembg` 미사용):
 ```
-[LAYER_BG_HEAD] + [장면 묘사] + [STYLE_BASE] + [LAYER_BG_TAIL]
+[LAYER_BG_SKY_HEAD] + [하늘 장면 묘사] + [STYLE_BASE_UI] + [LAYER_BG_TAIL]
 ```
+- 원근 바닥 `bg_stage_N_ground.png` (`--rembg` 미사용):
+```
+[LAYER_BG_GROUND_HEAD] + [바닥 묘사] + [STYLE_BASE_UI] + [LAYER_BG_TAIL]
+```
+- 양옆 장식 `bg_prop_N_[이름].png` (`--rembg` 사용):
+```
+[LAYER_PROP_HEAD] + [장식 묘사] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]
+```
+- 배경 3종은 `STYLE_BASE` 대신 `STYLE_BASE_UI`를 쓴다. 캐릭터가 없는 그림에 몸·날개·얼굴 구절이 들어가 인물이나 날개가 섞이는 것을 막는다 (1.2.2와 같은 이유).
+- 바닥에는 기둥·나무·벽처럼 세워진 물체를 넣지 않는다. 코드가 바닥을 눕혀 그리므로 세워진 물체는 납작하게 눌려 보인다. 세워진 물체는 장식 스프라이트로 따로 만든다.
+- 바닥 묘사에는 넣지 않을 물체의 이름을 부정문으로도 쓰지 않는다 (명사 반응, 1.1.1 참조). "평평한 지면만 보인다"처럼 긍정형으로 쓴다.
+- 바닥 생성 후 2×2로 이어 붙여 위아래·좌우 이음매와 대칭·반복 무늬를 확인한다. 이음매가 보이면 기존 방식(겹침 구간 최소 오차 경계 컷 + 2밴드 블렌딩)을 위아래와 좌우에 각각 적용한다. 좌우 대칭이나 만화경처럼 반복되는 무늬가 보이면 후처리하지 않고 다시 생성한다.
 
 ### 1.2.1 UI 아이콘 (`--rembg` 사용, 2026-12-13 추가)
 ```
@@ -63,7 +76,9 @@
 | `battle_back_[동료영문명]_left.png` / `_right.png` | 전투 (2.5D 백뷰) | VIEW_BATTLE_BACK_PARTNER | 동료 IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK (동료별 고유 준비 자세). 접미사는 캐릭터 고개(얼굴)가 향한 방향. 한 장만 생성하고 나머지는 좌우 반전본으로 만든다. 게임은 왼쪽 슬롯에 `_right`, 오른쪽 슬롯에 `_left`를 써서 화면 안쪽을 보게 한다 (2026-12-13) |
 | `monster_[아이디].png` | 몬스터 필드 (노드별 소형 무리, 2026-12-10 변경) | VIEW_MONSTER | 몬스터 IDENTITY | 정면 중립 POSE 1종, 1:1 정사각형 구성 (궤적 표현 없음) |
 | `boss_N_phase_1~3.png` | 보스 필드 | VIEW_MONSTER | 보스 IDENTITY | 페이즈별 변화 묘사 + 노드 궤적 기반 POSE |
-| `bg_stage_N.png` | 스테이지 배경 (화면 전체 세로 반복 스크롤) | - | STYLE_BASE | 지역별 장면 묘사 (부감 시점) |
+| `bg_stage_N_sky.png` | 전투 배경 하늘·지평선 (고정, 2026-12-17) | - (LAYER_BG_SKY_HEAD) | STYLE_BASE_UI, LAYER_BG_TAIL | 지역별 하늘·먼 풍경 묘사 |
+| `bg_stage_N_ground.png` | 전투 배경 원근 바닥 (위아래·좌우 반복, 2026-12-17) | - (LAYER_BG_GROUND_HEAD) | STYLE_BASE_UI, LAYER_BG_TAIL | 지역별 평평한 지면 묘사 |
+| `bg_prop_N_[이름].png` | 전투 배경 양옆 장식 (다가오는 스프라이트, 2026-12-17) | - (LAYER_PROP_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL | 장식 대상 묘사 |
 | `ui_icon_[이름].png` | UI 아이콘 | - (LAYER_ICON_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL | 아이콘 대상 묘사, PALETTE |
 | `ui_[panel/btn/header/gauge]_[이름].png` | UI 부품 (기획서 3.6) | - (LAYER_UI_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL, UI_MATERIAL | 부품 묘사 (9-slice 문장 또는 액자형 문장 포함), PALETTE |
 
@@ -135,11 +150,26 @@ No text, no letters, no watermark, no borders, no ground shadow, no background e
 ```
 - LAYER_SPRITE_HEAD/TAIL과 내용은 같고 순서만 다르다. 흰 배경 문장을 앞으로, 화면 구성 금지 문장을 끝으로 옮겼다. 금지 문장은 Gemini 웹에 네거티브 입력란이 없어 남겨 두며, 지금까지 문제를 일으킨 적이 없다.
 
-### LAYER_BG_HEAD (배경 앞부분)
+### LAYER_BG_SKY_HEAD (배경 하늘·지평선 앞부분, 2026-12-17 추가)
 ```
-Game background illustration, vertical 9:16 composition, seamless vertical tiling texture: the top edge continues seamlessly into the bottom edge, high-angle bird's-eye view looking down at the ground below, no sky, no horizon, no characters, no text, no letters, no watermark, no borders.
+Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, the horizon line runs straight across at three quarters of the image height, distant scenery above the horizon, below the horizon only soft low fog, no characters, no text, no letters, no watermark, no borders.
 ```
-- 2026-12-16: 전투 배경을 화면 전체 세로 반복 스크롤로 쓰기로 해(기획서 3.4) 세로 반복·부감 시점·하늘/지평선 금지 문장을 추가했다.
+- 실내 스테이지(4·5)는 하늘 대신 먼 실내 풍경(홀 끝의 창, 무너진 천장 너머 공허)을 장면 묘사에 쓴다.
+- 게임은 이 이미지를 화면 너비에 맞추고 이미지 속 지평선(위에서 3/4 높이)을 화면 지평선(위에서 약 20%)에 맞춘다. 지평선 아래는 원근 바닥이 덮으므로 안개만 둔다.
+
+### LAYER_BG_GROUND_HEAD (배경 원근 바닥 앞부분, 2026-12-17 추가)
+```
+Seamless tileable ground texture, square 1:1 composition, straight top-down view looking directly down at flat ground: the top edge continues into the bottom edge and the left edge continues into the right edge, only the flat ground surface fills the whole image, small details scattered evenly and irregularly across the whole surface with no single large centerpiece and no mirrored layout, even soft lighting across the whole image, no text, no letters, no watermark, no borders.
+```
+- 게임이 원근으로 눕혀 그리는 재료다. 한쪽만 밝거나 큰 문양이 있으면 반복될 때 눈에 띄므로 밝기를 고르게 하고 작은 요소만 흩어 놓는다.
+
+### LAYER_PROP_HEAD (배경 양옆 장식 앞부분, 2026-12-17 추가)
+```
+Single standalone scenery object for a game background, vertical 3:4 composition, seen at eye level from the front with a slight side angle as it stands beside the path, the whole object inside the frame from top to base, centered, the base ends cleanly at the bottom, no characters, no text, no letters, no watermark, no borders, no ground shadow.
+```
+- 끝에 `LAYER_SPRITE_TAIL`(흰 배경)을 붙여 배경 제거한다. 규칙 4에 따라 흰색·반투명 요소는 색을 지정한다.
+
+- 2026-12-17: 2026-12-16의 `LAYER_BG_HEAD`(부감 시점, 세로 반복, 하늘·지평선 금지)는 폐기했다. 사용자가 의도한 것은 3D 백뷰 원근 배경이었고, 부감 1장 구성은 평면 지도처럼 보였다 (기획서 3.4).
 
 ### LAYER_BG_TAIL (배경 끝부분)
 ```
@@ -157,7 +187,7 @@ Subtle canvas and aged paper grain texture.
 | `docs/art_prompts/fairy.md` | 주인공 페어리 (일러스트, 로비, 코스튬, 전투 백뷰) | `assets/characters/fairy/` |
 | `docs/art_prompts/partners.md` | 동료 페어리 11인 (컷인, 전투 백뷰) | `assets/characters/partners/` |
 | `docs/art_prompts/monsters.md` | 스테이지 몬스터 15종 (폼별) | `assets/monsters/` |
-| `docs/art_prompts/bosses.md` | 스테이지 보스 5종 (페이즈별) + 스테이지 배경 | `assets/bosses/`, `assets/backgrounds/` |
+| `docs/art_prompts/bosses.md` | 스테이지 보스 5종 (페이즈별) + 스테이지 배경 (하늘·바닥·장식) | `assets/bosses/`, `assets/backgrounds/` |
 | `docs/art_prompts/ui.md` | UI 아이콘, UI 부품 (패널, 버튼, 게이지 등) | `assets/ui/` |
 | - | 테스트 생성물 | `assets/test/` |
 

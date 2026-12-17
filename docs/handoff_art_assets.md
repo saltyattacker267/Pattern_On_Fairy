@@ -10,7 +10,7 @@
 - **중단 시각:** 2026-12-17 09:17
 - **직전 진행 작업:** 트랙 B(Antigravity)로 총 12장 생성·후처리 완료
   - 몬스터 잔여 1종: `monster_shadow_mantis.png` 재생성·배경 제거 완료 → **몬스터 15종 전체 완료(검수 대기)**
-  - 스테이지 배경 5종: `bg_stage_1~5.png` 부감 9:16 생성 + 세로 반복 이음매 후처리(16% 겹침 최소 오차 경계 컷 + 2밴드 블렌딩, H/2 롤링 검수) 완료 → **배경 5종 전체 완료(검수 대기)**
+  - 스테이지 배경 5종: `bg_stage_1~5.png` 부감 9:16 생성 + 세로 반복 이음매 후처리(16% 겹침 최소 오차 경계 컷 + 2밴드 블렌딩, H/2 롤링 검수) 완료 → **2026-12-17 폐기** (아래 4·5장 참조)
   - 스테이지 보스 6장: 1~5스테이지 보스 P1 전체(`boss_1~5_phase_1.png`) + 2스테이지 보스 P2(`boss_2_phase_2.png`) 생성·배경 제거 완료
 - **중단 사유:** Antigravity 이미지 생성 모델 할당량 소진 (`HTTP 429 RESOURCE_EXHAUSTED`, 약 4시간 51분 후인 **2026-12-17 14:08 KST경** 리셋 예정). 보스 15장 중 P2/P3 9장 미생성.
 
@@ -42,7 +42,7 @@
 | `docs/art_style_guide.md` | 투트랙 설명, `STYLE_BASE_UI`, 1.2.2 UI 부품 조합 규칙, **규칙 13**(획일적 공통 요소 금지·개체별 국소 공허 표현) 추가 |
 | `docs/art_prompts/monsters.md` | 몬스터 15종 전체 IDENTITY / PALETTE / POSE를 규칙 13 + 1:1 정면 중립 자세로 갱신 완료 |
 | `docs/art_prompts/ui.md` | `LAYER_UI_HEAD`, `UI_MATERIAL`(미드나이트 로열 네이비 법랑 + 앤티크 골드·브러시드 스틸 베벨) 확정, 1단계 12장 프롬프트 작성 완료 |
-| `docs/art_prompts/bosses.md` | 스테이지 배경 5종 + 보스 5종(P1~P3, 총 15장) 영문 프롬프트 블록 전체 작성 완료 |
+| `docs/art_prompts/bosses.md` | 스테이지 배경 3분할(하늘·바닥·장식 3종, 스테이지당 5장, 2026-12-17 교체) + 보스 5종(P1~P3, 총 15장) 영문 프롬프트 블록 전체 작성 완료 |
 | `docs/art_prompts/partners.md` | 미생성 동료 백뷰 8인(록사나~다온)의 5블록 구조(`POSE_BATTLE_BACK`, `IDENTITY_BACK`, `OUTFIT_BACK`) 작성 완료 |
 
 ---
@@ -55,7 +55,7 @@
 | UI 1단계 (공통) | `docs/art_prompts/ui.md` | 0 | 12 (전체) | 0 | 0 | 검수·확정 후 코드 반영 가능 |
 | UI 2단계 (아웃게임) | `docs/art_prompts/ui.md` | 0 | 0 | 0 | 7 | 프롬프트 미작성 (`UI_MATERIAL` 유지) |
 | UI 3단계 (전투 HUD) | `docs/art_prompts/ui.md` | 0 | 0 | 0 | 9 (6항목) | 프롬프트 미작성 (`UI_MATERIAL` 유지) |
-| 스테이지 배경 | `docs/art_prompts/bosses.md` | 0 | 5 (전체) | 0 | 0 | 부감 세로 반복 후처리·롤링 검수 완료 |
+| 스테이지 배경 | `docs/art_prompts/bosses.md` | 0 | 0 | 5 (부감 `bg_stage_1~5.png`) | 25 (하늘 5 + 바닥 5 + 장식 15) | 2026-12-17 3D 백뷰 원근 3분할로 변경, 프롬프트 작성 완료 |
 | 스테이지 보스 | `docs/art_prompts/bosses.md` | 0 | 6 (P1 5종 + `boss_2_phase_2`) | 0 | 9 (P2 4종 + P3 5종) | P1 전체 완료, 잔여 P2/P3는 P1 첨부 |
 | 동료 컷인 | `docs/art_prompts/partners.md` | 11 | 0 | 0 | 0 | 완료 |
 | 동료 전투 백뷰 | `docs/art_prompts/partners.md` | 3 (카스미·에이다·비요른) | 0 | 0 | 8 (록사나~다온) | 프롬프트 완료 (첨부 없음 5블록 + 좌우 반전본) |
@@ -72,11 +72,15 @@
 3. **보스 잔여 9장 생성** (`docs/art_prompts/bosses.md`) — *(직전 중단 지점, 배경 5종·보스 P1 5종·`boss_2_phase_2` 완료)*
    - 미생성 9장: `boss_1_phase_2`, `boss_1_phase_3`, `boss_2_phase_3`, `boss_3_phase_2`, `boss_3_phase_3`, `boss_4_phase_2`, `boss_4_phase_3`, `boss_5_phase_2`, `boss_5_phase_3`
    - 모두 해당 보스의 P1 이미지(`boss_N_phase_1.png`) 첨부 + 성장 지시문, 1:1 정사각형, 흰 배경 생성 후 배경 제거.
-4. **동료 백뷰 8인 생성** (`docs/art_prompts/partners.md`)
+4. **스테이지 배경 25장 새로 생성** (`docs/art_prompts/bosses.md` 3장, 2026-12-17 변경)
+   - 사용자 의도는 3D 백뷰 원근 배경이다 (기획서 3.4). 2026-12-16 부감 세로 반복 블록은 Claude Code가 잘못 해석해 작성한 것이었고, 그 생성본 `bg_stage_1~5.png` 5장은 평면 지도처럼 보이고 대칭 반복 무늬가 있어 폐기한다. 새 에셋이 확정되면 삭제한다.
+   - 스테이지마다 하늘 `bg_stage_N_sky.png`(16:9, 배경 제거 없음), 바닥 `bg_stage_N_ground.png`(1:1, 위아래·좌우 반복, 배경 제거 없음), 장식 `bg_prop_N_[이름].png` 3종(3:4, 배경 제거)을 만든다. 첨부 이미지 없이 텍스트만으로 생성한다.
+   - 바닥은 생성 후 2×2로 이어 붙여 이음매와 대칭·만화경 무늬를 확인한다. 이음매만 어긋나면 기존 후처리를 위아래·좌우에 적용하고, 대칭·반복 무늬가 보이면 다시 생성한다 (`docs/art_style_guide.md` 1.2).
+5. **동료 백뷰 8인 생성** (`docs/art_prompts/partners.md`)
    - 첨부 없이 5블록 텍스트 전용 생성 후, 좌우 반전본과 함께 `_left.png` / `_right.png` 쌍으로 저장.
-5. **UI 2단계(7종) · 3단계(9장) 프롬프트 작성 및 생성** (`docs/art_prompts/ui.md`)
+6. **UI 2단계(7종) · 3단계(9장) 프롬프트 작성 및 생성** (`docs/art_prompts/ui.md`)
    - `UI_MATERIAL` 공통 블록 유지, 액자형 프레임(`ui_panel_partner`, `*_frame`)은 중앙 흰 배경 유지 문구 적용.
-6. **전체 에셋 생성 완료 후 플레이 테스트 및 일괄 검수·수정**
+7. **전체 에셋 생성 완료 후 플레이 테스트 및 일괄 검수·수정**
    - 모든 이미지가 갖춰진 뒤 실제 게임 플레이 테스트를 통해 품질·규격·비율을 확인하고 필요한 에셋만 수정·확정.
 
 ---
