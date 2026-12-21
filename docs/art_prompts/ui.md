@@ -34,6 +34,13 @@ Material and finish: rich matte midnight royal-navy slate enamel surfaces framed
 - agy가 UI 전체의 공통 재질과 색감을 정해 이 블록에 영문으로 적고, 한 줄 한국어 요약과 작성일을 함께 남긴다.
 - 모든 UI 부품 프롬프트에 이 블록을 그대로 넣어 한 세트로 통일한다. 부품별 PALETTE는 이 블록과 어긋나지 않는 범위에서만 쓴다.
 
+**UI_MATERIAL_LIGHT** (2·3단계 부품 공통 재질, 2026-12-21 사용자 결정: 테두리는 1단계와 같은 앤티크 골드·브러시드 실버, 바탕만 한 단계 밝은 안개 낀 청회색)
+```
+Material and finish: soft matte misty blue-grey slate enamel surfaces, one shade lighter and calmer than deep navy, framed by heavy beveled antique tarnished-gold metal borders with subtle brushed-silver inner trim and small understated carved antique-gold corner accents, warm vintage European craftsmanship.
+```
+- 사용처: 2·3단계 부품 전부 (`UI_MATERIAL` 대신). 1단계 12장은 `UI_MATERIAL` 그대로 유지한다.
+- 이유: 몬스터 스프라이트가 어두운 편이라 화면 전체가 어두워지지 않게 한다 (사용자 요청). 테두리를 1단계와 같게 두어 한 세트로 보이게 한다. 화려하지 않게 만든다 (가이드 규칙 14).
+
 **원형 버튼 기호 예외** (2026-12-16 사용자 결정)
 - `ui_btn_home.png`, `ui_btn_pause.png`는 LAYER_UI_HEAD의 `no symbols`를 빼고, 부품 묘사에 기호(집 모양 / 일시정지 두 줄 막대)를 넣는다. 글자와 숫자는 여전히 넣지 않는다.
 
@@ -110,28 +117,94 @@ Material and finish: rich matte midnight royal-navy slate enamel surfaces framed
   - 부품 묘사: `A clean flat horizontal rectangular progress bar fill strip with rich painted warm amber-gold metallic beveled surface texture and a crisp dark ink outline, completely uniform straight horizontal middle from left to right with no corner ornaments so it can be clipped smoothly to any width.`
   - PALETTE: `Color palette: rich warm amber gold, burnished honey gold, deep bronze-gold bottom bevel shading.`
 
+### 2·3단계 공통 원칙 (2026-12-21 사용자 결정, 기획서 3.6)
+
+- 방향은 1단계와 같고, 화려하지 않게(가이드 규칙 14), **너무 어둡지 않게** 만든다.
+- 밝기 확보 (A안):
+  1. 그림이 들어가는 칸은 **액자형**(가운데 투명)으로 만들고, 안에는 기존 이미지를 코드로 잘라 넣는다 (리소스 재활용). 스테이지 카드 = 해당 스테이지 하늘 배경 `bg_stage_N_sky.png`, 편성 슬롯·도감 타일·동료 패널 = 동료 컷인 크롭, 소환 배너 = 동료 컷인 여러 장을 코드로 배치.
+  2. 바탕이 채워진 부품은 `UI_MATERIAL_LIGHT`(한 단계 밝은 안개 낀 청회색 바탕)를 쓴다.
+  3. 전투 HUD의 바탕 채움 부품(진행 헤더, 콤보 틀)은 코드에서 약간 투명하게 그려 배경 빛이 비치게 한다 (투명도 Config).
+  4. 게이지 채움 색은 탁하지 않은 중간 밝기: 몬스터 HP 부드러운 장밋빛 빨강, 플레이어 HP 따뜻한 산호색, 동료 에너지 옅은 청록색.
+- 로비 메뉴 버튼은 글자만 쓴다 (아이콘 없음, 사용자 결정).
+- 조합: `[LAYER_UI_HEAD] + [부품 묘사] + [UI_MATERIAL_LIGHT] + [PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]` (`--rembg`)
+- 확인 지점: 기획서 1.5 STOP 7(파일럿 4장), STOP 8(나머지 12장).
+
 ### 3.2 2단계: 아웃게임 화면별 부품
 
-| 파일 | 부품 | 쓰이는 곳 | 형식 | 상태 |
-|---|---|---|---|---|
-| `ui_btn_lobby_menu.png` | 로비 메뉴 버튼 | 로비 (일반 전투, 무한 전투, 캐릭터 등) | 9-slice | 미생성 |
-| `ui_panel_stage_card.png` | 스테이지 카드 | 스테이지 선택 | 9-slice | 미생성 |
-| `ui_panel_party_slot.png` | 편성 슬롯 | 편성 | 9-slice | 미생성 |
-| `ui_panel_codex_tile.png` | 도감 타일 | 캐릭터 도감 | 9-slice | 미생성 |
-| `ui_panel_summon_banner.png` | 소환 배너 | 소환 | 9-slice | 미생성 |
-| `ui_panel_quest_row.png` | 퀘스트 행 | 퀘스트 | 9-slice | 미생성 |
-| `ui_panel_result.png` | 결과 박스 | 결과 화면 | 9-slice | 미생성 |
+| 파일 | 부품 | 쓰이는 곳 | 형식 | 안에 들어갈 것 | 상태 |
+|---|---|---|---|---|---|
+| `ui_btn_lobby_menu.png` | 로비 메뉴 버튼 | 로비 (일반 전투, 무한 전투, 캐릭터 등) | 9-slice | 글자 (코드) | 미생성 |
+| `ui_panel_stage_card.png` | 스테이지 카드 | 스테이지 선택 | 액자형 | 스테이지 하늘 배경 크롭 | 미생성 (STOP 7 파일럿) |
+| `ui_panel_party_slot.png` | 편성 슬롯 | 편성 | 액자형 | 동료 컷인 크롭 | 미생성 |
+| `ui_panel_codex_tile.png` | 도감 타일 | 캐릭터 도감 | 액자형 | 동료 컷인 크롭 (미보유는 코드 흑백) | 미생성 |
+| `ui_panel_summon_banner.png` | 소환 배너 | 소환 | 액자형 | 동료 컷인 여러 장 (코드 배치) | 미생성 |
+| `ui_panel_quest_row.png` | 퀘스트 행 | 퀘스트 | 9-slice | 글자, 진행 막대 | 미생성 (STOP 7 파일럿) |
+| `ui_panel_result.png` | 결과 박스 | 결과 화면 | 9-slice | 글자, 보상 아이콘 | 미생성 |
+
+#### 2단계 프롬프트 블록 (2026-12-21 작성)
+
+- **`ui_btn_lobby_menu.png`** (9-slice, 가로형):
+  - 부품 묘사: `A wide horizontal rectangular menu button with a beveled antique-gold metal border, slim brushed-silver inner rim, small understated antique-gold corner clasps strictly at the four corners, and a smooth matte misty blue-grey slate enamel center face. Plain empty center area, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: misty blue-grey slate, soft dusky steel blue, antique tarnished gold, brushed silver.`
+- **`ui_panel_stage_card.png`** (액자형, 가로 16:9):
+  - 부품 묘사: `A wide horizontal rectangular picture card frame in a 16:9 shape with a beveled antique-gold metal border, slim brushed-silver inner bevel line and small understated antique-gold corner clasps. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, brushed silver, muted bronze inner bevel.`
+- **`ui_panel_party_slot.png`** (액자형, 세로 3:4):
+  - 부품 묘사: `A vertical rectangular portrait slot frame in a 3:4 shape with a beveled antique-gold metal border, slim brushed-silver inner bevel line and small understated antique-gold corner clasps. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, brushed silver, muted bronze inner bevel.`
+- **`ui_panel_codex_tile.png`** (액자형, 1:1):
+  - 부품 묘사: `A square portrait tile frame with a slim beveled antique-gold metal border, a thin brushed-silver inner line and tiny understated corner clasps. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, brushed silver, muted bronze inner bevel.`
+- **`ui_panel_summon_banner.png`** (액자형, 가로 2:1):
+  - 부품 묘사: `A wide horizontal showcase banner frame in a 2:1 shape with a thick beveled antique-gold metal border, double brushed-silver inner trim and small carved antique-gold corner pieces with faint Celtic knotwork engraving. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, brushed silver, muted bronze inner bevel.`
+- **`ui_panel_quest_row.png`** (9-slice, 가로로 긴 띠):
+  - 부품 묘사: `A long thin horizontal list row panel with a slim beveled antique-gold border, tiny understated corner clasps strictly at the four corners, and a smooth matte misty blue-grey slate enamel interior. Plain empty center area, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: misty blue-grey slate, soft dusky steel blue, antique tarnished gold, brushed silver.`
+- **`ui_panel_result.png`** (9-slice, 세로 3:4):
+  - 부품 묘사: `A large vertical rectangular result panel with a thick beveled antique-gold outer frame, slim brushed-silver inner bevel line, small understated antique-gold corner brackets strictly at the four corners, and a smooth matte misty blue-grey slate enamel interior. Plain empty center area, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: misty blue-grey slate, soft dusky steel blue, antique tarnished gold, brushed silver.`
 
 ### 3.3 3단계: 전투 HUD 부품
 
 | 파일 | 부품 | 쓰이는 곳 | 형식 | 상태 |
 |---|---|---|---|---|
-| `ui_header_battle.png` | 진행 헤더 틀 | 상단 STAGE / TARGET / TYPE | 9-slice | 미생성 |
-| `ui_gauge_monster_hp_frame.png` / `_fill.png` | 몬스터 HP 바 | 몬스터 필드 | 게이지 | 미생성 |
+| `ui_header_battle.png` | 진행 헤더 틀 | 상단 STAGE / TARGET / TYPE | 9-slice (코드 투명도) | 미생성 |
+| `ui_gauge_monster_hp_frame.png` / `_fill.png` | 몬스터 HP 바 | 몬스터 필드 | 게이지 | 미생성 (STOP 7 파일럿) |
 | `ui_gauge_player_hp_frame.png` / `_fill.png` | 플레이어 HP 바 | 플레이어 필드 | 게이지 | 미생성 |
 | `ui_panel_partner.png` | 동료 세로 패널 틀 | 컨트롤 존 좌우 (컷인 크롭 위에 덧씌움) | 액자형 | 미생성 |
 | `ui_gauge_energy_frame.png` / `_fill.png` | 동료 에너지 게이지 (세로) | 동료 패널 | 게이지 | 미생성 |
-| `ui_panel_combo.png` | 콤보 표시 틀 | 상단 몬스터 정보 영역, 밧줄 타이머 아래 가운데 (2026-12-13 UI 개편 `balance.js` comboY) | 9-slice | 미생성 |
+| `ui_panel_combo.png` | 콤보 표시 틀 | 상단 몬스터 정보 영역, 밧줄 타이머 아래 가운데 (2026-12-13 UI 개편 `balance.js` comboY) | 9-slice (코드 투명도) | 미생성 |
+
+#### 3단계 프롬프트 블록 (2026-12-21 작성)
+
+- **`ui_header_battle.png`** (9-slice, 가로로 긴 띠):
+  - 부품 묘사: `A wide thin horizontal information header strip with slim beveled antique-gold top and bottom trim, tiny understated corner clasps strictly at the four corners, and a flat matte misty blue-grey slate enamel center band. Plain empty center area, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: misty blue-grey slate, soft dusky steel blue, antique tarnished gold, brushed silver.`
+- **`ui_gauge_monster_hp_frame.png`** (게이지 틀, 액자형, 가로형):
+  - 부품 묘사: `A slim horizontal health gauge frame with a beveled antique-gold metal border and small dark bronze corner clasps. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, dark bronze, muted bronze inner bevel.`
+- **`ui_gauge_monster_hp_fill.png`** (게이지 채움, 가로형):
+  - 부품 묘사: `A clean flat horizontal bar fill strip with a soft painted muted rose-red surface texture and a crisp dark ink outline, completely uniform straight horizontal middle from left to right with no corner ornaments so it can be clipped smoothly to any width.`
+  - PALETTE: `Color palette: soft muted rose red, warm rosewood, deep crimson bottom bevel shading.`
+- **`ui_gauge_player_hp_frame.png`** (게이지 틀, 액자형, 가로형):
+  - 부품 묘사: `A slim horizontal health gauge frame with a beveled antique-gold metal border and small brushed-silver corner clasps. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, brushed silver, muted bronze inner bevel.`
+- **`ui_gauge_player_hp_fill.png`** (게이지 채움, 가로형):
+  - 부품 묘사: `A clean flat horizontal bar fill strip with a soft painted warm coral surface texture and a crisp dark ink outline, completely uniform straight horizontal middle from left to right with no corner ornaments so it can be clipped smoothly to any width.`
+  - PALETTE: `Color palette: soft warm coral, light peach, deep terracotta bottom bevel shading.`
+- **`ui_panel_partner.png`** (액자형, 세로로 긴 형태):
+  - 부품 묘사: `A tall vertical portrait panel frame with a beveled antique-gold metal border, slim brushed-silver inner bevel line and small understated antique-gold corner clasps. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, brushed silver, muted bronze inner bevel.`
+- **`ui_gauge_energy_frame.png`** (게이지 틀, 액자형, 세로형):
+  - 부품 묘사: `A slim vertical gauge frame with a beveled antique-gold metal border and small brushed-silver corner clasps. Hollow open frame: only the border is drawn, the inside of the frame is completely open with the plain white background showing through, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: antique tarnished gold, brushed silver, muted bronze inner bevel.`
+- **`ui_gauge_energy_fill.png`** (게이지 채움, 세로형):
+  - 부품 묘사: `A clean flat vertical bar fill strip with a soft painted pale teal surface texture and a crisp dark ink outline, completely uniform straight vertical middle from top to bottom with no corner ornaments so it can be clipped smoothly to any height.`
+  - PALETTE: `Color palette: soft pale teal, misty aqua, deep teal edge shading.`
+- **`ui_panel_combo.png`** (9-slice, 작은 가로형):
+  - 부품 묘사: `A compact horizontal badge panel with a slim beveled antique-gold border, tiny understated corner clasps strictly at the four corners, and a smooth matte misty blue-grey slate enamel center. Plain empty center area, ornaments only at the four corners, straight undecorated edges between the corners.`
+  - PALETTE: `Color palette: misty blue-grey slate, soft dusky steel blue, antique tarnished gold, brushed silver.`
 
 ### 3.4 확정 프롬프트 기록
 
