@@ -65,6 +65,7 @@
 - 블록 원문과 작성 원칙(바닥에 세워진 물체 금지, 부정문 명사 금지, 이음매·대칭 확인)은 `docs/art_style_guide.md` 1.2와 2장을 따른다.
 - 바닥은 가운데에 몬스터·룬 노드가 올라가므로 어둡고 차분한 색으로 하고, 반듯한 바둑판 줄눈처럼 3×3 노드와 헷갈리는 규칙적인 격자를 피한다.
 - 하늘의 아래쪽 안개 색과 바닥의 색조를 맞춰 지평선에서 자연스럽게 이어지게 한다.
+- 몬스터 가독성 (2026-12-21 추가, 가이드 1.2): 몬스터 필드 뒤에 오는 하늘 아래쪽과 먼 바닥은 디테일·대비를 낮추고 옅은 안개로 몬스터보다 밝게 날린다. 스테이지 몬스터와 같은 재질·색이 몬스터 필드 뒤에 크게 깔리지 않게 한다. 아래 3.1~3.5 블록은 배경 컨셉 확정 때 이 규칙에 맞게 다시 점검한다.
 - 2026-12-16 부감 세로 반복 1장 블록(`bg_stage_N.png`)은 폐기했다. 생성본 5장은 새 에셋이 확정되면 삭제한다.
 
 ### 3.1 1스테이지 - 이끼 덮인 고성 정원
@@ -193,7 +194,7 @@ Object: a floating broken fragment of a royal-blue marble palace archway with an
 
 - 2026-12-21 변경 (기획서 4.6):
   - 아이들 `boss_N_idle.png`: 기존 각 보스의 P1 생성본을 이름만 바꿔 재사용한다. 아래 POSE_P1이 그 생성 기록이다.
-  - 그로기 `boss_N_groggy.png`: 아이들 이미지 첨부 + 그로기 POSE로 생성한다. 그로기 POSE는 [미정]이며, 컨셉 확정 후 4.6에 추가한다.
+  - 그로기 `boss_N_groggy.png`: 아이들 이미지 첨부 + 그로기 POSE로 생성한다 (4.7). 헤롱거림 표시 `fx_groggy_dizzy.png`도 4.7에 있다.
   - 연출용 `boss_N_extra_[이름].png`: 기존 P2/P3 생성본 중 연출에 쓸 만한 것을 이름만 바꿔 남긴다 (5장 체크리스트).
   - 아래 POSE_P2/P3 블록은 폐기된 페이즈 궤적 자세의 생성 기록이다. 새로 생성할 때 쓰지 않는다.
   - 구조물 조각은 4.6의 STRUCT 블록으로 생성한다.
@@ -341,6 +342,56 @@ Pose: berserk colossal final-form majesty filling the entire 1:1 square (nodes 7
 - JOINT: `A round antique-gold rune disc engraved with concentric arcane circles and angular runes on a deep royal indigo face.`
 - SEGMENT: `A straight deep royal indigo ribbon band edged with antique-gold trim and engraved with a row of angular golden runes.`
 
+### 4.7 그로기 POSE 및 헤롱거림 표시 (2026-12-21 추가)
+
+- 컨셉 (사용자 결정): 쓰러진 모습이 아니라 비틀거리거나 자세가 무너진 모습. 보스가 아직 살아 있다는 긴장감을 유지하면서 "지금이 기회"라는 신호를 준다. 그로기 상태의 강조는 공용 헤롱거림 표시가 맡는다 (기획서 4.6).
+- 조합: `[그로기 지시문 (boss_N_idle.png 첨부)] + [LAYER_SPRITE_HEAD (square 1:1 명시)] + [VIEW_MONSTER] + [IDENTITY] + [POSE_GROGGY] + [PALETTE] + [STYLE_BASE] + [LAYER_SPRITE_TAIL]` (`--rembg`)
+  - 그로기 지시문: `Same boss monster as the attached image, keeping the exact same creature identity, materials, colors, size and art style, changing only the pose as described below.`
+- 가이드 규칙 3(바닥 상호작용 자세는 반영되기 어려움) 때문에 무릎 꿇기 자세가 반영되는지 골렘으로 먼저 확인한다.
+- 톤: 가이드 규칙 14(화려함 절제)를 따른다. 아이들 이미지를 첨부하므로 기존 톤이 유지된다.
+
+| 보스 | 자세 | 무너진 포인트 |
+|---|---|---|
+| 골렘 타이탄 | 한쪽 무릎을 꿇고 방패 팔을 늘어뜨림 | 머리가 앞으로 처지고 가슴 균열이 드러남 |
+| 스톰 와이번 | 공중에서 옆으로 기울고, 한쪽 날개는 접혀 처지고 다른 날개로 버팀 | 목과 꼬리가 힘없이 처짐 |
+| 스파이더 퀸 | 한쪽 다리들이 꺾여 몸통이 옆으로 기울어짐 | 독니가 벌어진 채 늘어지고 앞다리가 흐트러짐 |
+| 키메라 비스트 | 앞다리가 꺾여 앞으로 주저앉음 | 사자 머리가 숙여지고, 뱀 꼬리와 날개가 처짐 |
+| 아케인 오버로드 | 공중에서 기울어지며 한 손으로 머리를 짚음 | 왕관이 비뚤어지고 마도서가 손에서 미끄러짐 |
+
+**POSE_GROGGY (`boss_1_groggy.png`)**
+```
+Pose: staggered and off-balance inside the 1:1 square, dropped down onto one knee with the other leg bent and its foot planted, the granite slab shield arm hanging heavily down at its side, the pillar fist lowered, the stone head drooping forward and tilted to one side, the void crack on its chest exposed, a dazed and unsteady guardian.
+```
+**POSE_GROGGY (`boss_2_groggy.png`)**
+```
+Pose: dazed and lurching in mid-air inside the 1:1 square, body tilted sideways, one wing half-folded and sagging low while the other wing stays spread wide straining to hold balance, the neck drooping with the horned head lolling to one side, the long barbed tail hanging limp.
+```
+**POSE_GROGGY (`boss_3_groggy.png`)**
+```
+Pose: staggered and off-balance inside the 1:1 square, the legs on one side buckled so the body tilts heavily toward that side, the legs on the other side splayed out unevenly, the fangs hanging slack and parted, the forelegs drooping in disarray.
+```
+**POSE_GROGGY (`boss_4_groggy.png`)**
+```
+Pose: staggered inside the 1:1 square, the front legs buckled so the chest sinks forward and low while the hind legs stay standing, the lion head drooping heavily, the serpent tail hanging limp, the bat wings half-folded and sagging.
+```
+**POSE_GROGGY (`boss_5_groggy.png`)**
+```
+Pose: reeling in mid-air inside the 1:1 square, body tilted off-balance, one armored hand clutching his head, the shattered crown knocked askew, the grimoire slipping from his other hand with a few loose pages drifting, the dark violet void core dimmed.
+```
+
+**헤롱거림 표시 `fx_groggy_dizzy.png` (보스 공용 1장)**
+- 모양: 작은 앤티크 골드 별 3~4개가 옅은 보라 궤도선을 따라 고리 모양으로 도는 표시. 만화식 노란 별이 아니라 게임 톤에 맞춘다. 회전·흔들림·위치(보스별 머리 기준점)는 코드로 처리한다.
+- 조합: `[LAYER_ICON_HEAD] + [묘사] + [PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]` (`--rembg`, 가이드 1.2.1)
+- 가이드 규칙 14에 따라 화려하지 않게 만든다.
+- 묘사:
+```
+A dizzy daze marker: four small five-pointed stars of softly worn antique gold spaced evenly around a thin tilted oval orbit ring of muted violet, seen slightly from above, the center of the ring left empty.
+```
+- PALETTE:
+```
+Palette: softly worn antique gold, muted dusky violet, dark ink outlines.
+```
+
 ---
 
 ## 5. 에셋 체크리스트
@@ -354,6 +405,8 @@ Pose: berserk colossal final-form majesty filling the entire 1:1 square (nodes 7
 | 3 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
 | 4 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
 | 5 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
+
+- 공용 헤롱거림 표시 `fx_groggy_dizzy.png`: 미생성
 
 - 2026-12-21 기존 생성본 정리: `boss_N_phase_1.png` 5장은 `boss_N_idle.png`로, `boss_1_phase_3.png`는 `boss_1_extra_raise.png`, `boss_2_phase_2.png`는 `boss_2_extra_wingspread.png`, `boss_2_phase_3.png`는 `boss_2_extra_storm.png`로 이름을 바꿨다. `boss_1_phase_2.png`(방패를 바닥에 눕힌 어색한 자세), `boss_3_phase_2.png`(아이들과 거의 같음), `boss_3_phase_3.png`(거미줄이 일러스트에 붙어 구조물 분리 원칙과 충돌)는 삭제했다. 미생성이던 4·5스테이지 P2/P3 4장은 생성하지 않는다.
 
