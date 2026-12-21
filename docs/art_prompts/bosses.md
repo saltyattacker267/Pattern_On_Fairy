@@ -63,129 +63,145 @@
   - 원근 바닥 `bg_stage_N_ground.png`: `[LAYER_BG_GROUND_HEAD] + [GROUND] + [STYLE_BASE_UI] + [LAYER_BG_TAIL]`, 1:1, `--rembg` 미사용. 위아래·좌우가 모두 이어지는 반복 이미지.
   - 양옆 장식 `bg_prop_N_[이름].png` 3종: `[LAYER_PROP_HEAD] + [PROP] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]`, 세로 3:4, `--rembg` 사용. 좌우 반전본은 게임에서 뒤집어 쓰므로 따로 저장하지 않는다.
 - 블록 원문과 작성 원칙(바닥에 세워진 물체 금지, 부정문 명사 금지, 이음매·대칭 확인)은 `docs/art_style_guide.md` 1.2와 2장을 따른다.
-- 바닥은 가운데에 몬스터·룬 노드가 올라가므로 어둡고 차분한 색으로 하고, 반듯한 바둑판 줄눈처럼 3×3 노드와 헷갈리는 규칙적인 격자를 피한다.
+- 바닥은 가운데에 몬스터·룬 노드가 올라가므로 빛을 받더라도 중간 이하 밝기의 차분한 색으로 하고, 반듯한 바둑판 줄눈처럼 3×3 노드와 헷갈리는 규칙적인 격자를 피한다. 가까운 쪽은 가독성 막이 덮는다 (기획서 3.4). (2026-12-21 변경: 이전에는 "어둡고 차분한 색")
 - 하늘의 아래쪽 안개 색과 바닥의 색조를 맞춰 지평선에서 자연스럽게 이어지게 한다.
-- 몬스터 가독성 (2026-12-21 추가, 가이드 1.2): 몬스터 필드 뒤에 오는 하늘 아래쪽과 먼 바닥은 디테일·대비를 낮추고 옅은 안개로 몬스터보다 밝게 날린다. 스테이지 몬스터와 같은 재질·색이 몬스터 필드 뒤에 크게 깔리지 않게 한다. 아래 3.1~3.5 블록은 배경 컨셉 확정 때 이 규칙에 맞게 다시 점검한다.
+- 몬스터 가독성 (2026-12-21 추가, 가이드 1.2): 몬스터 필드 뒤에 오는 하늘 아래쪽과 먼 바닥은 디테일·대비를 낮추고 옅은 안개로 몬스터보다 밝게 날린다. 스테이지 몬스터와 같은 재질·색이 몬스터 필드 뒤에 크게 깔리지 않게 한다. 아래 3.1~3.5 블록은 2026-12-21 빛 컨셉으로 다시 썼다.
 - 2026-12-16 부감 세로 반복 1장 블록(`bg_stage_N.png`)은 폐기했다. 생성본 5장은 새 에셋이 확정되면 삭제한다.
 
-### 3.1 1스테이지 - 이끼 덮인 고성 정원
+### 3.0 스테이지별 빛 컨셉 (2026-12-21 사용자 결정)
+
+배경은 빛을 최대한 살린다. 몬스터 필드 뒤(하늘 아래쪽, 지평선, 먼 바닥)를 화면에서 가장 밝고 흐린 영역으로 두어 몬스터 가독성(가이드 1.2)과 신비로운 톤(가이드 규칙 14)을 함께 맞춘다. 이전 블록의 어두운 황혼·한밤 하늘과 공허 표현은 폐기했다.
+
+| 스테이지 | 빛 | 지평선 안개 색 |
+|---|---|---|
+| 1 고성 정원 | 새벽빛 (첫 햇살, 아침 안개) | 밝은 옅은 금색 + 옅은 이끼 녹색 |
+| 2 뇌운 절벽 섬 | 뇌광 (구름 속에서 터지는 번개가 하늘 전체를 밝힘) | 밝은 은빛 청회색 |
+| 3 독안개 늪 숲 | 초록색 아지랑이 (빛이 퍼지는 옅은 녹색 안개) | 밝은 옅은 비취색 |
+| 4 연금술 공방 (실내) | 곳곳에 밝혀진 횃불 (따뜻한 호박색 불빛과 연기 안개) | 밝은 따뜻한 호박색 |
+| 5 요정 왕궁 | 석양이 드리운 황혼 (무너진 천장 너머 노을) | 밝은 장밋빛 금색 |
+
+- 켈틱 문양 (가이드 규칙 14): 1스테이지 석조 기둥·아치, 5스테이지 왕궁 기둥·아치·바닥 상감에만 가볍게 쓴다.
+- 횃불·번개 같은 빛은 하늘과 바닥 묘사에 넣는다. 배경 제거하는 장식 스프라이트에는 `glow` 계열 표현을 쓰지 않고 `lit by ~ light`로 빛을 받는 상태만 쓴다 (가이드 규칙 7).
+- 바닥은 반복 이미지라 국소적인 빛 웅덩이가 반복되어 보일 수 있으므로 빛을 고르게 받는 것으로 쓴다 (`LAYER_BG_GROUND_HEAD`의 even lighting).
+
+### 3.1 1스테이지 - 이끼 덮인 고성 정원 (새벽빛)
 
 **SKY (`bg_stage_1_sky.png`)**
 ```
-Scene: an ancient overgrown fairy fortress garden at twilight stretching toward the horizon, distant silhouettes of crumbling moss-draped granite towers and broken archways on the far horizon, a deep misty dusk-indigo sky with faint mossy teal light near the horizon, small wisps of violet void haze drifting far away, the low fog below the horizon in dark mossy teal-grey.
+Scene: an ancient overgrown fairy fortress garden at dawn stretching toward the horizon, distant soft silhouettes of crumbling moss-draped granite towers and broken archways on the far horizon, the first light of dawn flooding the whole sky in pale gold and soft rose fading up into clear pale blue, gentle sunbeams slanting through the morning mist, the low fog below the horizon in luminous pale gold and soft mossy green, the sky near the horizon the brightest part of the image, soft low-contrast distant details.
 ```
 **GROUND (`bg_stage_1_ground.png`)**
 ```
-Ground: dark weathered granite flagstones of irregular sizes and shapes with mossy cracks between them, patches of emerald moss, wild clover and creeping ivy tendrils, scattered small fallen pebbles and leaves, a few faint wisps of violet void haze seeping from thin cracks, muted dusk-indigo and dark mossy green tones.
+Ground: weathered grey granite flagstones of irregular sizes and shapes with mossy cracks between them, patches of emerald moss, wild clover and creeping ivy tendrils, scattered small fallen pebbles and leaves, evenly washed in soft warm dawn light with pale gold highlights and cool mossy shadows, calm medium-dark tones.
 ```
 **PROP**
 - `bg_prop_1_pillar.png`
 ```
-Object: a tall crumbling carved granite garden pillar with a broken top, wrapped in thick emerald ivy vines and patches of moss, dark weathered grey stone with dusk-indigo shadows.
+Object: a tall crumbling carved granite garden pillar with a broken top and faint carved Celtic knotwork bands, wrapped in thick emerald ivy vines and patches of moss, weathered grey stone lit by soft warm dawn light.
 ```
 - `bg_prop_1_arch.png`
 ```
-Object: a ruined fragment of a moss-draped granite fortress archway, one standing side with half of the broken arch curving overhead, ivy hanging from the stones, dark weathered grey stone with dusk-indigo shadows.
+Object: a ruined fragment of a moss-draped granite fortress archway with faint carved Celtic spiral motifs on its stones, one standing side with half of the broken arch curving overhead, ivy hanging from the stones, weathered grey stone lit by soft warm dawn light.
 ```
 - `bg_prop_1_oak.png`
 ```
-Object: a gnarled ancient oak tree with a twisted trunk and a dense dark emerald leaf canopy, moss on the bark, thick roots spreading at the base.
+Object: a gnarled ancient oak tree with a twisted trunk and a dense emerald leaf canopy, moss on the bark, thick roots spreading at the base, lit by soft warm dawn light.
 ```
 
-### 3.2 2스테이지 - 뇌운의 절벽 섬
+### 3.2 2스테이지 - 뇌운의 절벽 섬 (뇌광)
 
 **SKY (`bg_stage_2_sky.png`)**
 ```
-Scene: a vast sea of brooding storm clouds stretching toward the horizon, distant floating slate-rock cliff islands with tiny ruined stone watchtowers on the far horizon, a deep storm-indigo and slate-grey sky with muted golden forked lightning deep inside the far cloud banks, the low fog below the horizon in dark slate-grey.
+Scene: a vast sea of storm clouds stretching toward the horizon, distant floating slate-rock cliff islands with tiny ruined stone watchtowers on the far horizon, brilliant forked lightning bursting inside the cloud banks and lighting the whole stormy sky from within in pale gold and silvery blue, luminous silvery storm light filling the air, the low fog below the horizon in bright silvery blue-grey, the sky near the horizon the brightest part of the image, soft low-contrast distant details.
 ```
 **GROUND (`bg_stage_2_ground.png`)**
 ```
-Ground: a dense flat sea of dark storm-indigo and slate-grey thunderclouds seen from above, soft rolling cloud tops of varied sizes spread evenly, faint muted golden glows of lightning flickering inside a few scattered clouds, small dark gaps of shadow between the cloud tops.
+Ground: a dense flat sea of storm-blue and silver-grey thunderclouds seen from above, soft rolling cloud tops of varied sizes spread evenly, pale gold lightning light shining inside many scattered clouds and lighting their tops, soft blue shadows between the cloud tops, calm medium tones.
 ```
 **PROP**
 - `bg_prop_2_crag.png`
 ```
-Object: a floating jagged dark slate-rock crag with windswept dark cliff grass on top and small rocks crumbling from its pointed underside.
+Object: a floating jagged dark slate-rock crag with windswept cliff grass on top and small rocks crumbling from its pointed underside, lit by cold silvery lightning light.
 ```
 - `bg_prop_2_tower.png`
 ```
-Object: a weathered ruined stone watchtower standing on a small floating slate-rock island, broken battlements at the top, dark cliff grass around its base, the rock island tapering to a jagged point underneath.
+Object: a weathered ruined stone watchtower standing on a small floating slate-rock island, broken battlements at the top, cliff grass around its base, the rock island tapering to a jagged point underneath, lit by cold silvery lightning light.
 ```
 - `bg_prop_2_deadtree.png`
 ```
-Object: a storm-bent dead tree with bare twisted dark branches leaning to one side, growing from a small floating chunk of dark slate rock.
+Object: a storm-bent dead tree with bare twisted dark branches leaning to one side, growing from a small floating chunk of slate rock, lit by cold silvery lightning light.
 ```
 
-### 3.3 3스테이지 - 독안개 늪 숲
+### 3.3 3스테이지 - 독안개 늪 숲 (초록색 아지랑이)
 
 **SKY (`bg_stage_3_sky.png`)**
 ```
-Scene: a dense ancient swamp forest at night stretching toward the horizon, distant dark silhouettes of towering cypress trees draped with hanging moss along the far horizon, a deep violet night sky veiled by drifting pale olive-green poison mist, the low fog below the horizon in murky olive-green.
+Scene: a dense ancient swamp forest stretching toward the horizon, distant silhouettes of towering cypress trees draped with hanging moss along the far horizon, a luminous shimmering haze of pale green mist filling the air, soft light diffusing through it in bright jade and pale lime green, faint shafts of light between the trees, the low fog below the horizon in luminous pale jade green, the sky near the horizon the brightest part of the image, soft low-contrast distant details.
 ```
 **GROUND (`bg_stage_3_ground.png`)**
 ```
-Ground: dark murky reflective swamp water covered with scattered patches of duckweed and lily pads, small mossy mud islets of varied sizes with tiny dark plum-purple and muted chartreuse toadstools, floating twigs, thin wisps of pale olive-green fog drifting over the surface, deep teal and dark olive tones.
+Ground: murky reflective swamp water mirroring a pale green haze, covered with scattered patches of duckweed and lily pads, small mossy mud islets of varied sizes with tiny plum-purple and muted chartreuse toadstools, floating twigs, thin wisps of pale jade-green mist drifting over the surface, evenly lit teal and olive tones, calm medium-dark tones.
 ```
 **PROP**
 - `bg_prop_3_cypress.png`
 ```
-Object: a tall gnarled dark swamp cypress tree with long curtains of hanging moss and twisted knobby roots at its base.
+Object: a tall gnarled swamp cypress tree with long curtains of hanging moss and twisted knobby roots at its base, lit by soft pale green hazy light.
 ```
 - `bg_prop_3_toadstool.png`
 ```
-Object: a cluster of giant swamp toadstools of different heights, dark plum-purple and muted chartreuse caps with pale olive-green spots, growing from a small mossy mud mound.
+Object: a cluster of giant swamp toadstools of different heights, plum-purple and muted chartreuse caps with pale olive-green spots, growing from a small mossy mud mound, lit by soft pale green hazy light.
 ```
 - `bg_prop_3_stump.png`
 ```
-Object: a broken dead tree snag with splintered top, dark rotting bark draped with hanging moss, sprawling twisted roots at the base.
+Object: a broken dead tree snag with splintered top, rotting bark draped with hanging moss, sprawling twisted roots at the base, lit by soft pale green hazy light.
 ```
 
-### 3.4 4스테이지 - 버려진 연금술 공방
+### 3.4 4스테이지 - 버려진 연금술 공방 (횃불)
 
 **SKY (`bg_stage_4_sky.png`)**
 ```
-Scene: the far end of an endless abandoned royal alchemy workshop hall stretching toward the horizon, distant soaring gothic vaulted dark stone arches and tall arched windows admitting moody midnight-indigo moonlight with muted emerald reflections, rows of dusty shelves fading into the distance, the low fog below the horizon in dusty dark indigo-grey.
+Scene: the far end of an endless abandoned royal alchemy workshop hall stretching toward the horizon, distant soaring gothic vaulted stone arches and rows of dusty shelves fading into the distance, countless torches burning in iron wall brackets and braziers all along the hall, filling the air with warm amber firelight and a hazy golden smoke, the low haze below the horizon in luminous warm amber, the far end of the hall near the horizon the brightest part of the image, soft low-contrast distant details.
 ```
 **GROUND (`bg_stage_4_ground.png`)**
 ```
-Ground: a cracked dark stone workshop floor of irregular worn flagstones in varied sizes, small scattered faint weathered bronze alchemical rune marks, spilled glass shards, small puddles of muted emerald liquid, scattered loose parchment scraps, dust in the cracks, dark midnight-indigo and slate tones.
+Ground: a cracked stone workshop floor of irregular worn flagstones in varied sizes, small scattered faint weathered bronze alchemical rune marks, spilled glass shards, small puddles of muted emerald liquid, scattered loose parchment scraps, dust in the cracks, evenly washed in warm amber torchlight with cool slate shadows in the cracks, calm medium-dark tones.
 ```
 **PROP**
 - `bg_prop_4_shelf.png`
 ```
-Object: a tall dark wooden alchemy shelf crowded with dusty glass alembics, flasks of muted emerald and amber liquid and old books, a tarnished brass pipe running up its side.
+Object: a tall dark wooden alchemy shelf crowded with dusty glass alembics, flasks of muted emerald and amber liquid and old books, a tarnished brass pipe running up its side, a burning torch in an iron bracket on its side, lit by warm amber torchlight.
 ```
 - `bg_prop_4_boiler.png`
 ```
-Object: a tall tarnished brass and copper alchemical boiler column with riveted plates, coiled pipes, gauges and a small furnace door glowing faint muted emerald.
+Object: a tall tarnished brass and copper alchemical boiler column with riveted plates, coiled pipes, gauges and a small open furnace door showing warm amber fire, lit by warm amber torchlight.
 ```
 - `bg_prop_4_retort.png`
 ```
-Object: a heavy dark wooden workbench stand holding large copper retorts and a tall glass distillation apparatus with muted emerald liquid, tarnished brass clamps and tubes.
+Object: a heavy dark wooden workbench stand holding large copper retorts and a tall glass distillation apparatus with muted emerald liquid, tarnished brass clamps and tubes, lit by warm amber torchlight.
 ```
 
-### 3.5 5스테이지 - 공허에 잠긴 요정 왕궁
+### 3.5 5스테이지 - 요정 왕궁 (석양이 드리운 황혼)
 
 **SKY (`bg_stage_5_sky.png`)**
 ```
-Scene: the far end of an endless void-submerged fairy palace hall stretching toward the horizon, distant silhouettes of shattered royal-blue marble pillars and a broken vaulted roof opening onto a dark obsidian-indigo and deep violet starry void, faint antique-gold glints on far ruins, the low fog below the horizon in deep violet-indigo.
+Scene: the far end of a vast ruined fairy palace hall stretching toward the horizon, distant silhouettes of shattered royal-blue marble pillars and a broken vaulted roof open to the sky, a sweeping sunset twilight sky beyond in warm amber, rose and soft lavender fading upward, long golden sunset light streaming through the broken roof and archways, faint antique-gold glints on far ruins, the low haze below the horizon in luminous warm rose-gold, the sky near the horizon the brightest part of the image, soft low-contrast distant details.
 ```
 **GROUND (`bg_stage_5_ground.png`)**
 ```
-Ground: irregular broken royal-blue marble floor slabs of varied sizes floating apart over a dark obsidian-indigo and deep violet starry void, thin worn antique-gold inlay lines on some slabs, deep violet void fissures, scattered drifting parchment pages and small marble debris, dark muted tones with the void showing between slabs.
+Ground: irregular cracked royal-blue marble floor slabs of varied sizes fitted closely together, thin worn antique-gold Celtic knotwork inlay lines on some slabs, a few thin dark violet fissures, scattered drifting parchment pages and small marble debris, evenly washed in warm amber and rose sunset light with soft lavender shadows, calm medium tones.
 ```
 **PROP**
 - `bg_prop_5_pillar.png`
 ```
-Object: a tall shattered royal-blue marble palace pillar with antique-gold filigree bands, its upper part broken off, cracked by glowing deep violet void fissures.
+Object: a tall shattered royal-blue marble palace pillar with worn antique-gold Celtic knotwork bands, its upper part broken off, a few thin dark violet fissures, lit by warm sunset light.
 ```
 - `bg_prop_5_banner.png`
 ```
-Object: a tall antique-gold royal banner pole with a torn deep crimson-violet velvet banner hanging from it, frayed edges and faded gold embroidery.
+Object: a tall antique-gold royal banner pole with a torn deep crimson-violet velvet banner hanging from it, frayed edges and faded gold embroidery, lit by warm sunset light.
 ```
 - `bg_prop_5_arch.png`
 ```
-Object: a floating broken fragment of a royal-blue marble palace archway with antique-gold filigree trim, its underside crumbling into small pieces, cracked by deep violet void fissures.
+Object: a broken fragment of a royal-blue marble palace archway with worn antique-gold Celtic knotwork trim, its edges crumbling into small pieces, a few thin dark violet fissures, lit by warm sunset light.
 ```
 
 ---

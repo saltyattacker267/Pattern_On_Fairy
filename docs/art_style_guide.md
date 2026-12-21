@@ -182,7 +182,7 @@ No text, no letters, no watermark, no borders, no ground shadow, no background e
 ```
 Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, the horizon line runs straight across at three quarters of the image height, distant scenery above the horizon, below the horizon only soft low fog, no characters, no text, no letters, no watermark, no borders.
 ```
-- 실내 스테이지(4·5)는 하늘 대신 먼 실내 풍경(홀 끝의 창, 무너진 천장 너머 공허)을 장면 묘사에 쓴다.
+- 실내 스테이지(4·5)는 하늘 대신 먼 실내 풍경(횃불이 밝힌 홀 끝, 무너진 천장 너머 석양)을 장면 묘사에 쓴다 (2026-12-21 빛 컨셉, `docs/art_prompts/bosses.md` 3.0).
 - 게임은 이 이미지를 화면 너비에 맞추고 이미지 속 지평선(위에서 3/4 높이)을 화면 지평선(위에서 약 20%)에 맞춘다. 지평선 아래는 원근 바닥이 덮으므로 안개만 둔다.
 
 ### LAYER_BG_GROUND_HEAD (배경 원근 바닥 앞부분, 2026-12-17 추가)
@@ -276,6 +276,7 @@ Subtle canvas and aged paper grain texture.
 14. **화려함 절제, 신비로운 요정 톤 (2026-12-21 사용자 결정):** 게임은 화려한 요정 이미지가 아니라 신비로운 요정 이미지를 지향한다. 기존 에셋(캐릭터, 몬스터, 보스, UI 1단계)은 이미 이 범위 안에 있다고 보고 그대로 유지하며, 새 에셋도 기존 화풍과 재질을 크게 벗어나지 않게 만든다.
    - 새 프롬프트에 화려함을 키우는 표현을 넣지 않는다: `sparkling`, `glittering`, `jewel-encrusted`, `ornate baroque`, `rainbow`, `shiny polished` 등. 장식을 늘리거나 채도·광택을 높이는 수식어도 쓰지 않는다.
    - 켈틱 문양(매듭 인터레이스, 세 갈래 나선, 돌에 새긴 선각)은 어울리는 곳에만 가볍게 쓴다 (예: 고대 석조물, 선돌 같은 배경 장식, 구조물의 새김). 모든 에셋에 넣지 않으며, 기존 UI 재질(`UI_MATERIAL`)은 바꾸지 않는다.
+15. **확인 지점에서 멈추기 (2026-12-21 사용자 결정):** 작업을 한 번에 맡았더라도 기획서 1.5의 확인 지점(STOP)에서 멈추고 사용자 확인을 받은 뒤 다음 단계로 넘어간다. 같은 에셋은 최대 2회까지만 생성하고, 컨셉이 문서에 확정되지 않은 카테고리(현재 UI 2·3단계)는 생성하지 않는다.
 
 ---
 
