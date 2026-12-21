@@ -66,6 +66,32 @@
 - 글자, 숫자, 기호를 이미지에 넣지 않는다 (코드로 출력). 예외: HOME, 일시정지 원형 버튼은 기호를 그림에 포함한다 (2026-12-16 사용자 결정, 기획서 3.6).
 - 모든 UI 부품에 `docs/art_prompts/ui.md`의 `UI_MATERIAL` 공통 블록(재질·색감)을 넣는다.
 
+### 1.2.3 보스 구조물 조각 (`--rembg` 사용, 2026-12-21 추가)
+```
+[LAYER_STRUCT_JOINT_HEAD 또는 LAYER_STRUCT_SEGMENT_HEAD] + [보스 STRUCT 묘사] + [보스 PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]
+```
+- 대상: 보스 패턴 구간에서 궤적 모양을 그리는 구조물 조각 (기획서 4.6). 보스별 구조물 소재와 STRUCT 묘사 블록은 `docs/art_prompts/bosses.md`에 있다.
+- 구조물을 한 장으로 그리지 않는다. Canvas가 궤적 노드마다 **매듭**을, 이어지는 두 노드 사이마다 **선분**을 놓아 조립한다 (기획서 1.4 3단계).
+- **매듭** `boss_N_struct_joint.png`: 1:1, 노드 1칸 크기. 가운데에 놓인 대칭에 가까운 형태로, 지름은 이미지 폭의 약 60%로 한다. 가로, 세로, 대각선 어느 방향에서 들어오는 선분 끝도 덮어야 하므로 한 방향으로 길쭉하면 안 된다.
+- **선분** `boss_N_struct_segment.png`: 1:1, 가로 방향 직선. 왼쪽 끝과 오른쪽 끝이 이미지 가장자리에서 잘려 있어 가로로 이어 붙여도 이음새가 없어야 한다. 굵기는 일정하게 이미지 높이의 약 20%로 하고 세로 가운데에 둔다. 코드가 선분을 두 노드를 잇는 각도로 회전하고, 길이 방향으로 반복해 그린다 (늘리지 않음).
+  - 생성 후 2장을 가로로 이어 붙여 이음새를 확인한다. 이음새만 어긋나면 배경 바닥과 같은 후처리를 좌우에 적용하고, 끊김이 크면 다시 생성한다 (1.2 바닥과 같은 절차).
+  - 예외: 골렘 성벽은 위에서 빛을 받는 재질이라 회전하면 어색하다. 가로 `_segment_h`와 세로 `_segment_v`를 따로 생성한다. 골렘 궤적은 가로·세로 구간만 쓴다.
+- 꺾임 조각: 꺾이는 지점은 매듭이 선분 이음새를 덮는다. 골렘 파일럿에서 L자(`7-4-1-2-3`)를 조합해 보고, 꺾임이 어색하면 ㄴ자 꺾임 조각을 추가한다.
+- 발광은 코드로 그린다 (규칙 7). 페이즈가 올라갈 때의 발광 강화도 코드로 처리한다 (보스당 구조물 1세트).
+- 흰색 소재는 색을 지정한다 (규칙 4). 예: 거미줄 실은 흰색이 아니라 옅은 색조를 지정한다.
+- 생성 후 검증: 노드 그리드 위에 실제 궤적으로 조립한 미리보기를 만들어, 궤적 노드 위를 모두 지나는지와 궤적에 없는 노드를 건드리지 않는지 확인한다.
+
+### LAYER_STRUCT_JOINT_HEAD (구조물 매듭 앞부분, 2026-12-21 추가)
+```
+Single game sprite piece, square 1:1 composition, one compact object centered in the frame and filling about sixty percent of the width, nearly symmetrical so it reads the same from every direction, flat orthographic front view, no characters, no text, no letters, no watermark, no borders, no ground shadow, no background effects.
+```
+
+### LAYER_STRUCT_SEGMENT_HEAD (구조물 선분 앞부분, 2026-12-21 추가)
+```
+Single seamless straight game sprite segment, square 1:1 composition, one straight band running perfectly horizontally across the full width of the frame from the left edge to the right edge, both ends cut off flat exactly at the image edges so it tiles end to end, constant thickness about one fifth of the image height, centered vertically, flat orthographic front view, no characters, no text, no letters, no watermark, no borders, no ground shadow, no background effects.
+```
+- 골렘 `_segment_v`는 `running perfectly horizontally across the full width ... from the left edge to the right edge`를 `running perfectly vertically down the full height ... from the top edge to the bottom edge`로, `centered vertically`를 `centered horizontally`로, `one fifth of the image height`를 `one fifth of the image width`로 바꾼다.
+
 ### 1.3 블록 교체 규칙
 | 에셋 | 용도 | VIEW | 고정 블록 | 교체 블록 |
 |---|---|---|---|---|
@@ -75,7 +101,8 @@
 | `fairy_battle_back.png` | 전투 (2.5D 백뷰, 기준 백뷰) | VIEW_BATTLE_BACK | IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK |
 | `battle_back_[동료영문명]_left.png` / `_right.png` | 전투 (2.5D 백뷰) | VIEW_BATTLE_BACK_PARTNER | 동료 IDENTITY_BACK, OUTFIT_BACK, STYLE_BASE_BACK | POSE_BATTLE_BACK (동료별 고유 준비 자세). 접미사는 캐릭터 고개(얼굴)가 향한 방향. 한 장만 생성하고 나머지는 좌우 반전본으로 만든다. 게임은 왼쪽 슬롯에 `_right`, 오른쪽 슬롯에 `_left`를 써서 화면 안쪽을 보게 한다 (2026-12-13) |
 | `monster_[아이디].png` | 몬스터 필드 (노드별 소형 무리, 2026-12-10 변경) | VIEW_MONSTER | 몬스터 IDENTITY | 정면 중립 POSE 1종, 1:1 정사각형 구성 (궤적 표현 없음) |
-| `boss_N_phase_1~3.png` | 보스 필드 | VIEW_MONSTER | 보스 IDENTITY | 페이즈별 변화 묘사 + 노드 궤적 기반 POSE |
+| `boss_N_idle.png` / `boss_N_groggy.png` / `boss_N_extra_[이름].png` | 보스 필드 (2×2 칸, 2026-12-21 변경, 기획서 4.6) | VIEW_MONSTER | 보스 IDENTITY | 상태별 POSE (아이들 / 그로기 / 연출용), 1:1 정사각형 구성 (궤적 표현 없음). 이전 `boss_N_phase_1~3.png`(노드 궤적 기반 POSE)는 폐기 |
+| `boss_N_struct_joint.png` / `boss_N_struct_segment.png` | 보스 궤적 구조물 조각 (2026-12-21 추가) | - (LAYER_STRUCT_JOINT_HEAD / LAYER_STRUCT_SEGMENT_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL, 보스 PALETTE | 보스 STRUCT 묘사 (골렘 선분만 `_segment_h` / `_segment_v`) |
 | `bg_stage_N_sky.png` | 전투 배경 하늘·지평선 (고정, 2026-12-17) | - (LAYER_BG_SKY_HEAD) | STYLE_BASE_UI, LAYER_BG_TAIL | 지역별 하늘·먼 풍경 묘사 |
 | `bg_stage_N_ground.png` | 전투 배경 원근 바닥 (위아래·좌우 반복, 2026-12-17) | - (LAYER_BG_GROUND_HEAD) | STYLE_BASE_UI, LAYER_BG_TAIL | 지역별 평평한 지면 묘사 |
 | `bg_prop_N_[이름].png` | 전투 배경 양옆 장식 (다가오는 스프라이트, 2026-12-17) | - (LAYER_PROP_HEAD) | STYLE_BASE_UI, LAYER_SPRITE_TAIL | 장식 대상 묘사 |
@@ -187,7 +214,7 @@ Subtle canvas and aged paper grain texture.
 | `docs/art_prompts/fairy.md` | 주인공 페어리 (일러스트, 로비, 코스튬, 전투 백뷰) | `assets/characters/fairy/` |
 | `docs/art_prompts/partners.md` | 동료 페어리 11인 (컷인, 전투 백뷰) | `assets/characters/partners/` |
 | `docs/art_prompts/monsters.md` | 스테이지 몬스터 15종 (폼별) | `assets/monsters/` |
-| `docs/art_prompts/bosses.md` | 스테이지 보스 5종 (페이즈별) + 스테이지 배경 (하늘·바닥·장식) | `assets/bosses/`, `assets/backgrounds/` |
+| `docs/art_prompts/bosses.md` | 스테이지 보스 5종 (아이들·그로기 일러스트, 구조물 조각) + 스테이지 배경 (하늘·바닥·장식) | `assets/bosses/`, `assets/backgrounds/` |
 | `docs/art_prompts/ui.md` | UI 아이콘, UI 부품 (패널, 버튼, 게이지 등) | `assets/ui/` |
 | - | 테스트 생성물 | `assets/test/` |
 

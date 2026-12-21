@@ -1,12 +1,14 @@
 # 스테이지 보스 5종 및 배경 - 캐릭터 시트
 
-- 보스 저장 폴더: `assets/bosses/` (파일 규격: `boss_[스테이지]_phase_[1~3].png`, 페이즈당 1폼)
+- 보스 저장 폴더: `assets/bosses/` (파일 규격, 2026-12-21 변경: 아이들 `boss_[스테이지]_idle.png`, 그로기 `boss_[스테이지]_groggy.png`, 연출용 `boss_[스테이지]_extra_[이름].png`, 구조물 매듭 `boss_[스테이지]_struct_joint.png`, 구조물 선분 `boss_[스테이지]_struct_segment.png` (골렘만 `_segment_h` / `_segment_v`). 이전 `boss_[스테이지]_phase_[1~3].png` 규격 폐기)
 - 배경 저장 폴더: `assets/backgrounds/` (파일 규격: `bg_stage_[스테이지]_sky.png`, `bg_stage_[스테이지]_ground.png`, `bg_prop_[스테이지]_[이름].png`, 2026-12-17 변경)
 - 보스 시점: `VIEW_MONSTER` / 배경: 가이드 1.2 배경 조합 (3D 백뷰 원근 3분할)
 - 공통 블록 및 작업 규칙은 `docs/art_style_guide.md`, 궤적/기믹/연출 규칙은 기획서 3.5 및 6장을 따른다.
 - 보스별 IDENTITY / PALETTE 영문 블록은 생성 착수 시 작성한다.
 - 노드 번호는 숫자패드 배치(윗줄 `7 8 9`, 가운데 `4 5 6`, 아랫줄 `1 2 3`)를 따른다 (2026-12-10 변경, 기획서 상단 참조).
-- 페이즈 이미지 원칙: 같은 보스의 3페이즈는 동일 IDENTITY를 유지하고, 페이즈가 진행될수록 분노해 몸집이 커지는 변화(발광 강화, 근육·날개·마력 팽창)를 추가한다 (2026-12-12 변경: 손상 컨셉 폐기). P2 이후는 P1 이미지를 기준 이미지로 첨부한다.
+- 보스 전투 방식 (2026-12-21 사용자 결정, 기획서 4.6): 보스 일러스트는 궤적을 표현하지 않는다. 패턴 구간에는 흐릿한 보스가 필드를 튕겨 다니고, 앞에 나온 구조물이 궤적 모양을 그린다. HP가 페이즈 기준선에 닿으면 구조물이 사라지고 선명한 그로기 이미지로 바뀐다.
+- 일러스트 원칙: 아이들, 그로기, 연출용 모두 동일 IDENTITY를 유지하고, 필드 2×2 칸에 들어가는 1:1 정사각형으로 그린다. 2×2 규격만 맞으면 연출용 일러스트를 상황에 따라 추가로 쓸 수 있다.
+- 페이즈 분노 표현: 보스 이미지를 페이즈별로 바꾸지 않고, 구조물 발광 강화(코드)로 표현한다. 이전 페이즈 이미지 원칙(2026-12-12, 페이즈마다 몸집이 커지는 P1~P3 3장)은 폐기한다.
 
 ---
 
@@ -20,10 +22,22 @@
 | 4 | 버려진 연금술 공방 | 키메라 비스트 | 왕실 연금술사의 실험체(사자/뱀/박쥐 날개)가 공허 촉매로 거대화 | 쌍두 연격 + 도약 |
 | 5 | 공허에 잠긴 요정 왕궁 | 아케인 오버로드 | 금지된 마도서와 융합한 공허의 군주 (최종 보스) | 은폐 + 종합 |
 
-## 2. 페이즈별 외형
+## 2. 보스 구조물 및 페이즈별 궤적 (2026-12-21 변경)
 
-| 보스 | 페이즈 | 이름 | 궤적 | 외형 변화 |
-|---|---|---|---|---|
+구조물은 보스 정체성과 연결된 소재 1종이며, 노드 위 **매듭**과 노드 사이 **선분** 조각으로 조립한다 (가이드 1.2.3, 기획서 1.4·4.6). 3페이즈 모두 같은 구조물 세트를 쓰고 발광 강도만 코드로 올린다.
+
+| 보스 | 구조물 소재 | 매듭 (노드 위) | 선분 (노드 사이) | P1 궤적 | P2 궤적 | P3 궤적 |
+|---|---|---|---|---|---|---|
+| 골렘 타이탄 | 무너진 요새의 석조 성벽 | 석조 기둥 머리 | 성벽 (가로·세로 2장) | ㅣ자 `7-4-1` | L자 `7-4-1-2-3` | ㄷ자 `9-8-7-4-1-2-3` |
+| 스톰 와이번 | 번개 줄기 | 번개 방전 구체 | 번개 줄기 | 낙뢰 `8-5-2` | 활공 `4-7-8-9-6` | 번개 Z자 `7-8-9-5-1-2-3` |
+| 스파이더 퀸 | 거미줄 실 | 거미줄 매듭 | 굵은 거미줄 실 | 독니 `1-5-9` | 다리 `4-5-6-3-2` | 오각 거미줄 `8-4-1-2-3-6-8` (닫힘) |
+| 키메라 비스트 | 실험체 구속 사슬 | 족쇄 고리 | 황동 사슬 | 심장 박동 `4-5-9` | 갈고리 발톱 `7-8-9-6-3` | 연속 도약 N자 `1-4-7-5-3-6-9` |
+| 아케인 오버로드 | 금빛 룬 마법진 선 | 룬 원판 | 룬 문양 띠 | 왜곡 코어 `7-5-3-6` | 마도서 펼침 M자 `1-4-7-5-9-6-3` | 나선 마법진 `7-8-9-6-3-2-1-4-5` |
+
+- 키메라 비스트는 사용자 결정(2026-12-21)으로 구속 사슬을 쓴다 (대안이던 공허 촉매 유리관은 미채택).
+- 이전 "페이즈별 외형" 표(자세로 궤적을 표현하는 P1~P3 외형 변화)는 2026-12-21 폐기했다. 3×3 그리드를 겹쳐 검증한 결과 11장 중 2~3장만 궤적이 읽혔다 (기획서 1.4 변경 사유).
+
+---|---|---|---|---|
 | 골렘 타이탄 | P1 | ㅣ자 | `7-4-1` | 여유 상태: 한쪽에 우뚝 선 석상 기둥 자세 (반전 시 반대쪽으로 무게 중심 이동) |
 | | P2 | L자 | `7-4-1-2-3` | 분노: 몸을 낮추고 방패 팔을 바닥에 내린 L자 자세 |
 | | P3 | ㄷ자 | `9-8-7-4-1-2-3` | 격노: 양팔을 크게 벌려 몸 전체로 ㄷ자 테두리를 이룬 거대한 전신 |
@@ -175,9 +189,15 @@ Object: a floating broken fragment of a royal-blue marble palace archway with an
 
 ---
 
-## 4. 보스 프롬프트 블록 (`assets/bosses/boss_N_phase_1~3.png`)
+## 4. 보스 프롬프트 블록 (`assets/bosses/`)
 
-- P1 조합: `[화풍 참고 지시문 (fairy_base.png 첨부)] + [LAYER_SPRITE_HEAD (square 1:1 명시)] + [VIEW_MONSTER] + [IDENTITY] + [POSE_P1] + [PALETTE] + [STYLE_BASE] + [LAYER_SPRITE_TAIL]` (`--rembg`)
+- 2026-12-21 변경 (기획서 4.6):
+  - 아이들 `boss_N_idle.png`: 기존 각 보스의 P1 생성본을 이름만 바꿔 재사용한다. 아래 POSE_P1이 그 생성 기록이다.
+  - 그로기 `boss_N_groggy.png`: 아이들 이미지 첨부 + 그로기 POSE로 생성한다. 그로기 POSE는 [미정]이며, 컨셉 확정 후 4.6에 추가한다.
+  - 연출용 `boss_N_extra_[이름].png`: 기존 P2/P3 생성본 중 연출에 쓸 만한 것을 이름만 바꿔 남긴다 (5장 체크리스트).
+  - 아래 POSE_P2/P3 블록은 폐기된 페이즈 궤적 자세의 생성 기록이다. 새로 생성할 때 쓰지 않는다.
+  - 구조물 조각은 4.6의 STRUCT 블록으로 생성한다.
+- (폐기 기록) P1 조합: `[화풍 참고 지시문 (fairy_base.png 첨부)] + [LAYER_SPRITE_HEAD (square 1:1 명시)] + [VIEW_MONSTER] + [IDENTITY] + [POSE_P1] + [PALETTE] + [STYLE_BASE] + [LAYER_SPRITE_TAIL]` (`--rembg`)
 - P2 / P3 조합: `[동일 보스 성장 지시문 (boss_N_phase_1.png 첨부)] + [LAYER_SPRITE_HEAD (square 1:1 명시)] + [VIEW_MONSTER] + [IDENTITY] + [POSE_P2/P3] + [PALETTE] + [STYLE_BASE] + [LAYER_SPRITE_TAIL]` (`--rembg`)
   - P2/P3 지시문: `Same boss monster as the attached image, grown larger and more enraged in a higher combat phase, keeping the exact same creature identity, materials, colors, and art style, while changing the pose and expanding its size as described below.`
 
@@ -296,19 +316,46 @@ Pose: enraged grand grimoire stance forming a monumental bold M-shape across the
 Pose: berserk colossal final-form majesty filling the entire 1:1 square (nodes 7-8-9-6-3-2-1-4-5). Towering fully-expanded Void Overlord armored figure framed by a bold, crisp dark-inked geometric antique-gold and deep-violet spiral arcane rune circle coiling tightly around his entire body: sweeping clockwise along the top edge (7-8-9), down the right edge (6-3), across the bottom edge (2-1), up mid-left (4), and spiraling cleanly into his massive fractured dark violet void core at exact center (5).
 ```
 
+### 4.6 구조물 STRUCT 블록 (2026-12-21 추가)
+
+조합 (가이드 1.2.3): `[LAYER_STRUCT_JOINT_HEAD 또는 LAYER_STRUCT_SEGMENT_HEAD] + [STRUCT 묘사] + [보스 PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]` (`--rembg`). 첨부 없이 텍스트로만 생성하고, 골렘 3장을 파일럿으로 먼저 생성해 조립 미리보기로 방향을 승인받은 뒤 나머지를 진행한다.
+
+**골렘 타이탄 (`boss_1`)**
+- JOINT: `A squat square carved dark granite fortress pillar cap seen from the front, a thick stone block with a tarnished antique-gold fairy crest carving at its center and emerald moss in its cracks.`
+- SEGMENT_H: `A section of a ruined fortress wall made of stacked dark granite blocks, emerald moss and creeping ivy along its top edge, lit from above.`
+- SEGMENT_V: `A section of a ruined fortress wall standing upright, stacked dark granite blocks running vertically, emerald moss and creeping ivy along its sides, lit from above.`
+
+**스톰 와이번 (`boss_2`)**
+- JOINT: `A crackling round burst of golden-yellow lightning discharge with short forked sparks spreading evenly in all directions, a dark storm-indigo core, crisp dark ink outlines.`
+- SEGMENT: `A single thick jagged golden-yellow lightning bolt with a dark storm-indigo core, crisp dark ink outlines, its small zigzags staying within a constant thickness.`
+
+**스파이더 퀸 (`boss_3`)**
+- JOINT: `A dense round knot of thick muted bone-grey spider silk strands wound tightly together like a small cocoon.`
+- SEGMENT: `A thick twisted rope of muted bone-grey spider silk strands with tiny toxic chartreuse-lime dew drops along it.`
+
+**키메라 비스트 (`boss_4`)**
+- JOINT: `A heavy round tarnished antique brass shackle ring with riveted plates and a small alchemical seal lock.`
+- SEGMENT: `A heavy chain of tarnished antique brass links lying perfectly straight, the links alternating face-on and edge-on.`
+
+**아케인 오버로드 (`boss_5`)**
+- JOINT: `A round antique-gold rune disc engraved with concentric arcane circles and angular runes on a deep royal indigo face.`
+- SEGMENT: `A straight deep royal indigo ribbon band edged with antique-gold trim and engraved with a row of angular golden runes.`
+
 ---
 
 ## 5. 에셋 체크리스트
 
 상태: `미생성` / `테스트` / `확정`. 확정 시 채택된 이미지를 만든 최종 프롬프트 전문을 기록한다.
 
-| 스테이지 | 보스 P1 | 보스 P2 | 보스 P3 |
-|---|---|---|---|
-| 1 | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) |
-| 2 | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) |
-| 3 | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) | 테스트 (2026-12-17, 확인 대기) |
-| 4 | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
-| 5 | 테스트 (2026-12-17, 확인 대기) | 미생성 | 미생성 |
+| 스테이지 | 아이들 `_idle` | 그로기 `_groggy` | 매듭 `_struct_joint` | 선분 `_struct_segment` | 연출용 `_extra_[이름]` |
+|---|---|---|---|---|---|
+| 1 | 테스트 (P1 재사용) | 미생성 | 미생성 | `_h` 미생성 / `_v` 미생성 | `raise` 테스트 (옛 P3) |
+| 2 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | `wingspread` 테스트 (옛 P2), `storm` 테스트 (옛 P3) |
+| 3 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
+| 4 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
+| 5 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
+
+- 2026-12-21 기존 생성본 정리: `boss_N_phase_1.png` 5장은 `boss_N_idle.png`로, `boss_1_phase_3.png`는 `boss_1_extra_raise.png`, `boss_2_phase_2.png`는 `boss_2_extra_wingspread.png`, `boss_2_phase_3.png`는 `boss_2_extra_storm.png`로 이름을 바꿨다. `boss_1_phase_2.png`(방패를 바닥에 눕힌 어색한 자세), `boss_3_phase_2.png`(아이들과 거의 같음), `boss_3_phase_3.png`(거미줄이 일러스트에 붙어 구조물 분리 원칙과 충돌)는 삭제했다. 미생성이던 4·5스테이지 P2/P3 4장은 생성하지 않는다.
 
 배경 (2026-12-17 3분할로 변경. 이전 부감 세로 반복 `bg_stage_1~5.png`는 5장 모두 폐기, 새 에셋 확정 후 삭제):
 
