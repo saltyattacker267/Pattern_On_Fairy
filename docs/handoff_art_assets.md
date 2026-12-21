@@ -5,6 +5,14 @@
 
 ---
 
+## 0. 최신 상태 (2026-12-21 22시)
+
+- **트랙 C 추가: Google AI Studio API** — `gemini_api_bridge.py` (환경 변수 `GEMINI_API_KEY`, Python 3.13에 `google-genai` 설치 필요, `gemini-3-pro-image`, 1:1). 문서 블록을 스크립트 안 `JOBS`에 조합해 두고 1장씩 생성, 원본은 `assets/_raw/`(PNG는 git 제외), 배경 제거(rembg) 결과는 `assets/` 규격 경로, 프롬프트 전문 로그는 `assets/_raw/generation_log.jsonl`.
+- **보스 파일럿(골렘 4장) 1차 생성 완료 → STOP 1 보고 → 사용자 판단: 4장 모두 재생성.** 세부 문제와 2차 프롬프트 수정 내용은 `docs/art_prompts/bosses.md` 5장 체크리스트 아래 기록 참조.
+- **다음 할 일:** API 월 지출 한도(aistudio.google.com/spend)를 올린 뒤 `py -V:3.13 gemini_api_bridge.py boss_1_struct_joint_v2 boss_1_struct_segment_h_v2 boss_1_struct_segment_v_v2 boss_1_groggy_v2` 실행 → STOP 1 재검수(L자 조립 미리보기, 이음새, 무릎 꿇기). 2회째가 마지막 생성(기획서 1.5)이다.
+
+---
+
 ## 1. 작업 중단 시점 및 사유
 
 - **중단 시각:** 2026-12-17 14:18

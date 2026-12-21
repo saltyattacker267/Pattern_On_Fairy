@@ -19,3 +19,7 @@ obj/
 temp/
 # PC별 Claude Code 로컬 설정
 CLAUDE.local.md
+
+# Python 캐시, API 생성 원본 이미지 (로그만 커밋)
+__pycache__/
+assets/_raw/*.png

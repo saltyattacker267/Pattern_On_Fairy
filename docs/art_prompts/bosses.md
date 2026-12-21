@@ -416,13 +416,19 @@ Palette: softly worn antique gold, muted dusky violet, dark ink outlines.
 
 | 스테이지 | 아이들 `_idle` | 그로기 `_groggy` | 매듭 `_struct_joint` | 선분 `_struct_segment` | 연출용 `_extra_[이름]` |
 |---|---|---|---|---|---|
-| 1 | 테스트 (P1 재사용) | 미생성 | 미생성 | `_h` 미생성 / `_v` 미생성 | `raise` 테스트 (옛 P3) |
+| 1 | 테스트 (P1 재사용) | 테스트 (1차, 재생성 대기) | 테스트 (1차, 재생성 대기) | `_h` 테스트 / `_v` 테스트 (1차, 재생성 대기) | `raise` 테스트 (옛 P3) |
 | 2 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | `wingspread` 테스트 (옛 P2), `storm` 테스트 (옛 P3) |
 | 3 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
 | 4 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
 | 5 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
 
 - 공용 헤롱거림 표시 `fx_groggy_dizzy.png`: 미생성
+
+- 2026-12-21 골렘 파일럿 1차 (Google AI Studio API, `gemini_api_bridge.py`, `gemini-3-pro-image`): 4장 생성, STOP 1 보고. 사용자 판단: 4장 모두 재생성 필요(2회째가 마지막).
+  - joint: 정면이 아니라 비스듬한 입방체. segment_h: 굵기 높이의 53%(목표 20%), 금색 그리폰·방패 부조. segment_v: 굵기 46%, 위아래 기둥 머리·받침 때문에 세로 반복 시 끊김, 사자 부조라 가로와 장식 불일치. groggy: 무릎 꿇기 미반영, 아이들과 거의 같음.
+  - L자 조립 미리보기: 꺾이는 곳은 매듭이 덮어 꺾임 조각은 불필요해 보임. 가로 조각을 90° 돌려 세로에 쓰는 안도 검토했으나 보류(사용자: 둘 다 남겨 두고 한쪽이 정말 아니면 폐기).
+  - 2차 프롬프트 수정(원인 점검): 선분 PALETTE에서 `tarnished antique gold carvings` 제외(부조 유도), joint는 `every direction`·`pillar cap` 대신 정면 평면 돌 판, 선분은 `wall section`·`standing upright` 대신 낮고 가는 띠 + 단순 블록, segment_v는 위아래 끝까지 이어지게. groggy는 무릎 꿇기 유지(사용자 결정), `from head to feet`·`symmetrical framing`·`staring straight forward`·`towering`·`rampage`·`same size` 제거, `the pose must clearly differ from the attached image` 추가. 전문은 `gemini_api_bridge.py`의 `*_v2` 작업.
+  - 2차 생성은 API 월 지출 한도 초과(429)로 미실행. 1차 결과는 `assets/bosses/`에 그대로 있음.
 
 - 2026-12-21 기존 생성본 정리: `boss_N_phase_1.png` 5장은 `boss_N_idle.png`로, `boss_1_phase_3.png`는 `boss_1_extra_raise.png`, `boss_2_phase_2.png`는 `boss_2_extra_wingspread.png`, `boss_2_phase_3.png`는 `boss_2_extra_storm.png`로 이름을 바꿨다. `boss_1_phase_2.png`(방패를 바닥에 눕힌 어색한 자세), `boss_3_phase_2.png`(아이들과 거의 같음), `boss_3_phase_3.png`(거미줄이 일러스트에 붙어 구조물 분리 원칙과 충돌)는 삭제했다. 미생성이던 4·5스테이지 P2/P3 4장은 생성하지 않는다.
 
