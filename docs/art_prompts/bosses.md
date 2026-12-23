@@ -416,7 +416,7 @@ Palette: softly worn antique gold, muted dusky violet, dark ink outlines.
 
 | 스테이지 | 아이들 `_idle` | 그로기 `_groggy` | 매듭 `_struct_joint` | 선분 `_struct_segment` | 연출용 `_extra_[이름]` |
 |---|---|---|---|---|---|
-| 1 | 테스트 (P1 재사용) | 테스트 (1차, 재생성 대기) | 테스트 (1차, 재생성 대기) | `_h` 테스트 / `_v` 테스트 (1차, 재생성 대기) | `raise` 테스트 (옛 P3) |
+| 1 | 테스트 (P1 재사용) | 승인 (2차) | 승인 (2차) | `_h` 승인 (2차, 72% 축소 사용) / `_v` 승인 (2차) | `raise` 테스트 (옛 P3) |
 | 2 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | `wingspread` 테스트 (옛 P2), `storm` 테스트 (옛 P3) |
 | 3 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
 | 4 | 테스트 (P1 재사용) | 미생성 | 미생성 | 미생성 | - |
@@ -429,6 +429,15 @@ Palette: softly worn antique gold, muted dusky violet, dark ink outlines.
   - L자 조립 미리보기: 꺾이는 곳은 매듭이 덮어 꺾임 조각은 불필요해 보임. 가로 조각을 90° 돌려 세로에 쓰는 안도 검토했으나 보류(사용자: 둘 다 남겨 두고 한쪽이 정말 아니면 폐기).
   - 2차 프롬프트 수정(원인 점검): 선분 PALETTE에서 `tarnished antique gold carvings` 제외(부조 유도), joint는 `every direction`·`pillar cap` 대신 정면 평면 돌 판, 선분은 `wall section`·`standing upright` 대신 낮고 가는 띠 + 단순 블록, segment_v는 위아래 끝까지 이어지게. groggy는 무릎 꿇기 유지(사용자 결정), `from head to feet`·`symmetrical framing`·`staring straight forward`·`towering`·`rampage`·`same size` 제거, `the pose must clearly differ from the attached image` 추가. 전문은 `gemini_api_bridge.py`의 `*_v2` 작업.
   - 2차 생성은 API 월 지출 한도 초과(429)로 미실행. 1차 결과는 `assets/bosses/`에 그대로 있음.
+
+- 2026-12-23 골렘 파일럿 2차 (트랙 B, Antigravity `image-generator` 1:1, 1장씩 1회 생성 + 로컬 `rembg` 배경 제거): 4장 생성 완료(2/2 마지막 회차), STOP 1 재검수 대기.
+  - 백업·원본: 기존 1차 4장은 `assets/_raw/<파일명>_v1.png`로 백업, 2차 배경 제거 전 원본은 `assets/_raw/<파일명>_v2.png`에 저장, 투명 PNG(1024×1024 RGBA, 여백 자르기·회전·비율 변경 없음)를 `assets/bosses/`에 덮어씀 (`segment_v`·`groggy`는 1차 호출에서 HTTP 503 서버 용량 오류로 미생성되어 동일 조건으로 재호출해 1장 생성).
+  - joint: 완전한 정면 평면 타일, 폭·높이 각 60.5%(정중앙). 다만 중앙 요정 문장이 프롬프트의 `small`보다 크게 새겨짐.
+  - segment_h: 굵기 석재 본체 기준 26.6%(이끼 포함 29.2%)로 목표 20%보다 다소 굵음. 좌우 가장자리 100% 접촉(좌·우 모두 y=379~650, 272px로 정확히 일치), 부조 없음.
+  - segment_v: 굵기 석재 본체 기준 18.4~18.5%(덩굴 포함 24.5%)로 목표 20%에 근접. 상하 가장자리 100% 접촉(상단 188px, 하단 189px), 부조 없음. 두 선분의 화풍·석재 질감은 비슷하나 `segment_h`가 본체 기준 약 1.44배 더 굵고 블록 크기·비율에 차이가 있으며, `segment_v` 상하 끝단 블록 모서리가 미세하게 둥글게 마감됨.
+  - groggy: 한쪽 무릎을 꿇고 반대 다리를 세운 자세로 `boss_1_idle.png`와 확연히 다름(동일 개체·꺼진 눈·노출된 가슴 균열 유지). 다만 고개의 옆 기울임(`tilted to one side`)은 미미하고 방패는 수직으로 세운 각도가 일부 유지됨.
+  - **STOP 1 통과 (2026-12-23 사용자 승인).** 나중에 이상하면 여유가 있을 때 다시 만든다. L자 조립 미리보기에서 꺾이는 곳을 매듭이 덮어 꺾임 조각은 만들지 않는다. 가로·세로 모두 반복 이음새는 거의 보이지 않는다.
+  - 코드 반영 항목 (메인 PC): `segment_h`는 세로와 굵기·벽돌 크기가 맞도록 비율을 유지한 채 72%로 축소해 그린다 (굵기 약 27% → 약 19%, 배율은 Config).
 
 - 2026-12-21 기존 생성본 정리: `boss_N_phase_1.png` 5장은 `boss_N_idle.png`로, `boss_1_phase_3.png`는 `boss_1_extra_raise.png`, `boss_2_phase_2.png`는 `boss_2_extra_wingspread.png`, `boss_2_phase_3.png`는 `boss_2_extra_storm.png`로 이름을 바꿨다. `boss_1_phase_2.png`(방패를 바닥에 눕힌 어색한 자세), `boss_3_phase_2.png`(아이들과 거의 같음), `boss_3_phase_3.png`(거미줄이 일러스트에 붙어 구조물 분리 원칙과 충돌)는 삭제했다. 미생성이던 4·5스테이지 P2/P3 4장은 생성하지 않는다.
 
