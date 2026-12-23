@@ -12,7 +12,7 @@
 - **STOP 1 통과 (2026-12-23 사용자 승인).** 꺾임 조각 불필요, `segment_h`는 코드에서 72%로 축소해 사용.
 - **보스 나머지 13장 생성 완료 → STOP 2 통과 (2026-12-23 사용자 승인).** 기록과 코드 배율: `docs/art_prompts/bosses.md` 5장.
 - **배경 파일럿 3장 → STOP 3 통과 (2026-12-23 사용자 승인).** 기록: `docs/art_prompts/bosses.md` 5장.
-- **다음 할 일:** 기획서 1.5의 4번, 배경 나머지 22장 생성 → STOP 4. 지시서와 진행표: `docs/art_prompts/batch_bg_rest.md` (Antigravity가 생성, 검수는 Claude Code).
+- **다음 할 일:** 기획서 1.5의 4번, 배경 나머지 22장 생성 → STOP 4 (1~5번 완료·승인, 6번부터 재개). 지시서와 진행표: `docs/art_prompts/batch_bg_rest.md` (Antigravity가 생성, 검수는 Claude Code).
 
 ---
 

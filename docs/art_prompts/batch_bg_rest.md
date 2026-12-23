@@ -27,11 +27,11 @@
 
 | 번호 | 파일명 | 내용 | 비율 | 배경 제거 | 상태 |
 |---|---|---|---|---|---|
-| 1 | `bg_prop_1_arch` | 1스테이지 장식 아치 | 세로 3:4 | 함 | 미생성 |
-| 2 | `bg_prop_1_oak` | 1스테이지 장식 참나무 | 세로 3:4 | 함 | 미생성 |
-| 3 | `bg_stage_2_sky` | 2스테이지 하늘·지평선 | 가로 16:9 | 안 함 | 미생성 |
-| 4 | `bg_stage_2_ground` | 2스테이지 원근 바닥 (반복 이미지) | 정사각 1:1 | 안 함 | 미생성 |
-| 5 | `bg_prop_2_crag` | 2스테이지 장식 떠 있는 바위 | 세로 3:4 | 함 | 미생성 |
+| 1 | `bg_prop_1_arch` | 1스테이지 장식 아치 | 세로 3:4 | 함 | 완료 |
+| 2 | `bg_prop_1_oak` | 1스테이지 장식 참나무 | 세로 3:4 | 함 | 완료 |
+| 3 | `bg_stage_2_sky` | 2스테이지 하늘·지평선 | 가로 16:9 | 안 함 | 완료 |
+| 4 | `bg_stage_2_ground` | 2스테이지 원근 바닥 (반복 이미지) | 정사각 1:1 | 안 함 | 완료 |
+| 5 | `bg_prop_2_crag` | 2스테이지 장식 떠 있는 바위 | 세로 3:4 | 함 | 완료 |
 | 6 | `bg_prop_2_tower` | 2스테이지 장식 감시탑 | 세로 3:4 | 함 | 미생성 |
 | 7 | `bg_prop_2_deadtree` | 2스테이지 장식 죽은 나무 | 세로 3:4 | 함 | 미생성 |
 | 8 | `bg_stage_3_sky` | 3스테이지 하늘·지평선 | 가로 16:9 | 안 함 | 미생성 |
@@ -52,7 +52,11 @@
 
 ### 중단 기록
 
-(없음)
+- **중단 시각:** 2026-12-23 16:48 KST (`2026-12-23T07:48:05Z`)
+- **사유:** 이미지 생성 할당량 초과 (`HTTP 429 RESOURCE_EXHAUSTED`, 6번 `bg_prop_2_tower` 생성 시도 중 발생, 재시도 없이 즉시 중단)
+- **마지막 완료 파일:** 5번 `bg_prop_2_crag` (`assets/backgrounds/bg_prop_2_crag.png`, 원본 `assets/_raw/bg_prop_2_crag_v1.png`)
+- **할당량 해제 예정 시각:** 2026-12-23 약 20:52 KST (`4h3m31s` 후, 20:51:36 KST 기준)
+- **재개 지점:** 6번 `bg_prop_2_tower`부터 이어서 진행
 
 ## 3. 프롬프트 전문
 
@@ -93,7 +97,7 @@ Single standalone scenery object for a game background, vertical 3:4 composition
 
 ### 8. `bg_stage_3_sky` (가로 16:9)
 ```
-Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, a tall sky filling the upper three quarters of the image, the horizon line very low in the frame, running straight across near the bottom with only the bottom quarter of the image below it, distant scenery standing on that low horizon, a shallow strip of soft low fog along the bottom edge below it, no characters, no text, no letters, no watermark, no borders. Scene: a dense ancient swamp forest stretching toward the horizon, distant silhouettes of towering cypress trees draped with hanging moss along the far horizon, a luminous shimmering haze of pale green mist filling the air, soft light diffusing through it in bright jade and pale lime green, faint shafts of light between the trees, the low fog below the horizon in luminous pale jade green, the sky near the horizon the brightest part of the image, soft low-contrast distant details. Art style: bold, thick, dark comic ink outlines with sharp chiseled edges (American cartoon inspired dynamic linework), combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows, pronounced volumetric three-dimensional shading. Subtle canvas and aged paper grain texture.
+Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, a tall sky filling the upper three quarters of the image, the horizon line very low in the frame, running straight across near the bottom with only the bottom quarter of the image below it, distant scenery standing on that low horizon, a shallow strip of soft low fog along the bottom edge below it, no characters, no text, no letters, no watermark, no borders. Scene: a dense ancient swamp forest stretching toward the horizon, distant silhouettes of towering cypress trees draped with hanging moss along the far horizon, a luminous shimmering haze of pale green mist filling the air, soft light diffusing through it in bright jade and pale lime green, faint shafts of light between the trees, the low fog below the horizon in luminous pale jade green, the sky near the horizon the brightest part of the image, soft low-contrast distant details. Overall bright, softly glowing high-key light across the whole image, with only a few small pale shadows. Art style: bold, thick, dark comic ink outlines with sharp chiseled edges (American cartoon inspired dynamic linework), combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows, pronounced volumetric three-dimensional shading. Subtle canvas and aged paper grain texture.
 ```
 
 ### 9. `bg_stage_3_ground` (정사각 1:1)
@@ -118,7 +122,7 @@ Single standalone scenery object for a game background, vertical 3:4 composition
 
 ### 13. `bg_stage_4_sky` (가로 16:9)
 ```
-Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, a soaring hall interior filling the upper three quarters of the image, the horizon line very low in the frame, running straight across near the bottom with only the bottom quarter of the image below it, distant scenery standing on that low horizon, a shallow strip of soft low fog along the bottom edge below it, no characters, no text, no letters, no watermark, no borders. Scene: the far end of an endless abandoned royal alchemy workshop hall stretching toward the horizon, distant soaring gothic vaulted stone arches and rows of dusty shelves fading into the distance, countless torches burning in iron wall brackets and braziers all along the hall, filling the air with warm amber firelight and a hazy golden smoke, the low haze below the horizon in luminous warm amber, the far end of the hall near the horizon the brightest part of the image, soft low-contrast distant details. Art style: bold, thick, dark comic ink outlines with sharp chiseled edges (American cartoon inspired dynamic linework), combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows, pronounced volumetric three-dimensional shading. Subtle canvas and aged paper grain texture.
+Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, a soaring hall interior filling the upper three quarters of the image, the horizon line very low in the frame, running straight across near the bottom with only the bottom quarter of the image below it, distant scenery standing on that low horizon, a shallow strip of soft low fog along the bottom edge below it, no characters, no text, no letters, no watermark, no borders. Scene: the far end of an endless abandoned royal alchemy workshop hall stretching toward the horizon, distant soaring gothic vaulted stone arches and rows of dusty shelves fading into the distance, countless torches burning in iron wall brackets and braziers all along the hall, filling the air with warm amber firelight and a hazy golden smoke, the low haze below the horizon in luminous warm amber, the far end of the hall near the horizon the brightest part of the image, soft low-contrast distant details. Overall bright, softly glowing high-key light across the whole image, with only a few small pale shadows. Art style: bold, thick, dark comic ink outlines with sharp chiseled edges (American cartoon inspired dynamic linework), combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows, pronounced volumetric three-dimensional shading. Subtle canvas and aged paper grain texture.
 ```
 
 ### 14. `bg_stage_4_ground` (정사각 1:1)
@@ -143,7 +147,7 @@ Single standalone scenery object for a game background, vertical 3:4 composition
 
 ### 18. `bg_stage_5_sky` (가로 16:9)
 ```
-Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, a tall ruined hall open to the sky filling the upper three quarters of the image, the horizon line very low in the frame, running straight across near the bottom with only the bottom quarter of the image below it, distant scenery standing on that low horizon, a shallow strip of soft low fog along the bottom edge below it, no characters, no text, no letters, no watermark, no borders. Scene: the far end of a vast ruined fairy palace hall stretching toward the horizon, distant silhouettes of shattered royal-blue marble pillars and a broken vaulted roof open to the sky, a sweeping sunset twilight sky beyond in warm amber, rose and soft lavender fading upward, long golden sunset light streaming through the broken roof and archways, faint antique-gold glints on far ruins, the low haze below the horizon in luminous warm rose-gold, the sky near the horizon the brightest part of the image, soft low-contrast distant details. Art style: bold, thick, dark comic ink outlines with sharp chiseled edges (American cartoon inspired dynamic linework), combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows, pronounced volumetric three-dimensional shading. Subtle canvas and aged paper grain texture.
+Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, a tall ruined hall open to the sky filling the upper three quarters of the image, the horizon line very low in the frame, running straight across near the bottom with only the bottom quarter of the image below it, distant scenery standing on that low horizon, a shallow strip of soft low fog along the bottom edge below it, no characters, no text, no letters, no watermark, no borders. Scene: the far end of a vast ruined fairy palace hall stretching toward the horizon, distant silhouettes of shattered royal-blue marble pillars and a broken vaulted roof open to the sky, a sweeping sunset twilight sky beyond in warm amber, rose and soft lavender fading upward, long golden sunset light streaming through the broken roof and archways, faint antique-gold glints on far ruins, the low haze below the horizon in luminous warm rose-gold, the sky near the horizon the brightest part of the image, soft low-contrast distant details. Overall bright, softly glowing high-key light across the whole image, with only a few small pale shadows. Art style: bold, thick, dark comic ink outlines with sharp chiseled edges (American cartoon inspired dynamic linework), combined with rich vintage European painterly texture, visible gouache and oil brushstrokes, strong dramatic chiaroscuro lighting with deep, clearly defined form shadows, pronounced volumetric three-dimensional shading. Subtle canvas and aged paper grain texture.
 ```
 
 ### 19. `bg_stage_5_ground` (정사각 1:1)

@@ -136,7 +136,7 @@ Object: a storm-bent dead tree with bare twisted dark branches leaning to one si
 
 **SKY (`bg_stage_3_sky.png`)**
 ```
-Scene: a dense ancient swamp forest stretching toward the horizon, distant silhouettes of towering cypress trees draped with hanging moss along the far horizon, a luminous shimmering haze of pale green mist filling the air, soft light diffusing through it in bright jade and pale lime green, faint shafts of light between the trees, the low fog below the horizon in luminous pale jade green, the sky near the horizon the brightest part of the image, soft low-contrast distant details.
+Scene: a dense ancient swamp forest stretching toward the horizon, distant silhouettes of towering cypress trees draped with hanging moss along the far horizon, a luminous shimmering haze of pale green mist filling the air, soft light diffusing through it in bright jade and pale lime green, faint shafts of light between the trees, the low fog below the horizon in luminous pale jade green, the sky near the horizon the brightest part of the image, soft low-contrast distant details. Overall bright, softly glowing high-key light across the whole image, with only a few small pale shadows.
 ```
 **GROUND (`bg_stage_3_ground.png`)**
 ```
@@ -160,7 +160,7 @@ Object: a broken dead tree snag with splintered top, rotting bark draped with ha
 
 **SKY (`bg_stage_4_sky.png`)**
 ```
-Scene: the far end of an endless abandoned royal alchemy workshop hall stretching toward the horizon, distant soaring gothic vaulted stone arches and rows of dusty shelves fading into the distance, countless torches burning in iron wall brackets and braziers all along the hall, filling the air with warm amber firelight and a hazy golden smoke, the low haze below the horizon in luminous warm amber, the far end of the hall near the horizon the brightest part of the image, soft low-contrast distant details.
+Scene: the far end of an endless abandoned royal alchemy workshop hall stretching toward the horizon, distant soaring gothic vaulted stone arches and rows of dusty shelves fading into the distance, countless torches burning in iron wall brackets and braziers all along the hall, filling the air with warm amber firelight and a hazy golden smoke, the low haze below the horizon in luminous warm amber, the far end of the hall near the horizon the brightest part of the image, soft low-contrast distant details. Overall bright, softly glowing high-key light across the whole image, with only a few small pale shadows.
 ```
 **GROUND (`bg_stage_4_ground.png`)**
 ```
@@ -184,7 +184,7 @@ Object: a heavy dark wooden workbench stand holding large copper retorts and a t
 
 **SKY (`bg_stage_5_sky.png`)**
 ```
-Scene: the far end of a vast ruined fairy palace hall stretching toward the horizon, distant silhouettes of shattered royal-blue marble pillars and a broken vaulted roof open to the sky, a sweeping sunset twilight sky beyond in warm amber, rose and soft lavender fading upward, long golden sunset light streaming through the broken roof and archways, faint antique-gold glints on far ruins, the low haze below the horizon in luminous warm rose-gold, the sky near the horizon the brightest part of the image, soft low-contrast distant details.
+Scene: the far end of a vast ruined fairy palace hall stretching toward the horizon, distant silhouettes of shattered royal-blue marble pillars and a broken vaulted roof open to the sky, a sweeping sunset twilight sky beyond in warm amber, rose and soft lavender fading upward, long golden sunset light streaming through the broken roof and archways, faint antique-gold glints on far ruins, the low haze below the horizon in luminous warm rose-gold, the sky near the horizon the brightest part of the image, soft low-contrast distant details. Overall bright, softly glowing high-key light across the whole image, with only a few small pale shadows.
 ```
 **GROUND (`bg_stage_5_ground.png`)**
 ```
@@ -448,11 +448,15 @@ Palette: softly worn antique gold, muted dusky violet, dark ink outlines.
 
 | 스테이지 | 하늘 `_sky` | 바닥 `_ground` | 장식 1 | 장식 2 | 장식 3 |
 |---|---|---|---|---|---|
-| 1 | 승인 (약 1.9배 확대 사용) | 승인 | `pillar` 승인 | `arch` 미생성 | `oak` 미생성 |
-| 2 | 미생성 | 미생성 | `crag` 미생성 | `tower` 미생성 | `deadtree` 미생성 |
+| 1 | 승인 (약 1.9배 확대 사용) | 승인 | `pillar` 승인 | `arch` 승인 | `oak` 승인 |
+| 2 | 승인 (안개막 약 45%) | 승인 | `crag` 승인 | `tower` 미생성 | `deadtree` 미생성 |
 | 3 | 미생성 | 미생성 | `cypress` 미생성 | `toadstool` 미생성 | `stump` 미생성 |
 | 4 | 미생성 | 미생성 | `shelf` 미생성 | `boiler` 미생성 | `retort` 미생성 |
 | 5 | 미생성 | 미생성 | `pillar` 미생성 | `banner` 미생성 | `arch` 미생성 |
 
 - 2026-12-23 배경 파일럿 3장 (트랙 B, 지시서 `docs/art_prompts/batch_bg_pilot.md`): 1회 생성, **STOP 3 통과 (사용자 승인)**. 바닥은 2×2 반복에서 이음매와 대칭이 보이지 않아 후처리하지 않는다. 합성 미리보기에서 몬스터와 보스 구조물 가독성을 확인했다.
   - 코드 반영 항목 (메인 PC): `bg_stage_1_sky`는 이미지 속 지평선이 위에서 약 35%에 있어, 화면 너비의 약 1.9배로 확대하고 지평선 높이를 맞춰 그린다 (좌우는 잘림). 스테이지별 지평선 비율과 확대율은 Config로 둔다. 하늘과 바닥이 만나는 경계에는 안개를 덧그려 선이 보이지 않게 한다.
+
+- 2026-12-23 배경 나머지 22장 (트랙 B, 지시서 `docs/art_prompts/batch_bg_rest.md`): 1~5번 생성, 사용자 승인. 6번부터 할당량이 풀리면 이어서 생성한다.
+  - `bg_stage_2_sky`: 고친 지평선 문구로 지평선이 위에서 약 93%에 생성되어, 확대 없이 화면 너비에 맞춰도 위쪽이 비지 않는다. 구름이 어두워 몬스터와 색이 비슷하므로 코드에서 몬스터 필드의 밝은 안개막을 약 45%로 덮는다 (메인 PC, 스테이지별 Config).
+  - 3~5스테이지 SKY 블록 끝에 밝기 문장(`Overall bright, softly glowing high-key light ...`)을 추가했다. 화풍 블록의 강한 명암 표현이 하늘을 어둡게 만드는 것을 줄이기 위해서다.
