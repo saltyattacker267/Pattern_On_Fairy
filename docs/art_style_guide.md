@@ -180,9 +180,10 @@ No text, no letters, no watermark, no borders, no ground shadow, no background e
 
 ### LAYER_BG_SKY_HEAD (배경 하늘·지평선 앞부분, 2026-12-17 추가)
 ```
-Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, the horizon line runs straight across at three quarters of the image height, distant scenery above the horizon, below the horizon only soft low fog, no characters, no text, no letters, no watermark, no borders.
+Game background illustration, horizontal 16:9 composition, third-person view from behind a flying traveler looking straight ahead into the distance, a tall sky filling the upper three quarters of the image, the horizon line very low in the frame, running straight across near the bottom with only the bottom quarter of the image below it, distant scenery standing on that low horizon, a shallow strip of soft low fog along the bottom edge below it, no characters, no text, no letters, no watermark, no borders.
 ```
 - 실내 스테이지(4·5)는 하늘 대신 먼 실내 풍경(횃불이 밝힌 홀 끝, 무너진 천장 너머 석양)을 장면 묘사에 쓴다 (2026-12-21 빛 컨셉, `docs/art_prompts/bosses.md` 3.0).
+- 2026-12-23 변경: 1스테이지 파일럿에서 지평선이 위에서 75%가 아니라 약 35%에 생성되고 안개가 아래를 크게 채웠다. 하늘이 위쪽 3/4를 채우고 지평선이 아래쪽에 낮게 온다고 다시 썼다. 4스테이지는 `a tall sky`를 `a soaring hall interior`로, 5스테이지는 `a tall ruined hall open to the sky`로 바꾼다.
 - 게임은 이 이미지를 화면 너비에 맞추고 이미지 속 지평선(위에서 3/4 높이)을 화면 지평선(위에서 약 20%)에 맞춘다. 지평선 아래는 원근 바닥이 덮으므로 안개만 둔다.
 
 ### LAYER_BG_GROUND_HEAD (배경 원근 바닥 앞부분, 2026-12-17 추가)

@@ -448,8 +448,11 @@ Palette: softly worn antique gold, muted dusky violet, dark ink outlines.
 
 | 스테이지 | 하늘 `_sky` | 바닥 `_ground` | 장식 1 | 장식 2 | 장식 3 |
 |---|---|---|---|---|---|
-| 1 | 미생성 | 미생성 | `pillar` 미생성 | `arch` 미생성 | `oak` 미생성 |
+| 1 | 승인 (약 1.9배 확대 사용) | 승인 | `pillar` 승인 | `arch` 미생성 | `oak` 미생성 |
 | 2 | 미생성 | 미생성 | `crag` 미생성 | `tower` 미생성 | `deadtree` 미생성 |
 | 3 | 미생성 | 미생성 | `cypress` 미생성 | `toadstool` 미생성 | `stump` 미생성 |
 | 4 | 미생성 | 미생성 | `shelf` 미생성 | `boiler` 미생성 | `retort` 미생성 |
 | 5 | 미생성 | 미생성 | `pillar` 미생성 | `banner` 미생성 | `arch` 미생성 |
+
+- 2026-12-23 배경 파일럿 3장 (트랙 B, 지시서 `docs/art_prompts/batch_bg_pilot.md`): 1회 생성, **STOP 3 통과 (사용자 승인)**. 바닥은 2×2 반복에서 이음매와 대칭이 보이지 않아 후처리하지 않는다. 합성 미리보기에서 몬스터와 보스 구조물 가독성을 확인했다.
+  - 코드 반영 항목 (메인 PC): `bg_stage_1_sky`는 이미지 속 지평선이 위에서 약 35%에 있어, 화면 너비의 약 1.9배로 확대하고 지평선 높이를 맞춰 그린다 (좌우는 잘림). 스테이지별 지평선 비율과 확대율은 Config로 둔다. 하늘과 바닥이 만나는 경계에는 안개를 덧그려 선이 보이지 않게 한다.
