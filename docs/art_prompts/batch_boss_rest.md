@@ -28,23 +28,27 @@
 
 | 번호 | 파일명 | 내용 | 첨부 | 상태 |
 |---|---|---|---|---|
-| 1 | `boss_2_struct_joint` | 스톰 와이번 매듭 | 없음 | 미생성 |
-| 2 | `boss_2_struct_segment` | 스톰 와이번 선분 | 없음 | 미생성 |
-| 3 | `boss_2_groggy` | 스톰 와이번 그로기 | `assets/bosses/boss_2_idle.png` | 미생성 |
-| 4 | `boss_3_struct_joint` | 스파이더 퀸 매듭 | 없음 | 미생성 |
-| 5 | `boss_3_struct_segment` | 스파이더 퀸 선분 | 없음 | 미생성 |
-| 6 | `boss_3_groggy` | 스파이더 퀸 그로기 | `assets/bosses/boss_3_idle.png` | 미생성 |
-| 7 | `boss_4_struct_joint` | 키메라 비스트 매듭 | 없음 | 미생성 |
-| 8 | `boss_4_struct_segment` | 키메라 비스트 선분 | 없음 | 미생성 |
-| 9 | `boss_4_groggy` | 키메라 비스트 그로기 | `assets/bosses/boss_4_idle.png` | 미생성 |
-| 10 | `boss_5_struct_joint` | 아케인 오버로드 매듭 | 없음 | 미생성 |
-| 11 | `boss_5_struct_segment` | 아케인 오버로드 선분 | 없음 | 미생성 |
-| 12 | `boss_5_groggy` | 아케인 오버로드 그로기 | `assets/bosses/boss_5_idle.png` | 미생성 |
-| 13 | `fx_groggy_dizzy` | 공용 헤롱거림 표시 | 없음 | 미생성 |
+| 1 | `boss_2_struct_joint` | 스톰 와이번 매듭 | 없음 | 완료 |
+| 2 | `boss_2_struct_segment` | 스톰 와이번 선분 | 없음 | 완료 |
+| 3 | `boss_2_groggy` | 스톰 와이번 그로기 | `assets/bosses/boss_2_idle.png` | 완료 |
+| 4 | `boss_3_struct_joint` | 스파이더 퀸 매듭 | 없음 | 완료 |
+| 5 | `boss_3_struct_segment` | 스파이더 퀸 선분 | 없음 | 완료 |
+| 6 | `boss_3_groggy` | 스파이더 퀸 그로기 | `assets/bosses/boss_3_idle.png` | 완료 |
+| 7 | `boss_4_struct_joint` | 키메라 비스트 매듭 | 없음 | 완료 |
+| 8 | `boss_4_struct_segment` | 키메라 비스트 선분 | 없음 | 완료 |
+| 9 | `boss_4_groggy` | 키메라 비스트 그로기 | `assets/bosses/boss_4_idle.png` | 완료 |
+| 10 | `boss_5_struct_joint` | 아케인 오버로드 매듭 | 없음 | 완료 |
+| 11 | `boss_5_struct_segment` | 아케인 오버로드 선분 | 없음 | 완료 |
+| 12 | `boss_5_groggy` | 아케인 오버로드 그로기 | `assets/bosses/boss_5_idle.png` | 완료 |
+| 13 | `fx_groggy_dizzy` | 공용 헤롱거림 표시 | 없음 | 완료 |
 
 ### 중단 기록
 
-(없음)
+- **중단 시각:** 2026-12-23 11:25 KST (`2026-12-23T02:25:04Z`)
+- **사유:** 이미지 생성 할당량 초과 (`HTTP 429 RESOURCE_EXHAUSTED`, 9번 `boss_4_groggy` 생성 시도 중 발생, 재시도 없이 즉시 중단)
+- **마지막 완료 파일:** 8번 `boss_4_struct_segment` (`assets/bosses/boss_4_struct_segment.png`, 원본 `assets/_raw/boss_4_struct_segment_v1.png`)
+- **할당량 해제 예정 시각:** 2026-12-23 약 15:52 KST (`4h26m32s` 후, 15:51:36 KST 기준)
+- **재개 및 완료:** 2026-12-23 15:53 KST 재개 → 16:03 KST 9~13번 완료 (총 13장 모두 `완료`, STOP 2)
 
 ## 3. 프롬프트 전문
 
