@@ -1,11 +1,28 @@
-# 그래픽 에셋 작업 인계서 (2026-12-17 갱신)
+# 그래픽 에셋 작업 인계서 (2026-12-23 갱신)
 
-> 다른 PC(메인 작업 PC) 또는 다음 세션에서 Claude Code / Antigravity 어느 쪽으로든 작업을 바로 이어서 진행하기 위한 현황 기록입니다.
+> 어느 PC, 어느 세션에서든 "이어서 진행해줘"라고 하면 0번 항목부터 읽습니다 (`CLAUDE.md` 5장). 코드 작업 목록은 `docs/handoff_code.md`에 있습니다.
+> 어느 PC에서든 Claude Code / Antigravity 어느 쪽으로든 작업을 바로 이어서 진행하기 위한 현황 기록입니다.
 > 모든 에셋 규격과 개별 체크리스트의 정본은 `docs/art_style_guide.md`와 `docs/art_prompts/*.md`입니다.
 
 ---
 
-## 0. 최신 상태 (2026-12-23 11시)
+## 0. 최신 상태 (2026-12-23)
+
+### 지금 할 일
+
+1. **배경 6번 `bg_prop_2_tower`부터 남은 17장 생성 → STOP 4.** 아직 agy를 실행하지 않았다. 할당량은 2026-12-23 20:52 KST쯤 풀릴 예정이다.
+   - 사용자가 agy(Antigravity)에 보낼 한 줄:
+     ```
+     docs/art_prompts/batch_bg_rest.md 파일을 읽고, 진행표에서 "미생성"인 항목을 위에서부터 순서대로 작업 규칙에 따라 생성해줘.
+     ```
+   - agy를 다른 PC에서 실행하면 배경 제거용 Python 경로를 먼저 확인한다 (6번 항목).
+2. **생성된 이미지는 Claude Code가 검수한다.** 규격·투명 배경, 바닥 2×2 이음매, 몬스터·보스 합성 미리보기를 확인한다. 3~5스테이지 하늘은 추가한 밝기 문구가 효과가 있는지 먼저 본다. 사용자가 승인하면 진행표와 `docs/art_prompts/bosses.md` 5장에 기록한다.
+3. **STOP 4 통과 후:** 기획서 1.5 순서대로 STOP 5(록사나 백뷰 파일럿)로 넘어간다.
+4. **코드 작업을 하려면** `docs/handoff_code.md`에서 고른다. 이미지 작업과 따로 진행할 수 있다.
+
+작업 방식: Claude가 `docs/art_prompts/batch_*.md` 지시서 작성 → 사용자가 agy에 한 줄 명령 → agy는 생성만 → Claude가 검수 → 사용자 승인 → 기록·커밋. 조금 아쉬운 이미지는 여유가 있을 때 다시 만들고 넘어간다.
+
+### 지금까지의 기록
 
 - **트랙 C 추가: Google AI Studio API** — `gemini_api_bridge.py` (환경 변수 `GEMINI_API_KEY`, Python 3.13에 `google-genai` 설치 필요, `gemini-3-pro-image`, 1:1). 현재 API 월 지출 한도 초과(429) 상태로 미사용.
 - **보스 파일럿(골렘 4장) 2차 생성 완료 (2/2 마지막 회차) → STOP 1 통과.** 트랙 B(Antigravity `image-generator` 1:1, 1장씩 1회 생성 + 로컬 `myenv_313` `rembg` 배경 제거)로 `boss_1_struct_joint.png`, `boss_1_struct_segment_h.png`, `boss_1_struct_segment_v.png`, `boss_1_groggy.png` 4장을 덮어씀. 1차 파일 4장은 `assets/_raw/*_v1.png`로 백업, 2차 배경 제거 전 원본 4장은 `assets/_raw/*_v2.png`로 저장. 세부 검수 메모는 `docs/art_prompts/bosses.md` 5장 체크리스트 아래 2026-12-23 기록 참조.
@@ -104,4 +121,4 @@
 ## 6. 다른 PC에서 작업 시 환경 주의사항
 
 - `CLAUDE.local.md`는 `.gitignore` 대상이므로 새 PC에 복사되지 않습니다. 트랙 A(`asset_bridge.py`) 또는 로컬 `rembg` 후처리 시 새 PC의 Python 3.13 + `rembg[cpu]` 경로를 확인하세요 (`CLAUDE.md` 3항).
-- 작업이 모두 완료되어 이 인계서가 더 이상 필요 없어지면 삭제해도 됩니다.
+- 이 인계서의 0번 항목은 작업을 이어가는 기준이므로 삭제하지 않습니다 (`CLAUDE.md` 5장).
