@@ -495,19 +495,20 @@ body {
 }
 
 /* ===== UI 부품 이미지 (기획서 3.6, 크기 값은 config/balance.js uiSkin) =====
-   MenuUI가 불러온 부품만 #ui에 sk-[부품] 클래스를 붙인다. 클래스가 없으면 위의 기존 모양을 쓴다. */
+   MenuUI가 불러온 부품만 #ui에 sk-[부품] 클래스를 붙인다. 클래스가 없으면 위의 기존 모양을 쓴다.
+   fill 부품 뒤에 까는 단색은 9조각 이음매로 뒤 배경이 비쳐 가는 선이 생기는 것을 막는다 (그림 바탕과 같은 색). */
 #ui.sk-btn_secondary .ui-btn:not(.ui-primary):not(.ui-danger):not(.ui-home):not(.ui-pause):not(.ui-res-plus) {
-  background: none; border-radius: 0;
+  background: linear-gradient(#2c3640, #2c3640) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat; border-radius: 0;
   border-image: var(--sk-btn_secondary) var(--sk-btn_secondary-slice) fill / calc(var(--u) * var(--sk-btn_secondary-w)) stretch;
 }
 #ui.sk-btn_secondary .ui-small:not(.ui-primary):not(.ui-danger):not(.ui-home):not(.ui-pause):not(.ui-res-plus) { border-image-width: calc(var(--u) * var(--sk-btn_secondary-ws)); }
 #ui.sk-btn_primary .ui-btn.ui-primary {
-  background: none; border-radius: 0;
+  background: linear-gradient(#30366d, #30366d) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat; border-radius: 0;
   border-image: var(--sk-btn_primary) var(--sk-btn_primary-slice) fill / calc(var(--u) * var(--sk-btn_primary-w)) stretch;
 }
 #ui.sk-btn_primary .ui-small.ui-primary { border-image-width: calc(var(--u) * var(--sk-btn_primary-ws)); }
 #ui.sk-btn_danger .ui-btn.ui-danger {
-  background: none; border-radius: 0;
+  background: linear-gradient(#5f1e25, #5f1e25) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat; border-radius: 0;
   border-image: var(--sk-btn_danger) var(--sk-btn_danger-slice) fill / calc(var(--u) * var(--sk-btn_danger-w)) stretch;
 }
 #ui.sk-btn_danger .ui-small.ui-danger { border-image-width: calc(var(--u) * var(--sk-btn_danger-ws)); }
@@ -517,17 +518,18 @@ body {
 #ui.sk-btn_secondary .ui-btn:disabled { opacity: 0.7; filter: grayscale(0.8) brightness(0.65); transform: none; }
 
 #ui.sk-panel_base .ui-modal-box {
-  background: none; border-radius: 0; padding: calc(var(--u) * 26);
+  background: linear-gradient(#2d2f44, #2d2f44) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat; border-radius: 0; padding: calc(var(--u) * 26);
   border-image: var(--sk-panel_base) var(--sk-panel_base-slice) fill / calc(var(--u) * var(--sk-panel_base-w)) stretch;
 }
 #ui.sk-panel_base .ui-codex-detail,
 #ui.sk-panel_base .ui-equip-stats,
 #ui.sk-panel_base .ui-summon-info {
-  background: none; border: 0 solid transparent; border-radius: 0; padding: calc(var(--u) * 16) calc(var(--u) * 18);
+  background: linear-gradient(#2d2f44, #2d2f44) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat; border: 0 solid transparent; border-radius: 0; padding: calc(var(--u) * 16) calc(var(--u) * 18);
   border-image: var(--sk-panel_base) var(--sk-panel_base-slice) fill / calc(var(--u) * var(--sk-panel_base-ws)) stretch;
 }
 
 #ui.sk-header_title .ui-header .ui-title {
+  background: linear-gradient(#243545, #243545) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat;
   border: 0 solid transparent; text-align: center; white-space: nowrap;
   padding: calc(var(--u) * 7) calc(var(--u) * 8); font-size: calc(var(--u) * 16);
   border-image: var(--sk-header_title) var(--sk-header_title-slice) fill / calc(var(--u) * var(--sk-header_title-w)) stretch;
@@ -535,7 +537,7 @@ body {
 
 #ui.sk-panel_resource .ui-res-stamina,
 #ui.sk-panel_resource .ui-res-gem {
-  background: none; border: 0 solid transparent; border-radius: 0;
+  background: linear-gradient(#232d37, #232d37) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat; border: 0 solid transparent; border-radius: 0;
   padding: calc(var(--u) * 6) calc(var(--u) * 10);
   border-image: var(--sk-panel_resource) var(--sk-panel_resource-slice) fill / calc(var(--u) * var(--sk-panel_resource-w)) stretch;
 }
