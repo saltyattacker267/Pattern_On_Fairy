@@ -10,7 +10,21 @@
 
 ### 지금 할 일
 
-1. **록사나 전투 백뷰 파일럿 1장 생성 → STOP 5.** 지시서와 진행표: `docs/art_prompts/batch_back_pilot.md`.
+1. **UI 2·3단계 파일럿 4장 생성 → STOP 7.** 백뷰는 확인할 요소가 많아 뒤로 미루고 UI를 먼저 한다 (2026-12-24 사용자 요청). 지시서와 진행표: `docs/art_prompts/batch_ui_pilot.md`.
+   - 사용자가 agy(Antigravity)에 보낼 메시지 (그대로 복사):
+     ```
+     docs/art_prompts/batch_ui_pilot.md 파일을 읽고, 진행표에서 "미생성"인 항목을 위에서부터 순서대로 작업 규칙에 따라 생성해줘.
+
+     - 모두 4장이야. 1장씩 순서대로, 에셋당 1회만 생성해. 서브에이전트에도 1회 생성 후 바로 반환하도록 지시해.
+     - 프롬프트는 3장의 전문을 그대로 쓰고, 이미지는 첨부하지 마. 비율은 모두 가로 16:9야.
+     - 배경 제거는 rembg가 설치된 Python 3.13으로 해. 이 PC의 경로는 C:\Users\김준\myenv_313\Scripts\python.exe 야. 시작하기 전에 rembg를 불러올 수 있는지 먼저 확인하고, 안 되면 생성하지 말고 알려줘.
+     - 1장을 저장할 때마다 바로 진행표를 "완료"로 바꿔.
+     - 할당량 초과(429)가 나오면 재시도하지 말고 멈춘 뒤 중단 기록에 적고 알려줘.
+     - 4장이 끝나면 STOP 7로 멈춰. 다음 에셋 생성, 다른 문서나 코드 수정, 커밋, 푸시는 하지 마.
+     ```
+   - 생성되면 Claude Code가 검수한다: 액자형 가운데가 투명한지, 변에 장식이 없어 9-slice로 늘려도 깨지지 않는지, 1단계 부품과의 통일감과 바탕 밝기, 스테이지 카드 안에 하늘 배경을 넣은 합성.
+   - STOP 7 통과 후 나머지 12장 지시서를 만들어 STOP 8까지 진행한다.
+2. **(보류) 록사나 전투 백뷰 파일럿 1장 생성 → STOP 5.** 사용자가 백뷰를 검수할 여유가 있을 때 시작한다. 지시서와 진행표: `docs/art_prompts/batch_back_pilot.md`.
    - 사용자가 agy(Antigravity)에 보낼 메시지 (그대로 복사):
      ```
      docs/art_prompts/batch_back_pilot.md 파일을 읽고, 진행표의 battle_back_roxana 1장을 작업 규칙에 따라 생성해줘.
@@ -25,9 +39,9 @@
    - 다른 PC에서는 Python 경로가 다를 수 있다 (예: `C:\Users\kjblu\AppData\Local\Python\pythoncore-3.13-64\python.exe`).
    - 생성되면 Claude Code가 검수한다: 비율과 투명 배경, 얼굴이 보이지 않는지, 날개 뿌리와 화살통·활이 읽히는지, 기존 백뷰 3인과 나란히 놓았을 때 크기·화풍이 맞는지.
    - 승인되면 고개 방향에 맞춰 `assets/characters/partners/battle_back_roxana_left.png` / `_right.png`(좌우 반전본)로 저장하고 `docs/art_prompts/partners.md`에 기록한다.
-2. **STOP 5 통과 후:** 나머지 동료 7인 지시서를 만들어 STOP 6까지 진행한다 (기획서 1.5).
-3. **사용자 결정 필요:** 폐기한 옛 배경 `assets/backgrounds/bg_stage_1~5.png` 5장. 새 배경이 모두 승인되어 삭제할 수 있지만 아직 지우지 않았다.
-4. **코드 작업을 하려면** `docs/handoff_code.md`에서 고른다. 이미지 작업과 따로 진행할 수 있다.
+3. **STOP 5 통과 후:** 나머지 동료 7인 지시서를 만들어 STOP 6까지 진행한다 (기획서 1.5).
+4. **사용자 결정 필요:** 폐기한 옛 배경 `assets/backgrounds/bg_stage_1~5.png` 5장. 새 배경이 모두 승인되어 삭제할 수 있지만 아직 지우지 않았다.
+5. **코드 작업을 하려면** `docs/handoff_code.md`에서 고른다. 이미지 작업과 따로 진행할 수 있다.
 
 작업 방식: Claude가 `docs/art_prompts/batch_*.md` 지시서 작성 → 사용자가 agy에 한 줄 명령 → agy는 생성만 → Claude가 검수 → 사용자 승인 → 기록·커밋. 조금 아쉬운 이미지는 여유가 있을 때 다시 만들고 넘어간다.
 
