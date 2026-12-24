@@ -140,11 +140,11 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
 
 | 파일 | 부품 | 쓰이는 곳 | 형식 | 안에 들어갈 것 | 상태 |
 |---|---|---|---|---|---|
-| `ui_btn_lobby_menu.png` | 로비 메뉴 버튼 | 로비 (일반 전투, 무한 전투, 캐릭터 등) | 9-slice | 글자 (코드) | 미생성 |
+| `ui_btn_lobby_menu.png` | 로비 메뉴 버튼 | 로비 (일반 전투, 무한 전투, 캐릭터 등) | 9-slice | 글자 (코드) | 확정 (2026-12-24) |
 | `ui_panel_stage_card.png` | 스테이지 카드 | 스테이지 선택 | 액자형 | 스테이지 하늘 배경 크롭 | 확정 (2026-12-24) |
-| `ui_panel_party_slot.png` | 편성 슬롯 | 편성 | 액자형 | 동료 컷인 크롭 | 미생성 |
-| `ui_panel_codex_tile.png` | 도감 타일 | 캐릭터 도감 | 액자형 | 동료 컷인 크롭 (미보유는 코드 흑백) | 미생성 |
-| `ui_panel_summon_banner.png` | 소환 배너 | 소환 | 액자형 | 동료 컷인 여러 장 (코드 배치) | 미생성 |
+| `ui_panel_party_slot.png` | 편성 슬롯 | 편성 | 액자형 | 동료 컷인 크롭 | 확정 (2026-12-24) |
+| `ui_panel_codex_tile.png` | 도감 타일 | 캐릭터 도감 | 액자형 | 동료 컷인 크롭 (미보유는 코드 흑백) | 확정 (2026-12-24) |
+| `ui_panel_summon_banner.png` | 소환 배너 | 소환 | 액자형 | 동료 컷인 여러 장 (코드 배치) | 확정 (2026-12-24) |
 | `ui_panel_quest_row.png` | 퀘스트 행 | 퀘스트 | 9-slice | 글자, 진행 막대 | 확정 (2026-12-24) |
 | `ui_panel_result.png` | 결과 박스 | 결과 화면 | 9-slice | 글자, 보상 아이콘 | 미생성 |
 
@@ -218,3 +218,5 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
 - **2·3단계 파일럿 4장: STOP 7 통과 (2026-12-24 사용자 승인).** 4장 모두 1회 생성. 프롬프트 전문: `docs/art_prompts/batch_ui_pilot.md` 3장.
   - 후처리(Claude Code): 4장 모두 투명 여백을 잘랐다. `ui_gauge_monster_hp_fill`은 띠 둘레에 액자가 함께 그려져 안쪽 빨간 부분만 남겼다(좌우 끝 경사도 제외). 원본은 `assets/_raw/`(생성한 PC에만 있음).
   - 최종 크기: 스테이지 카드 1022×582, 퀘스트 행 1214×186, 몬스터 HP 틀 1120×334, 채움 1002×91.
+- **나머지 12장 중 1~4번: 확정 (2026-12-24 사용자 승인).** 4장 모두 1회 생성, 투명 여백만 잘랐다. 프롬프트 전문: `docs/art_prompts/batch_ui_rest.md` 3장.
+  - 최종 크기: 로비 메뉴 버튼 1001×358, 편성 슬롯 654×883, 도감 타일 882×882, 소환 배너 1147×598.

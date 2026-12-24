@@ -10,7 +10,7 @@
 
 ### 지금 할 일
 
-1. **UI 2·3단계 나머지 12장 생성 → STOP 8.** 백뷰는 확인할 요소가 많아 뒤로 미루고 UI를 먼저 한다 (2026-12-24 사용자 요청). 지시서와 진행표: `docs/art_prompts/batch_ui_rest.md`.
+1. **UI 2·3단계 나머지 12장 생성 → STOP 8.** 1~4번은 확정했고 5번부터 남았다 (할당량 초과로 중단, 2026-12-24 14:28 이후 재개 가능. 아래 메시지를 그대로 다시 보내면 이어진다). 백뷰는 확인할 요소가 많아 뒤로 미루고 UI를 먼저 한다 (2026-12-24 사용자 요청). 지시서와 진행표: `docs/art_prompts/batch_ui_rest.md`.
    - 사용자가 agy(Antigravity)에 보낼 메시지 (그대로 복사):
      ```
      docs/art_prompts/batch_ui_rest.md 파일을 읽고, 진행표에서 "미생성"인 항목을 위에서부터 순서대로 작업 규칙에 따라 생성해줘.
@@ -106,7 +106,7 @@
 |---|---|---|---|---|---|---|
 | 몬스터 15종 | `docs/art_prompts/monsters.md` | 0 | 15 (전체) | 0 | 0 | 15종 전체 생성 완료 (검수 대기) |
 | UI 1단계 (공통) | `docs/art_prompts/ui.md` | 0 | 12 (전체) | 0 | 0 | 검수·확정 후 코드 반영 가능 |
-| UI 2단계 (아웃게임) | `docs/art_prompts/ui.md` | 2 | 0 | 0 | 5 | 지시서 `batch_ui_rest.md` |
+| UI 2단계 (아웃게임) | `docs/art_prompts/ui.md` | 6 | 0 | 0 | 1 | 지시서 `batch_ui_rest.md` |
 | UI 3단계 (전투 HUD) | `docs/art_prompts/ui.md` | 2 | 0 | 0 | 7 | 지시서 `batch_ui_rest.md` |
 | 스테이지 배경 | `docs/art_prompts/bosses.md` | 25 (하늘 5 + 바닥 5 + 장식 15) | 0 | 5 (옛 부감 `bg_stage_1~5.png`, 삭제 대상) | 0 | 2026-12-24 STOP 4 통과 |
 | 스테이지 보스 | `docs/art_prompts/bosses.md` | 0 | 8 (아이들 5 + 연출용 3, 옛 생성본 이름 변경) | 0 | 그로기 5 + 구조물 조각 11 | 2026-12-21 보스 전투 개편(기획서 4.6): 페이즈 궤적 자세 방식 폐기, 옛 3장 삭제, 4·5스테이지 P2/P3 생성 취소 |
