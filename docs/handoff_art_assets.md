@@ -1,4 +1,4 @@
-# 그래픽 에셋 작업 인계서 (2026-12-23 갱신)
+# 그래픽 에셋 작업 인계서 (2026-12-24 갱신)
 
 > 어느 PC, 어느 세션에서든 "이어서 진행해줘"라고 하면 0번 항목부터 읽습니다 (`CLAUDE.md` 5장). 코드 작업 목록은 `docs/handoff_code.md`에 있습니다.
 > 어느 PC에서든 Claude Code / Antigravity 어느 쪽으로든 작업을 바로 이어서 진행하기 위한 현황 기록입니다.
@@ -6,28 +6,27 @@
 
 ---
 
-## 0. 최신 상태 (2026-12-23)
+## 0. 최신 상태 (2026-12-24)
 
 ### 지금 할 일
 
-1. **배경 19번 `bg_stage_5_ground`부터 남은 4장 생성 → STOP 4.** 6~18번은 생성했고, 19번에서 할당량이 떨어져 멈췄다. 할당량은 2026-12-24 01:52 KST쯤 풀릴 예정이다.
+1. **록사나 전투 백뷰 파일럿 1장 생성 → STOP 5.** 지시서와 진행표: `docs/art_prompts/batch_back_pilot.md`.
    - 사용자가 agy(Antigravity)에 보낼 메시지 (그대로 복사):
      ```
-     docs/art_prompts/batch_bg_rest.md 파일을 읽고, 진행표에서 "미생성"인 항목을 위에서부터 순서대로 작업 규칙에 따라 생성해줘.
+     docs/art_prompts/batch_back_pilot.md 파일을 읽고, 진행표의 battle_back_roxana 1장을 작업 규칙에 따라 생성해줘.
 
-     - 19번 bg_stage_5_ground부터 22번 bg_prop_5_arch까지 4장이야. 1~18번은 건드리지 마.
-     - 1장씩 순서대로, 에셋당 1회만 생성해. 서브에이전트에도 1회 생성 후 바로 반환하도록 지시해.
-     - 프롬프트는 3장의 전문을 그대로 쓰고, 비율과 배경 제거 여부는 진행표를 따라.
-     - 배경 제거는 이 PC에서 rembg가 설치된 Python 3.13으로 해. 시작하기 전에 rembg를 불러올 수 있는지 먼저 확인하고, 안 되면 생성하지 말고 알려줘.
-     - 1장을 저장할 때마다 바로 진행표를 "완료"로 바꿔.
+     - 1회만 생성해. 서브에이전트에도 1회 생성 후 바로 반환하도록 지시해.
+     - 프롬프트는 3장의 전문을 그대로 쓰고, 이미지는 첨부하지 마. 비율은 세로 3:4야.
+     - 배경 제거는 rembg가 설치된 Python 3.13으로 해. 이 PC의 경로는 C:\Users\김준\myenv_313\Scripts\python.exe 야. 시작하기 전에 rembg를 불러올 수 있는지 먼저 확인하고, 안 되면 생성하지 말고 알려줘.
+     - 저장하면 바로 진행표를 "완료"로 바꿔.
      - 할당량 초과(429)가 나오면 재시도하지 말고 멈춘 뒤 중단 기록에 적고 알려줘.
-     - 22번까지 끝나면 STOP 4로 멈춰. 다음 에셋 생성, 다른 문서나 코드 수정, 커밋, 푸시는 하지 마.
+     - 끝나면 STOP 5로 멈춰. 다른 동료 생성, 다른 문서나 코드 수정, 커밋, 푸시는 하지 마.
      ```
-   - 2026-12-23에 6~18번을 만든 PC의 Python 경로: `C:\Users\kjblu\AppData\Local\Python\pythoncore-3.13-64\python.exe`. 다른 PC는 경로가 다를 수 있다 (6번 항목).
-2. **사용자 답변 대기: 배경 6~18번 승인과 바닥 2장 교체.** Claude Code 검수는 끝났고 다시 만들 이미지는 없다고 판단했다. 검수 내용은 `docs/art_prompts/bosses.md` 5장에 있다.
-   - 3·4스테이지 바닥은 이음매 보정본으로 교체할 것을 제안했다. 보정본: `assets/test/bg_stage_3_ground_seamfix_test.png`, `assets/test/bg_stage_4_ground_seamfix_test.png`. 승인하면 `assets/backgrounds/`의 같은 바닥 파일에 덮어쓰고 보정본은 지운다. `assets/backgrounds/`에는 아직 보정 전 파일이 있다.
-   - 19~22번이 생성되면 같은 방식으로 검수한다 (규격·투명 배경, 바닥 2×2 이음매, 몬스터·보스 합성 미리보기).
-3. **STOP 4 통과 후:** 기획서 1.5 순서대로 STOP 5(록사나 백뷰 파일럿)로 넘어간다.
+   - 다른 PC에서는 Python 경로가 다를 수 있다 (예: `C:\Users\kjblu\AppData\Local\Python\pythoncore-3.13-64\python.exe`).
+   - 생성되면 Claude Code가 검수한다: 비율과 투명 배경, 얼굴이 보이지 않는지, 날개 뿌리와 화살통·활이 읽히는지, 기존 백뷰 3인과 나란히 놓았을 때 크기·화풍이 맞는지.
+   - 승인되면 고개 방향에 맞춰 `assets/characters/partners/battle_back_roxana_left.png` / `_right.png`(좌우 반전본)로 저장하고 `docs/art_prompts/partners.md`에 기록한다.
+2. **STOP 5 통과 후:** 나머지 동료 7인 지시서를 만들어 STOP 6까지 진행한다 (기획서 1.5).
+3. **사용자 결정 필요:** 폐기한 옛 배경 `assets/backgrounds/bg_stage_1~5.png` 5장. 새 배경이 모두 승인되어 삭제할 수 있지만 아직 지우지 않았다.
 4. **코드 작업을 하려면** `docs/handoff_code.md`에서 고른다. 이미지 작업과 따로 진행할 수 있다.
 
 작업 방식: Claude가 `docs/art_prompts/batch_*.md` 지시서 작성 → 사용자가 agy에 한 줄 명령 → agy는 생성만 → Claude가 검수 → 사용자 승인 → 기록·커밋. 조금 아쉬운 이미지는 여유가 있을 때 다시 만들고 넘어간다.
@@ -39,7 +38,7 @@
 - **STOP 1 통과 (2026-12-23 사용자 승인).** 꺾임 조각 불필요, `segment_h`는 코드에서 72%로 축소해 사용.
 - **보스 나머지 13장 생성 완료 → STOP 2 통과 (2026-12-23 사용자 승인).** 기록과 코드 배율: `docs/art_prompts/bosses.md` 5장.
 - **배경 파일럿 3장 → STOP 3 통과 (2026-12-23 사용자 승인).** 기록: `docs/art_prompts/bosses.md` 5장.
-- **다음 할 일:** 기획서 1.5의 4번, 배경 나머지 22장 생성 → STOP 4 (1~5번 완료·승인, 6~18번 완료·승인 대기, 19번부터 재개). 지시서와 진행표: `docs/art_prompts/batch_bg_rest.md` (Antigravity가 생성, 검수는 Claude Code).
+- **배경 나머지 22장 → STOP 4 통과 (2026-12-24 사용자 승인).** 3·4스테이지 바닥은 이음매 보정본으로 교체했다. 기록: `docs/art_prompts/bosses.md` 5장, 코드 반영 항목: `docs/handoff_code.md`.
 
 ---
 
@@ -94,7 +93,7 @@
 | UI 1단계 (공통) | `docs/art_prompts/ui.md` | 0 | 12 (전체) | 0 | 0 | 검수·확정 후 코드 반영 가능 |
 | UI 2단계 (아웃게임) | `docs/art_prompts/ui.md` | 0 | 0 | 0 | 7 | 프롬프트 미작성 (`UI_MATERIAL` 유지) |
 | UI 3단계 (전투 HUD) | `docs/art_prompts/ui.md` | 0 | 0 | 0 | 9 (6항목) | 프롬프트 미작성 (`UI_MATERIAL` 유지) |
-| 스테이지 배경 | `docs/art_prompts/bosses.md` | 0 | 0 | 5 (부감 `bg_stage_1~5.png`) | 25 (하늘 5 + 바닥 5 + 장식 15) | 2026-12-17 3D 백뷰 원근 3분할로 변경, 프롬프트 작성 완료 |
+| 스테이지 배경 | `docs/art_prompts/bosses.md` | 25 (하늘 5 + 바닥 5 + 장식 15) | 0 | 5 (옛 부감 `bg_stage_1~5.png`, 삭제 대상) | 0 | 2026-12-24 STOP 4 통과 |
 | 스테이지 보스 | `docs/art_prompts/bosses.md` | 0 | 8 (아이들 5 + 연출용 3, 옛 생성본 이름 변경) | 0 | 그로기 5 + 구조물 조각 11 | 2026-12-21 보스 전투 개편(기획서 4.6): 페이즈 궤적 자세 방식 폐기, 옛 3장 삭제, 4·5스테이지 P2/P3 생성 취소 |
 | 동료 컷인 | `docs/art_prompts/partners.md` | 11 | 0 | 0 | 0 | 완료 |
 | 동료 전투 백뷰 | `docs/art_prompts/partners.md` | 3 (카스미·에이다·비요른) | 0 | 0 | 8 (록사나~다온) | 프롬프트 완료 (첨부 없음 5블록 + 좌우 반전본) |
