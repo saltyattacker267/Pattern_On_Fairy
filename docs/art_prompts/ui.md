@@ -146,7 +146,7 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
 | `ui_panel_codex_tile.png` | 도감 타일 | 캐릭터 도감 | 액자형 | 동료 컷인 크롭 (미보유는 코드 흑백) | 확정 (2026-12-24) |
 | `ui_panel_summon_banner.png` | 소환 배너 | 소환 | 액자형 | 동료 컷인 여러 장 (코드 배치) | 확정 (2026-12-24) |
 | `ui_panel_quest_row.png` | 퀘스트 행 | 퀘스트 | 9-slice | 글자, 진행 막대 | 확정 (2026-12-24) |
-| `ui_panel_result.png` | 결과 박스 | 결과 화면 | 9-slice | 글자, 보상 아이콘 | 미생성 |
+| `ui_panel_result.png` | 결과 박스 | 결과 화면 | 9-slice | 글자, 보상 아이콘 | 확정 (2026-12-24) |
 
 #### 2단계 프롬프트 블록 (2026-12-21 작성)
 
@@ -176,12 +176,12 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
 
 | 파일 | 부품 | 쓰이는 곳 | 형식 | 상태 |
 |---|---|---|---|---|
-| `ui_header_battle.png` | 진행 헤더 틀 | 상단 STAGE / TARGET / TYPE | 9-slice (코드 투명도) | 미생성 |
+| `ui_header_battle.png` | 진행 헤더 틀 | 상단 STAGE / TARGET / TYPE | 9-slice (코드 투명도) | 확정 (2026-12-24) |
 | `ui_gauge_monster_hp_frame.png` / `_fill.png` | 몬스터 HP 바 | 몬스터 필드 | 게이지 | 확정 (2026-12-24) |
-| `ui_gauge_player_hp_frame.png` / `_fill.png` | 플레이어 HP 바 | 플레이어 필드 | 게이지 | 미생성 |
-| `ui_panel_partner.png` | 동료 세로 패널 틀 | 컨트롤 존 좌우 (컷인 크롭 위에 덧씌움) | 액자형 | 미생성 |
-| `ui_gauge_energy_frame.png` / `_fill.png` | 동료 에너지 게이지 (세로) | 동료 패널 | 게이지 | 미생성 |
-| `ui_panel_combo.png` | 콤보 표시 틀 | 상단 몬스터 정보 영역, 밧줄 타이머 아래 가운데 (2026-12-13 UI 개편 `balance.js` comboY) | 9-slice (코드 투명도) | 미생성 |
+| `ui_gauge_player_hp_frame.png` / `_fill.png` | 플레이어 HP 바 | 플레이어 필드 | 게이지 | 확정 (2026-12-24) |
+| `ui_panel_partner.png` | 동료 세로 패널 틀 | 컨트롤 존 좌우 (컷인 크롭 위에 덧씌움) | 액자형 | 확정 (2026-12-24) |
+| `ui_gauge_energy_frame.png` / `_fill.png` | 동료 에너지 게이지 (세로) | 동료 패널 | 게이지 | 확정 (2026-12-24) |
+| `ui_panel_combo.png` | 콤보 표시 틀 | 상단 몬스터 정보 영역, 밧줄 타이머 아래 가운데 (2026-12-13 UI 개편 `balance.js` comboY) | 9-slice (코드 투명도) | 확정 (2026-12-24) |
 
 #### 3단계 프롬프트 블록 (2026-12-21 작성)
 
@@ -220,3 +220,6 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
   - 최종 크기: 스테이지 카드 1022×582, 퀘스트 행 1214×186, 몬스터 HP 틀 1120×334, 채움 1002×91.
 - **나머지 12장 중 1~4번: 확정 (2026-12-24 사용자 승인).** 4장 모두 1회 생성, 투명 여백만 잘랐다. 프롬프트 전문: `docs/art_prompts/batch_ui_rest.md` 3장.
   - 최종 크기: 로비 메뉴 버튼 1001×358, 편성 슬롯 654×883, 도감 타일 882×882, 소환 배너 1147×598.
+- **나머지 12장 중 5~12번: 확정, STOP 8 통과 (2026-12-24 사용자 승인).** 8장 모두 1회 생성. 프롬프트 전문은 위와 같은 파일.
+  - 후처리(Claude Code): 투명 여백을 잘랐다. 결과 박스와 콤보 틀은 배경 제거 때 왼쪽 은색 선에 생긴 구멍을 원본 색으로 메웠다. 플레이어 HP·에너지 채움은 가장자리 외곽선과 양 끝 경사를 잘라 띠만 남겼다.
+  - 최종 크기: 결과 박스 692×990, 진행 헤더 1180×262, 플레이어 HP 틀 1192×273, 플레이어 HP 채움 1078×109, 동료 패널 틀 489×979, 에너지 틀 490×1003, 에너지 채움 122×984, 콤보 틀 1178×348.
