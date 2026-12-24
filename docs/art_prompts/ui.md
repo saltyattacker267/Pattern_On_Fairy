@@ -41,6 +41,13 @@ Material and finish: soft matte misty blue-grey slate enamel surfaces, one shade
 - 사용처: 2·3단계 부품 전부 (`UI_MATERIAL` 대신). 1단계 12장은 `UI_MATERIAL` 그대로 유지한다.
 - 이유: 몬스터 스프라이트가 어두운 편이라 화면 전체가 어두워지지 않게 한다 (사용자 요청). 테두리를 1단계와 같게 두어 한 세트로 보이게 한다. 화려하지 않게 만든다 (가이드 규칙 14).
 
+**UI_MATERIAL_FILL** (게이지 채움 전용 재질, 2026-12-24 추가)
+```
+Material and finish: soft matte hand-painted enamel color surface, the plain colored strip alone filling its whole outline, warm vintage European craftsmanship.
+```
+- 사용처: `ui_gauge_player_hp_fill`, `ui_gauge_energy_fill` (`UI_MATERIAL_LIGHT` 대신).
+- 이유: 파일럿 `ui_gauge_monster_hp_fill`은 `UI_MATERIAL_LIGHT`의 금테 문구 때문에 띠 둘레에 액자까지 그려졌다.
+
 **원형 버튼 기호 예외** (2026-12-16 사용자 결정)
 - `ui_btn_home.png`, `ui_btn_pause.png`는 LAYER_UI_HEAD의 `no symbols`를 빼고, 부품 묘사에 기호(집 모양 / 일시정지 두 줄 막대)를 넣는다. 글자와 숫자는 여전히 넣지 않는다.
 
@@ -126,7 +133,7 @@ Material and finish: soft matte misty blue-grey slate enamel surfaces, one shade
   3. 전투 HUD의 바탕 채움 부품(진행 헤더, 콤보 틀)은 코드에서 약간 투명하게 그려 배경 빛이 비치게 한다 (투명도 Config).
   4. 게이지 채움 색은 탁하지 않은 중간 밝기: 몬스터 HP 부드러운 장밋빛 빨강, 플레이어 HP 따뜻한 산호색, 동료 에너지 옅은 청록색.
 - 로비 메뉴 버튼은 글자만 쓴다 (아이콘 없음, 사용자 결정).
-- 조합: `[LAYER_UI_HEAD] + [부품 묘사] + [UI_MATERIAL_LIGHT] + [PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]` (`--rembg`)
+- 조합: `[LAYER_UI_HEAD] + [부품 묘사] + [UI_MATERIAL_LIGHT] + [PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]` (`--rembg`). 게이지 채움은 `UI_MATERIAL_LIGHT` 대신 `UI_MATERIAL_FILL`을 쓴다.
 - 확인 지점: 기획서 1.5 STOP 7(파일럿 4장), STOP 8(나머지 12장).
 
 ### 3.2 2단계: 아웃게임 화면별 부품
@@ -134,11 +141,11 @@ Material and finish: soft matte misty blue-grey slate enamel surfaces, one shade
 | 파일 | 부품 | 쓰이는 곳 | 형식 | 안에 들어갈 것 | 상태 |
 |---|---|---|---|---|---|
 | `ui_btn_lobby_menu.png` | 로비 메뉴 버튼 | 로비 (일반 전투, 무한 전투, 캐릭터 등) | 9-slice | 글자 (코드) | 미생성 |
-| `ui_panel_stage_card.png` | 스테이지 카드 | 스테이지 선택 | 액자형 | 스테이지 하늘 배경 크롭 | 미생성 (STOP 7 파일럿) |
+| `ui_panel_stage_card.png` | 스테이지 카드 | 스테이지 선택 | 액자형 | 스테이지 하늘 배경 크롭 | 확정 (2026-12-24) |
 | `ui_panel_party_slot.png` | 편성 슬롯 | 편성 | 액자형 | 동료 컷인 크롭 | 미생성 |
 | `ui_panel_codex_tile.png` | 도감 타일 | 캐릭터 도감 | 액자형 | 동료 컷인 크롭 (미보유는 코드 흑백) | 미생성 |
 | `ui_panel_summon_banner.png` | 소환 배너 | 소환 | 액자형 | 동료 컷인 여러 장 (코드 배치) | 미생성 |
-| `ui_panel_quest_row.png` | 퀘스트 행 | 퀘스트 | 9-slice | 글자, 진행 막대 | 미생성 (STOP 7 파일럿) |
+| `ui_panel_quest_row.png` | 퀘스트 행 | 퀘스트 | 9-slice | 글자, 진행 막대 | 확정 (2026-12-24) |
 | `ui_panel_result.png` | 결과 박스 | 결과 화면 | 9-slice | 글자, 보상 아이콘 | 미생성 |
 
 #### 2단계 프롬프트 블록 (2026-12-21 작성)
@@ -170,7 +177,7 @@ Material and finish: soft matte misty blue-grey slate enamel surfaces, one shade
 | 파일 | 부품 | 쓰이는 곳 | 형식 | 상태 |
 |---|---|---|---|---|
 | `ui_header_battle.png` | 진행 헤더 틀 | 상단 STAGE / TARGET / TYPE | 9-slice (코드 투명도) | 미생성 |
-| `ui_gauge_monster_hp_frame.png` / `_fill.png` | 몬스터 HP 바 | 몬스터 필드 | 게이지 | 미생성 (STOP 7 파일럿) |
+| `ui_gauge_monster_hp_frame.png` / `_fill.png` | 몬스터 HP 바 | 몬스터 필드 | 게이지 | 확정 (2026-12-24) |
 | `ui_gauge_player_hp_frame.png` / `_fill.png` | 플레이어 HP 바 | 플레이어 필드 | 게이지 | 미생성 |
 | `ui_panel_partner.png` | 동료 세로 패널 틀 | 컨트롤 존 좌우 (컷인 크롭 위에 덧씌움) | 액자형 | 미생성 |
 | `ui_gauge_energy_frame.png` / `_fill.png` | 동료 에너지 게이지 (세로) | 동료 패널 | 게이지 | 미생성 |
@@ -208,4 +215,6 @@ Material and finish: soft matte misty blue-grey slate enamel surfaces, one shade
 
 ### 3.4 확정 프롬프트 기록
 
-(없음)
+- **2·3단계 파일럿 4장: STOP 7 통과 (2026-12-24 사용자 승인).** 4장 모두 1회 생성. 프롬프트 전문: `docs/art_prompts/batch_ui_pilot.md` 3장.
+  - 후처리(Claude Code): 4장 모두 투명 여백을 잘랐다. `ui_gauge_monster_hp_fill`은 띠 둘레에 액자가 함께 그려져 안쪽 빨간 부분만 남겼다(좌우 끝 경사도 제외). 원본은 `assets/_raw/`(생성한 PC에만 있음).
+  - 최종 크기: 스테이지 카드 1022×582, 퀘스트 행 1214×186, 몬스터 HP 틀 1120×334, 채움 1002×91.

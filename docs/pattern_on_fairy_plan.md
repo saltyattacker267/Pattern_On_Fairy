@@ -93,7 +93,7 @@
   3. 배경 파일럿 (1스테이지 3장): `bg_stage_1_sky`, `bg_stage_1_ground`, `bg_prop_1_pillar` → **STOP 3** (바닥 2×2 이음매·대칭 확인, 원근 바닥 + 몬스터 + 흐린 보스 합성 미리보기로 가독성·빛 컨셉 확인) — 2026-12-23 통과
   4. 배경 나머지 (22장): 1스테이지 장식 2장, 2~5스테이지 각 하늘·바닥·장식 3장 → **STOP 4** — 2026-12-24 통과
   5. 동료 전투 백뷰 파일럿 (록사나 1인) → **STOP 5**, 승인 후 나머지 7인 → **STOP 6**
-  6. UI 2·3단계 파일럿 (4장, 2026-12-21 컨셉 확정): `ui_panel_stage_card`(액자형), `ui_panel_quest_row`(밝은 바탕), `ui_gauge_monster_hp_frame`, `ui_gauge_monster_hp_fill` → **STOP 7** (바탕 밝기, 1단계와의 통일감, 액자 안 하늘 배경 크롭 합성 확인)
+  6. UI 2·3단계 파일럿 (4장, 2026-12-21 컨셉 확정): `ui_panel_stage_card`(액자형), `ui_panel_quest_row`(밝은 바탕), `ui_gauge_monster_hp_frame`, `ui_gauge_monster_hp_fill` → **STOP 7** (바탕 밝기, 1단계와의 통일감, 액자 안 하늘 배경 크롭 합성 확인) — 2026-12-24 통과
   7. UI 2·3단계 나머지 (12장) → **STOP 8**
 - 에셋별 프롬프트와 체크리스트는 `docs/art_prompts/`, 현재 진행 위치는 `docs/handoff_art_assets.md`에 기록한다.
 
