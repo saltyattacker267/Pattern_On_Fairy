@@ -493,3 +493,83 @@ body {
   70% { opacity: 1; transform: scale(1.08); }
   100% { opacity: 1; transform: scale(1); }
 }
+
+/* ===== UI 부품 이미지 (기획서 3.6, 크기 값은 config/balance.js uiSkin) =====
+   MenuUI가 불러온 부품만 #ui에 sk-[부품] 클래스를 붙인다. 클래스가 없으면 위의 기존 모양을 쓴다. */
+#ui.sk-btn_secondary .ui-btn:not(.ui-primary):not(.ui-danger):not(.ui-home):not(.ui-pause):not(.ui-res-plus) {
+  background: none; border-radius: 0;
+  border-image: var(--sk-btn_secondary) var(--sk-btn_secondary-slice) fill / calc(var(--u) * var(--sk-btn_secondary-w)) stretch;
+}
+#ui.sk-btn_secondary .ui-small:not(.ui-primary):not(.ui-danger):not(.ui-home):not(.ui-pause):not(.ui-res-plus) { border-image-width: calc(var(--u) * var(--sk-btn_secondary-ws)); }
+#ui.sk-btn_primary .ui-btn.ui-primary {
+  background: none; border-radius: 0;
+  border-image: var(--sk-btn_primary) var(--sk-btn_primary-slice) fill / calc(var(--u) * var(--sk-btn_primary-w)) stretch;
+}
+#ui.sk-btn_primary .ui-small.ui-primary { border-image-width: calc(var(--u) * var(--sk-btn_primary-ws)); }
+#ui.sk-btn_danger .ui-btn.ui-danger {
+  background: none; border-radius: 0;
+  border-image: var(--sk-btn_danger) var(--sk-btn_danger-slice) fill / calc(var(--u) * var(--sk-btn_danger-w)) stretch;
+}
+#ui.sk-btn_danger .ui-small.ui-danger { border-image-width: calc(var(--u) * var(--sk-btn_danger-ws)); }
+
+/* 버튼 상태는 이미지를 따로 두지 않고 필터로 표현한다 */
+#ui .ui-btn:active { filter: brightness(0.8); }
+#ui.sk-btn_secondary .ui-btn:disabled { opacity: 0.7; filter: grayscale(0.8) brightness(0.65); transform: none; }
+
+#ui.sk-panel_base .ui-modal-box {
+  background: none; border-radius: 0; padding: calc(var(--u) * 26);
+  border-image: var(--sk-panel_base) var(--sk-panel_base-slice) fill / calc(var(--u) * var(--sk-panel_base-w)) stretch;
+}
+#ui.sk-panel_base .ui-codex-detail,
+#ui.sk-panel_base .ui-equip-stats,
+#ui.sk-panel_base .ui-summon-info {
+  background: none; border: 0 solid transparent; border-radius: 0; padding: calc(var(--u) * 16) calc(var(--u) * 18);
+  border-image: var(--sk-panel_base) var(--sk-panel_base-slice) fill / calc(var(--u) * var(--sk-panel_base-ws)) stretch;
+}
+
+#ui.sk-header_title .ui-header .ui-title {
+  border: 0 solid transparent; text-align: center; white-space: nowrap;
+  padding: calc(var(--u) * 7) calc(var(--u) * 8); font-size: calc(var(--u) * 16);
+  border-image: var(--sk-header_title) var(--sk-header_title-slice) fill / calc(var(--u) * var(--sk-header_title-w)) stretch;
+}
+
+#ui.sk-panel_resource .ui-res-stamina,
+#ui.sk-panel_resource .ui-res-gem {
+  background: none; border: 0 solid transparent; border-radius: 0;
+  padding: calc(var(--u) * 6) calc(var(--u) * 10);
+  border-image: var(--sk-panel_resource) var(--sk-panel_resource-slice) fill / calc(var(--u) * var(--sk-panel_resource-w)) stretch;
+}
+
+/* 재화 아이콘 (글자 ⚡·💎 자리) */
+#ui.sk-icon_stamina .ui-ico-stamina,
+#ui.sk-icon_gem .ui-ico-gem {
+  display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.25em;
+  overflow: hidden; text-indent: 200%; white-space: nowrap;
+  background: center / contain no-repeat;
+}
+#ui.sk-icon_stamina .ui-ico-stamina { background-image: var(--sk-icon_stamina); }
+#ui.sk-icon_gem .ui-ico-gem { background-image: var(--sk-icon_gem); }
+
+/* 원형 버튼 (기호가 그림에 있으므로 글자는 숨긴다) */
+#ui.sk-btn_home .ui-home {
+  width: calc(var(--u) * 40); height: calc(var(--u) * 40); padding: 0; border: 0; font-size: 0;
+  background: var(--sk-btn_home) center / contain no-repeat;
+}
+#ui.sk-btn_pause .ui-pause {
+  top: calc(var(--u) * 2); width: calc(var(--u) * 34); height: calc(var(--u) * 34); border: 0; font-size: 0;
+  background: var(--sk-btn_pause) center / contain no-repeat;
+}
+
+/* 퀘스트 진행 막대: 채움은 비율만큼 자르고 틀을 위에 겹친다 */
+#ui.sk-gauge_bar_frame.sk-gauge_bar_fill .ui-quest-bar {
+  position: relative; box-sizing: border-box; height: calc(var(--u) * 16); padding: calc(var(--u) * 3); border-radius: 0;
+}
+#ui.sk-gauge_bar_frame.sk-gauge_bar_fill .ui-quest-bar::after {
+  content: ''; position: absolute; inset: 0; border: 0 solid transparent;
+  border-image: var(--sk-gauge_bar_frame) var(--sk-gauge_bar_frame-slice) / calc(var(--u) * var(--sk-gauge_bar_frame-w)) stretch;
+}
+#ui.sk-gauge_bar_frame.sk-gauge_bar_fill .ui-quest-fill {
+  width: 100% !important;
+  background: var(--sk-gauge_bar_fill) center / 100% 100% no-repeat;
+  clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0);
+}

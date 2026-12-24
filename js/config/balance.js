@@ -286,6 +286,27 @@
       partnerCutinPrefix: 'assets/characters/partners/cutin_', // + 동료 아이디 + .png (초상화·컷인은 얼굴 영역 크롭)
       partnerBackPrefix: 'assets/characters/partners/battle_back_', // + 동료 아이디 + _left/_right + .png (중단 필드 동료 백뷰, 이미지가 바라보는 방향)
       ext: '.png'
+    },
+
+    // 메뉴 UI 부품 이미지 (기획서 3.6). 불러온 부품만 적용되고, 없는 부품은 css/style.css의 기존 모양을 그대로 쓴다
+    // slice: 9-slice로 자르는 모서리 크기 (원본 이미지 px) / width: 화면에 그리는 모서리 크기 (논리 해상도 px) / widthSmall: 작은 버튼·정보 패널용
+    uiSkin: {
+      prefix: 'assets/ui/ui_', // + 부품 이름 + .png
+      ext: '.png',
+      parts: {
+        btn_primary:     { slice: 145, width: 18, widthSmall: 12 },
+        btn_secondary:   { slice: 140, width: 18, widthSmall: 12 },
+        btn_danger:      { slice: 160, width: 18, widthSmall: 12 },
+        panel_base:      { slice: 185, width: 40, widthSmall: 28 },
+        header_title:    { slice: 150, width: 16 },
+        panel_resource:  { slice: 115, width: 12 },
+        gauge_bar_frame: { slice: 125, width: 8 },
+        gauge_bar_fill:  {},
+        icon_stamina:    {},
+        icon_gem:        {},
+        btn_home:        {},
+        btn_pause:       {}
+      }
     }
   };
 })(window.POF = window.POF || {});

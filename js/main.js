@@ -424,6 +424,7 @@
     partySlots: B.combo.partySlots,
     progress: B.progress,
     assets: B.assets,
+    uiSkin: B.uiSkin,
     equip: EQ,
     outgame: OG,
     baseStats: { maxHp: B.combat.playerMaxHp, attack: B.combat.baseAttack, crit: B.combat.critChance, energyEff: B.combo.energyEfficiency },

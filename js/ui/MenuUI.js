@@ -23,6 +23,7 @@
   var ABANDON_LINE = '전투를 포기했습니다. 준비를 마치고 다시 도전해 보세요!';
 
   // opts: { save, stages, bosses, catalog, partnerList, partySlots, progress, assets, equip, baseStats, handlers }
+  // opts.uiSkin: 메뉴 UI 부품 이미지 (config/balance.js uiSkin)
   // opts.outgame: 재화·피로도·퀘스트·소환 데이터 (config/outgame.js)
   // handlers: { onScreenChange(name), onStartBattle(stageIndex), onRetry(), onPause(), onResume(), onAbandon(),
   //             getKeyLabelMode(), onKeyLabelChange(mode), onReset() }
@@ -43,6 +44,7 @@
     this._catalogById = {};
     for (var i = 0; i < opts.catalog.length; i++) this._catalogById[opts.catalog[i].id] = opts.catalog[i];
 
+    applySkin(root, opts.uiSkin);
     this.layer = el('div', 'ui-layer');
     this.modal = el('div', 'ui-modal hidden');
     this.countdown = el('div', 'ui-countdown hidden');
@@ -61,8 +63,50 @@
   function el(tag, cls, text) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
-    if (text !== undefined) e.textContent = text;
+    if (text !== undefined) setText(e, text);
     return e;
+  }
+
+  // 글자 넣기. ⚡·💎는 아이콘 이미지로 바꿀 수 있게 따로 감싼다 (이미지가 없으면 글자 그대로 보임)
+  function setText(e, text) {
+    var parts = String(text).split(/(⚡|💎)/);
+    if (parts.length === 1) {
+      e.textContent = text;
+      return;
+    }
+    for (var i = 0; i < parts.length; i++) {
+      if (parts[i] === '⚡' || parts[i] === '💎') {
+        var ic = document.createElement('span');
+        ic.className = 'ui-ico ' + (parts[i] === '⚡' ? 'ui-ico-stamina' : 'ui-ico-gem');
+        ic.textContent = parts[i];
+        e.appendChild(ic);
+      } else if (parts[i]) {
+        e.appendChild(document.createTextNode(parts[i]));
+      }
+    }
+  }
+
+  // UI 부품 이미지 적용: 불러온 부품만 root에 클래스 sk-[부품]을 붙인다 (모양은 css/style.css)
+  function applySkin(root, skin) {
+    if (!skin) return;
+    for (var name in skin.parts) {
+      if (skin.parts.hasOwnProperty(name)) loadSkinPart(root, name, skin.parts[name], skin.prefix + name + skin.ext);
+    }
+  }
+
+  function loadSkinPart(root, name, part, path) {
+    var img = new Image();
+    img.onload = function () {
+      var key = '--sk-' + name;
+      root.style.setProperty(key, 'url("' + img.src + '")');
+      if (part.slice) {
+        root.style.setProperty(key + '-slice', part.slice);
+        root.style.setProperty(key + '-w', part.width);
+        root.style.setProperty(key + '-ws', part.widthSmall || part.width);
+      }
+      root.classList.add('sk-' + name);
+    };
+    img.src = path;
   }
 
   function button(cls, text, onClick) {
@@ -504,7 +548,9 @@
     info.appendChild(el('div', 'ui-quest-name', qd.name));
     var bar = el('div', 'ui-quest-bar');
     var fill = el('div', 'ui-quest-fill');
-    fill.style.width = Math.round(prog / qd.goal * 100) + '%';
+    var pct = Math.round(prog / qd.goal * 100) + '%';
+    fill.style.width = pct;
+    fill.style.setProperty('--p', pct); // 채움 이미지는 늘리지 않고 이 비율만큼 잘라 보인다
     bar.appendChild(fill);
     info.appendChild(bar);
     info.appendChild(el('div', 'ui-quest-reward', prog + ' / ' + qd.goal + '   💎 ' + qd.gem));
