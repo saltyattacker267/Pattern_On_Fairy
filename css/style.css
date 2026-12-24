@@ -575,3 +575,81 @@ body {
   background: var(--sk-gauge_bar_fill) center / 100% 100% no-repeat;
   clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0);
 }
+
+/* ----- 2단계 부품: 화면별 틀 ----- */
+.ui-stage-sky,
+.ui-summon-banner { display: none; }
+
+/* 로비 메뉴 버튼 (일반 전투는 파란 주 버튼 유지, 2026-12-24 사용자 결정) */
+#ui.sk-btn_lobby_menu .ui-lobby-menu .ui-btn:not(.ui-primary):not(.ui-danger):not(.ui-home):not(.ui-pause):not(.ui-res-plus) {
+  background: linear-gradient(#566a78, #566a78) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat; border-radius: 0;
+  border-image: var(--sk-btn_lobby_menu) var(--sk-btn_lobby_menu-slice) fill / calc(var(--u) * var(--sk-btn_lobby_menu-w)) stretch;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+/* 스테이지 카드: 틀 안에 하늘 그림, 글자 쪽(왼쪽)은 어둡게 */
+#ui.sk-panel_stage_card .ui-stage-card {
+  position: relative; isolation: isolate; background: none; border: 0; border-radius: 0;
+  padding: calc(var(--u) * 24) calc(var(--u) * 30); text-shadow: 0 1px 3px #000, 0 0 6px #000;
+}
+#ui.sk-panel_stage_card .ui-stage-sky {
+  display: block; position: absolute; inset: calc(var(--u) * 10); z-index: -1;
+  background-color: #1B2036; background-size: cover; background-position: center 40%;
+}
+#ui.sk-panel_stage_card .ui-stage-card::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid transparent;
+  border-image: var(--sk-panel_stage_card) var(--sk-panel_stage_card-slice) / calc(var(--u) * var(--sk-panel_stage_card-w)) stretch;
+}
+
+/* 편성 슬롯 */
+#ui.sk-panel_party_slot .ui-slot {
+  background: rgba(20, 24, 40, 0.8); border: 0; border-radius: 0; padding: calc(var(--u) * 18);
+}
+#ui.sk-panel_party_slot .ui-slot::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid transparent;
+  border-image: var(--sk-panel_party_slot) var(--sk-panel_party_slot-slice) / calc(var(--u) * var(--sk-panel_party_slot-w)) stretch;
+}
+#ui.sk-panel_party_slot .ui-slot.selected { outline: calc(var(--u) * 2) solid #B9A8FF; }
+
+/* 도감·편성 목록 타일 */
+#ui.sk-panel_codex_tile .ui-tile { background: rgba(20, 24, 40, 0.8); border-radius: 0; padding: calc(var(--u) * 11); }
+#ui.sk-panel_codex_tile .ui-tile.in-party { background: rgba(122, 92, 255, 0.45); }
+#ui.sk-panel_codex_tile .ui-tile::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid transparent;
+  border-image: var(--sk-panel_codex_tile) var(--sk-panel_codex_tile-slice) / calc(var(--u) * var(--sk-panel_codex_tile-w)) stretch;
+}
+#ui.sk-panel_codex_tile .ui-tile.selected { outline: none; }
+#ui.sk-panel_codex_tile .ui-tile.selected::after { outline: calc(var(--u) * 3) solid #B9A8FF; outline-offset: calc(var(--u) * -3); }
+#ui.sk-panel_codex_tile .ui-tile .ui-tile-portrait { border: 0; border-radius: 0; }
+#ui.sk-panel_codex_tile .ui-tile .ui-tile-badge { top: calc(var(--u) * 10); left: calc(var(--u) * 10); border-radius: 0; }
+
+/* 소환 배너 */
+#ui.sk-panel_summon_banner .ui-summon-banner {
+  display: flex; position: relative; box-sizing: border-box; flex: 0 0 auto;
+  height: calc(var(--u) * 190); padding: calc(var(--u) * 14);
+}
+#ui.sk-panel_summon_banner .ui-summon-banner::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; border: 0 solid transparent;
+  border-image: var(--sk-panel_summon_banner) var(--sk-panel_summon_banner-slice) / calc(var(--u) * var(--sk-panel_summon_banner-w)) stretch;
+}
+.ui-summon-fig { flex: 1 1 0; background: #2B3350 center 12% / cover no-repeat; }
+
+/* 퀘스트 행 */
+#ui.sk-panel_quest_row .ui-quest-row {
+  background: linear-gradient(#475664, #475664) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat;
+  border: 0; border-radius: 0; padding: calc(var(--u) * 14) calc(var(--u) * 18);
+  border-image: var(--sk-panel_quest_row) var(--sk-panel_quest_row-slice) fill / calc(var(--u) * var(--sk-panel_quest_row-w)) stretch;
+}
+
+/* 결과 박스: 바탕이 밝아 글자를 밝게 하고 그림자를 준다 */
+#ui.sk-panel_result .ui-result-box {
+  background: linear-gradient(#677a80, #677a80) center / calc(100% - var(--u) * 6) calc(100% - var(--u) * 6) no-repeat;
+  flex: 0 1 auto; min-height: calc(var(--u) * 420); margin: auto 0; padding: calc(var(--u) * 40) calc(var(--u) * 26);
+  border: 0 solid transparent; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.75);
+  border-image: var(--sk-panel_result) var(--sk-panel_result-slice) fill / calc(var(--u) * var(--sk-panel_result-w)) stretch;
+}
+#ui.sk-panel_result .ui-result-stage,
+#ui.sk-panel_result .ui-result-loot-title,
+#ui.sk-panel_result .ui-result-box .ui-hint { color: #F0ECFF; }
+#ui.sk-panel_result .ui-result-box.clear .ui-result-title { text-shadow: 0 2px 4px rgba(0, 0, 0, 0.7), 0 0 calc(var(--u) * 16) #FFB000; }
+#ui.sk-panel_result .ui-result-box.defeat .ui-result-title { color: #FF8A98; text-shadow: 0 2px 5px rgba(0, 0, 0, 0.8); }

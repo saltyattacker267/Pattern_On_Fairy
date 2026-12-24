@@ -54,7 +54,7 @@
     return n < 10 ? '0' + n : String(n);
   }
 
-  // opts: { ropeWarnSec, formation, sprites(SpriteCache), path(PatternPath, 읽기 전용), strikeSec, strikeDashRatio, strikeReturnSec,
+  // opts: { ropeWarnSec, formation, sprites(SpriteCache), skin(HudSkin), path(PatternPath, 읽기 전용), strikeSec, strikeDashRatio, strikeReturnSec,
   //         boss(Balance.boss 연출 시간) }
   function FieldRenderer(view, combat, mirrorGrid, bus, moveSec, opts) {
     this.view = view;
@@ -63,6 +63,7 @@
     this.moveSec = moveSec;
     this.ropeWarnSec = opts.ropeWarnSec;
     this.sprites = opts.sprites;
+    this.skin = opts.skin;     // HUD 부품 이미지 (HudSkin)
     this.path = opts.path;
     this.swarm = new POF.SwarmView(opts.formation);
     this.formationCfg = opts.formation;
@@ -472,25 +473,43 @@
     var v = this.view;
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left';
+    var skin = this.skin;
+    var headerSkin = skin.ready('header_battle');
+    var stageX = 48; // 왼쪽 위는 일시정지 버튼 (MenuUI)
+    var targetX = w - 16;
+    var headY = 20;
+    if (headerSkin) {
+      var hd = skin.cfg.header;
+      ctx.globalAlpha = hd.alpha;
+      skin.draw(ctx, 'header_battle', hd.x, hd.y, hd.w, hd.h);
+      ctx.globalAlpha = 1;
+      stageX = hd.x + hd.padX;
+      targetX = hd.x + hd.w - hd.padX;
+      headY = hd.y + hd.h / 2;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+    }
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 18px sans-serif';
-    ctx.fillText(this.stageText, 48, 20); // 왼쪽 위는 일시정지 버튼 (MenuUI)
+    if (headerSkin) ctx.strokeText(this.stageText, stageX, headY);
+    ctx.fillText(this.stageText, stageX, headY);
     ctx.textAlign = 'right';
     ctx.font = 'bold 16px sans-serif';
-    ctx.fillStyle = this.warningText.length > 0 ? '#FF2A2A' : '#FFFFFF';
-    ctx.fillText(this.targetText, w - 16, 20);
+    ctx.fillStyle = this.warningText.length > 0 ? (headerSkin ? '#FF9C8C' : '#FF2A2A') : '#FFFFFF'; // 헤더 바탕이 밝아 연한 빨강을 쓴다
+    if (headerSkin) ctx.strokeText(this.targetText, targetX, headY);
+    ctx.fillText(this.targetText, targetX, headY);
     if (this.warningText.length > 0 && ((this._time * 4) | 0) % 2 === 0) {
       ctx.textAlign = 'left';
-      ctx.fillText(this.warningText, 16, 44);
+      ctx.fillText(this.warningText, 16, v.headSubY);
     }
     var sec = combat.elapsed | 0;
     if (sec >= MAX_TIME_TEXT) sec = MAX_TIME_TEXT - 1;
     ctx.fillStyle = 'rgba(30,30,70,0.7)';
-    ctx.fillRect(w - 96, 33, 84, 22);
+    ctx.fillRect(w - 96, v.headSubY - 10, 84, 20);
     ctx.textAlign = 'right';
     ctx.font = '15px sans-serif';
     ctx.fillStyle = '#C8C8FF';
-    ctx.fillText(this._timeTexts[sec], w - 18, 44);
+    ctx.fillText(this._timeTexts[sec], w - 18, v.headSubY);
 
     // 몬스터 정보: 이름(가운데) → HP 막대(숫자는 막대 안) → 밧줄 공격 타이머
     var barX = 70;
@@ -501,10 +520,14 @@
     ctx.fillText(this.typeText, w / 2, v.infoNameY);
     var barY = v.hpBarY;
     var barH = v.hpBarH;
-    ctx.fillStyle = 'rgba(255,255,255,0.15)';
-    ctx.fillRect(barX, barY, barW, barH);
-    ctx.fillStyle = '#FF2A2A';
-    ctx.fillRect(barX, barY, barW * this.hpRatio, barH);
+    if (skin.ready('gauge_monster_hp_frame') && skin.ready('gauge_monster_hp_fill')) {
+      this._skinBar(ctx, 'gauge_monster_hp_frame', 'gauge_monster_hp_fill', barX, barY, barW, barH, this.hpRatio);
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.15)';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = '#FF2A2A';
+      ctx.fillRect(barX, barY, barW * this.hpRatio, barH);
+    }
     this._barText(ctx, this.hpText, w / 2, barY + barH / 2, 'bold 11px sans-serif');
 
     // 밧줄 공격 타이머 (HP 바 아래 고정 위치). 등장 ③ 준비 구간에서 점화되며 늘어난다.
@@ -520,6 +543,16 @@
     if (combat.state === StageCombat.STATE_PHASE) this._drawPhaseShift(ctx, dirT);
     if (shakeX !== 0) ctx.translate(-shakeX, 0);
     this._cell = cell;
+  };
+
+  // 틀과 채움 이미지로 그리는 HP 막대 (빈 부분 → 채움 → 틀 순서)
+  FieldRenderer.prototype._skinBar = function (ctx, frame, fill, x, y, w, h, ratio) {
+    var c = this.skin.cfg;
+    var o = c.hpFrameOut;
+    ctx.fillStyle = c.hpTrack;
+    ctx.fillRect(x, y, w, h);
+    this.skin.drawFillX(ctx, fill, x, y, w, h, clamp01(ratio));
+    this.skin.draw(ctx, frame, x - o, y - o, w + o * 2, h + o * 2);
   };
 
   // 막대 위 숫자 (어두운 외곽선으로 막대 색과 무관하게 읽히게)
@@ -599,10 +632,14 @@
     // 플레이어 HP (캐릭터 발치에 겹침, 숫자는 막대 안)
     var hpY = v.playerHpY;
     var hpH = v.playerHpH;
-    ctx.fillStyle = 'rgba(40,40,80,0.85)';
-    ctx.fillRect(barX, hpY, barW, hpH);
-    ctx.fillStyle = '#4CFF8A';
-    ctx.fillRect(barX, hpY, barW * this.playerHpRatio, hpH);
+    if (this.skin.ready('gauge_player_hp_frame') && this.skin.ready('gauge_player_hp_fill')) {
+      this._skinBar(ctx, 'gauge_player_hp_frame', 'gauge_player_hp_fill', barX, hpY, barW, hpH, this.playerHpRatio);
+    } else {
+      ctx.fillStyle = 'rgba(40,40,80,0.85)';
+      ctx.fillRect(barX, hpY, barW, hpH);
+      ctx.fillStyle = '#4CFF8A';
+      ctx.fillRect(barX, hpY, barW * this.playerHpRatio, hpH);
+    }
     this._barText(ctx, this.playerHpText, w / 2, hpY + hpH / 2, 'bold 13px sans-serif');
     ctx.textAlign = 'center';
 

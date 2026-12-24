@@ -4,6 +4,7 @@
 //   이미지가 없으면 상징색 패널 + 이름.
 // - 에너지 게이지: 패널 아래에서 위로 차오른다. 아직 차지 않은 위쪽은 어둡게 가리고,
 //   동료 게이지 칸 수(gaugeCells)만큼 칸 구분선을 그린다.
+//   게이지 이미지가 있으면 초상화는 항상 밝게 두고, 패널 옆(노드 쪽) 세로 게이지로만 충전량을 보여준다 (2026-12-24 사용자 결정).
 // - 완충 시 sin(time) 테두리 오오라 발광 + 상향 스파클 (기획서 3.4 동료 완충 오오라, 플릭 유도)
 // - 중단 플레이어 필드 우측: 콤보 수 + 유지 시간 막대 (콤보 0이면 숨김)
 // 전투 모델(StageCombat)은 읽기 전용으로만 참조한다.
@@ -19,12 +20,14 @@
 
   // view: Balance.view, combat: StageCombat, sprites: SpriteCache, partners: 편성 동료 데이터 배열 (슬롯 순서)
   // layout: { panelX: [슬롯별 패널 왼쪽 x], panelY, panelW, panelH, comboX, comboY }
-  function PartyHud(view, combat, sprites, partners, layout) {
+  // skin: HudSkin (HUD 부품 이미지)
+  function PartyHud(view, combat, sprites, partners, layout, skin) {
     this.view = view;
     this.combat = combat;
     this.sprites = sprites;
     this.partners = partners;
     this.layout = layout;
+    this.skin = skin;
     this._time = 0;
     this._shown = [];       // 슬롯별 게이지 표시 비율 (부드럽게 차오르는 연출용)
     // 콤보 문자열 사전 생성 (프레임 내 문자열 결합 금지)
@@ -76,6 +79,11 @@
     if (ratio > 1) ratio = 1;
     var full = ratio >= 1;
     var t = this._time;
+    var skin = this.skin;
+    var frameSkin = skin.ready('panel_partner');
+    var gaugeSkin = skin.ready('gauge_energy_frame') && skin.ready('gauge_energy_fill');
+    var out = frameSkin ? skin.cfg.partnerFrameOut : 0;  // 틀이 패널 밖으로 나가는 폭
+    var inset = frameSkin ? skin.cfg.partnerInset : 0;   // 틀에 가리는 안쪽 폭
 
     // 게이지 표시: 증가는 부드럽게 따라가고, 감소(스테이지 시작·스킬 사용)는 즉시 반영
     var shown = this._shown[slot];
@@ -96,7 +104,7 @@
       ctx.shadowColor = pd.color;
       ctx.shadowBlur = 18 + 14 * glow;
       ctx.lineWidth = 6;
-      roundRectPath(ctx, x - 2, y - 2, w + 4, h + 4, CORNER + 2);
+      roundRectPath(ctx, x - 2 - out, y - 2 - out, w + 4 + out * 2, h + 4 + out * 2, frameSkin ? 3 : CORNER + 2);
       ctx.stroke();
       ctx.shadowBlur = 0;
       ctx.globalAlpha = 1;
@@ -132,13 +140,13 @@
     // 차오른 부분: 상징색 틴트 / 아직 차지 않은 위쪽: 어둡게
     var fillH = h * shown;
     var fillTop = y + h - fillH;
-    if (fillH > 0) {
+    if (fillH > 0 && !gaugeSkin) {
       ctx.globalAlpha = full ? 0.12 + 0.1 * glow : 0.2;
       ctx.fillStyle = pd.color;
       ctx.fillRect(x, fillTop, w, fillH);
       ctx.globalAlpha = 1;
     }
-    if (!full) {
+    if (!full && !gaugeSkin) {
       ctx.globalAlpha = 0.65;
       ctx.fillStyle = '#000000';
       ctx.fillRect(x, y, w, h - fillH);
@@ -147,14 +155,16 @@
 
     // 칸 구분선 (아래에서 위로 1칸 = 타격 1회)
     var cells = pd.gaugeCells;
-    ctx.fillStyle = 'rgba(255,255,255,0.35)';
-    for (var i = 1; i < cells; i++) {
-      var ly = y + h - h * i / cells;
-      ctx.fillRect(x, ly - 1, w, 2);
+    if (!gaugeSkin) {
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      for (var i = 1; i < cells; i++) {
+        var ly = y + h - h * i / cells;
+        ctx.fillRect(x, ly - 1, w, 2);
+      }
     }
 
     // 차오른 경계선 (충전 중일 때만)
-    if (fillH > 0 && !full) {
+    if (fillH > 0 && !full && !gaugeSkin) {
       ctx.fillStyle = pd.color;
       ctx.shadowColor = pd.color;
       ctx.shadowBlur = 10;
@@ -165,22 +175,27 @@
     // 이름 띠
     ctx.globalAlpha = 0.6;
     ctx.fillStyle = '#000000';
-    ctx.fillRect(x, y + h - NAME_BAND_H, w, NAME_BAND_H);
+    ctx.fillRect(x, y + h - NAME_BAND_H - inset, w, NAME_BAND_H + inset);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = full ? '#FFFFFF' : 'rgba(255,255,255,0.75)';
+    ctx.fillStyle = full || gaugeSkin ? '#FFFFFF' : 'rgba(255,255,255,0.75)';
     ctx.font = 'bold 13px sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(pd.name, x + w / 2, y + h - NAME_BAND_H / 2);
+    ctx.fillText(pd.name, x + w / 2, y + h - NAME_BAND_H / 2 - inset);
     ctx.restore();
 
-    // 테두리
-    ctx.lineWidth = full ? 3 : 2;
-    ctx.strokeStyle = pd.color;
-    ctx.globalAlpha = full ? 1 : 0.6;
-    roundRectPath(ctx, x, y, w, h, CORNER);
-    ctx.stroke();
-    ctx.globalAlpha = 1;
+    // 테두리 (틀 이미지가 있으면 틀을 덧씌운다)
+    if (frameSkin) {
+      skin.draw(ctx, 'panel_partner', x - out, y - out, w + out * 2, h + out * 2);
+    } else {
+      ctx.lineWidth = full ? 3 : 2;
+      ctx.strokeStyle = pd.color;
+      ctx.globalAlpha = full ? 1 : 0.6;
+      roundRectPath(ctx, x, y, w, h, CORNER);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if (gaugeSkin) this._drawEnergy(ctx, x, y, w, h, shown, full, glow, cells);
 
     // 완충 상향 스파클 (플릭 유도)
     if (full) {
@@ -201,11 +216,44 @@
     }
   };
 
+  // 에너지 게이지 이미지: 패널 옆 노드 쪽에 세로로 세운다 (칸 구분선 1칸 = 타격 1회)
+  PartyHud.prototype._drawEnergy = function (ctx, x, y, w, h, shown, full, glow, cells) {
+    var skin = this.skin;
+    var c = skin.cfg.energy;
+    var o = c.frameOut;
+    var gx = x < this.view.width / 2 ? x + w + c.gap : x - c.gap - c.w;
+    var gy = y + c.padY;
+    var gh = h - c.padY * 2;
+    ctx.fillStyle = skin.cfg.hpTrack;
+    ctx.fillRect(gx, gy, c.w, gh);
+    skin.drawFillY(ctx, 'gauge_energy_fill', gx, gy, c.w, gh, shown);
+    if (full) {
+      ctx.globalAlpha = 0.45 * glow;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(gx, gy, c.w, gh);
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    for (var i = 1; i < cells; i++) ctx.fillRect(gx, gy + gh - gh * i / cells - 0.75, c.w, 1.5);
+    // 빈 칸에서도 구분선이 보이게 밝은 선을 겹친다
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    for (i = 1; i < cells; i++) {
+      if (i / cells > shown) ctx.fillRect(gx, gy + gh - gh * i / cells - 0.75, c.w, 1.5);
+    }
+    skin.draw(ctx, 'gauge_energy_frame', gx - o, gy - o, c.w + o * 2, gh + o * 2);
+  };
+
   PartyHud.prototype._drawCombo = function (ctx) {
     var combat = this.combat;
     if (combat.combo <= 0) return;
     var L = this.layout;
     var n = combat.combo < MAX_COMBO_TEXT ? combat.combo : MAX_COMBO_TEXT - 1;
+    if (this.skin.ready('panel_combo')) {
+      var cc = this.skin.cfg.combo;
+      ctx.globalAlpha = cc.alpha;
+      this.skin.draw(ctx, 'panel_combo', L.comboX - cc.w / 2, L.comboY + cc.dy - cc.h / 2, cc.w, cc.h);
+      ctx.globalAlpha = 1;
+    }
     // 밧줄 공격 타이머 아래 가운데 (2026-12-13 UI 개편)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';

@@ -15,11 +15,12 @@
       botRatio: 0.35,        // 컨트롤 존
       fieldTop: 120,         // 몬스터 필드 그리드 영역 상단 (위쪽은 진행 헤더 + 몬스터 정보)
       fieldBottom: 440,      // 몬스터 필드 그리드 영역 하단 (아래쪽은 캐릭터 백뷰)
-      infoNameY: 50,         // 몬스터 이름 (가운데)
-      hpBarY: 62,            // 몬스터 HP 막대 위쪽 (체력 숫자는 막대 안에)
+      headSubY: 48,          // 헤더 아래 줄: 보스 경고(왼쪽), 경과 시간(오른쪽)
+      infoNameY: 48,         // 몬스터 이름 (가운데)
+      hpBarY: 65,            // 몬스터 HP 막대 위쪽 (체력 숫자는 막대 안에)
       hpBarH: 12,
-      ropeY: 86,             // 밧줄 공격 타이머
-      comboY: 101,           // 콤보 (밧줄 아래 가운데)
+      ropeY: 88,             // 밧줄 공격 타이머
+      comboY: 103,           // 콤보 (밧줄 아래 가운데)
       swarmSpriteRatio: 0.8, // 무리 소형 몬스터 크기 = 필드 칸 크기 x 비율
       bossSpriteRatio: 3.0,  // 보스 페이즈 일러스트 크기 = 필드 칸 크기 x 비율 (3x3 칸)
       charTop: 447,          // 캐릭터 백뷰 이미지 위쪽 (아래는 컨트롤 존 경계에서 잘림)
@@ -305,8 +306,41 @@
         icon_stamina:    {},
         icon_gem:        {},
         btn_home:        {},
-        btn_pause:       {}
-      }
+        btn_pause:       {},
+        btn_lobby_menu:      { slice: 112, width: 18 },
+        panel_stage_card:    { slice: 100, width: 20 },
+        panel_party_slot:    { slice: 140, width: 20 },
+        panel_codex_tile:    { slice: 122, width: 14 },
+        panel_summon_banner: { slice: 118, width: 22 },
+        panel_quest_row:     { slice: 62, width: 16 },
+        panel_result:        { slice: 106, width: 26 }
+      },
+      stageSkyPrefix: 'assets/backgrounds/bg_stage_', // 스테이지 카드 안 그림: + 번호 + _sky.png
+      summonBanner: ['roxana', 'kasumi', 'camilla', 'ada'] // 소환 배너에 세우는 동료 (컷인 일러스트)
+    },
+
+    // 전투 HUD 부품 이미지 (js/render/HudSkin.js, 경로는 uiSkin과 같은 prefix·ext)
+    // slice: 원본에서 모서리로 자르는 폭(이미지 px), width: 화면에서의 모서리 폭(논리 px)
+    hudSkin: {
+      bakeScale: 3, // 구워 두는 그림의 해상도 배율 (고해상도 휴대폰에서도 또렷하게)
+      parts: {
+        header_battle:          { slice: 84, width: 9 },
+        gauge_monster_hp_frame: { slice: 100, width: 7.5 },
+        gauge_monster_hp_fill:  {},
+        gauge_player_hp_frame:  { slice: 100, width: 7.5 },
+        gauge_player_hp_fill:   {},
+        panel_partner:          { slice: 114, width: 13 },
+        gauge_energy_frame:     { slice: 118, width: 6.5 },
+        gauge_energy_fill:      {},
+        panel_combo:            { slice: 86, width: 7 }
+      },
+      header: { x: 44, y: 2, w: 492, h: 34, padX: 14, alpha: 0.85 }, // 진행 헤더 (왼쪽 위는 일시정지 버튼)
+      hpFrameOut: 5,           // HP 막대보다 틀이 바깥으로 나가는 폭
+      hpTrack: '#1B1F2B',      // HP·에너지 막대의 빈 부분
+      combo: { w: 132, h: 27, dy: 4, alpha: 0.85 }, // 콤보 틀 (dy: 콤보 글자 중심에서 틀 중심까지)
+      partnerFrameOut: 3,      // 동료 패널보다 틀이 바깥으로 나가는 폭
+      partnerInset: 7,         // 틀에 가리는 안쪽 폭 (이름 띠를 이만큼 올린다)
+      energy: { w: 6, gap: 7, padY: 4, frameOut: 4 } // 에너지 게이지 (gap: 패널과의 간격, 노드 쪽에 둔다)
     }
   };
 })(window.POF = window.POF || {});

@@ -413,6 +413,15 @@
     var sc = o.outgame.summon;
     L.appendChild(this._header('소환'));
 
+    // 소환 배너: 동료 컷인을 나란히 세운다 (틀 이미지가 있을 때만 보인다)
+    var banner = el('div', 'ui-summon-banner');
+    for (var b = 0; b < o.uiSkin.summonBanner.length; b++) {
+      var fig = el('div', 'ui-summon-fig');
+      fig.style.backgroundImage = 'url("' + o.assets.partnerCutinPrefix + o.uiSkin.summonBanner[b] + o.assets.ext + '")';
+      banner.appendChild(fig);
+    }
+    L.appendChild(banner);
+
     var info = el('div', 'ui-summon-info');
     info.appendChild(el('div', 'ui-summon-pity', '5성 페어리 확정까지 ' + (sc.pity - o.save.data.pity) + '회'));
     var rates = [];
@@ -682,6 +691,10 @@
         var boss = o.bosses[idx];
         var open = o.save.isUnlocked(idx, o.progress.unlockAll);
         var card = el('div', 'ui-stage-card' + (open ? '' : ' locked'));
+        // 카드 틀 안에 보이는 스테이지 하늘 (틀 이미지가 있을 때만 보인다)
+        var sky = el('div', 'ui-stage-sky');
+        sky.style.backgroundImage = 'linear-gradient(90deg, rgba(10,14,28,0.78), rgba(10,14,28,0.15)), url("' + o.uiSkin.stageSkyPrefix + st.stage + '_sky.png")';
+        card.appendChild(sky);
         card.appendChild(el('div', 'ui-stage-no', 'STAGE ' + st.stage));
         card.appendChild(el('div', 'ui-stage-region', st.region));
         card.appendChild(el('div', 'ui-stage-boss', 'BOSS  ' + boss.title + ' ' + boss.name));

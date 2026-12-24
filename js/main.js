@@ -31,10 +31,12 @@
 
   // 뷰 (이벤트 구독을 위해 전투 시작 전에 생성)
   var sprites = new POF.SpriteCache(B.assets);
+  var hudSkin = new POF.HudSkin(B.uiSkin.prefix, B.uiSkin.ext, B.hudSkin);
   var fieldRenderer = new POF.FieldRenderer(V, combat, mirrorGrid, bus, B.stage.moveSec, {
     ropeWarnSec: B.combat.ropeWarnSec,
     formation: B.stage.formation,
     sprites: sprites,
+    skin: hudSkin,
     path: path,
     strikeSec: B.combat.strikeSec,
     strikeDashRatio: B.combat.strikeDashRatio,
@@ -64,7 +66,7 @@
     panelH: V.height - botTop - panelPad * 2,
     comboX: V.width / 2,
     comboY: V.comboY
-  });
+  }, hudSkin);
   // 동료 스킬 연출: 중단 필드 동료 백뷰·버프 오오라·즉사 참격·치명타 / 액티브 컷인 (기획서 4.4)
   var skillFx = new POF.SkillFx(V, combat, bus, sprites, party, B.skill, mirrorGrid);
   // 열정 게이지·피버 연출 (기획서 4.5)
