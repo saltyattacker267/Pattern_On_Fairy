@@ -21,9 +21,12 @@
   <script src="../js/config/equipment.js"></script>
   <script src="../js/core/Equipment.js"></script>
   <script src="../js/config/outgame.js"></script>
+  <script src="../js/config/help.js"></script>
+  <script src="../js/ui/HelpWindow.js"></script>
   <script src="../js/core/Stamina.js"></script>
   <script src="../js/core/Quests.js"></script>
   <script src="../js/core/Summon.js"></script>
+  <script src="../js/core/Breakthrough.js"></script>
   <script src="../js/core/SaveData.js"></script>
   <script src="../js/core/EventBus.js"></script>
   <script src="../js/input/KeyboardInput.js"></script>
@@ -45,6 +48,19 @@
       if (cond) passed++; else failed++;
       lines.push({ ok: !!cond, name: name });
     }
+
+    // 이벤트 값 3개 전달 (STAGE_RESULT의 클리어 시간이 빠져 결과 화면이 멈추던 버그)
+    (function () {
+      var evBus = new POF.EventBus();
+      var gotIndex = -1, gotCleared = false, gotTime = -1;
+      evBus.on(POF.Events.STAGE_RESULT, function (i, cleared, timeSec) {
+        gotIndex = i;
+        gotCleared = cleared;
+        gotTime = timeSec;
+      });
+      evBus.emit(POF.Events.STAGE_RESULT, 2, true, 12.5);
+      check('이벤트 버스: STAGE_RESULT 값 3개 모두 전달', gotIndex === 2 && gotCleared === true && gotTime === 12.5);
+    })();
 
     function seqStr(seq, len) {
       var out = [];
@@ -114,7 +130,15 @@
     check('좌표: 2번은 아래 가운데', lg.x[2] === 0 && lg.y[2] === 100);
 
     // 3. 보스 패턴 데이터 유효성 + 정방향/역방향 판정
-    var bosses = POF.Patterns.bosses;
+    // 규칙 검사는 밸런스 조정에 흔들리지 않게 고정 HP로 한다 (실제 HP는 아래 '보스 HP' 검사)
+    var FIXED_HP = [[50, 35, 15, 0], [80, 55, 25, 0], [120, 80, 40, 0], [180, 120, 60, 0], [250, 170, 80, 0]];
+    var bosses = POF.Patterns.bosses.map(function (bd, bi) {
+      var cp = {};
+      for (var k in bd) cp[k] = bd[k];
+      cp.maxHp = FIXED_HP[bi][0];
+      cp.phases = bd.phases.map(function (ph, pi) { return { hpAbove: FIXED_HP[bi][pi + 1], name: ph.name, nodes: ph.nodes }; });
+      return cp;
+    });
     for (var b = 0; b < bosses.length; b++) {
       for (var ph = 0; ph < bosses[b].phases.length; ph++) {
         var target = bosses[b].phases[ph].nodes;
@@ -311,6 +335,41 @@
       cp.gimmick = null;
       return cp;
     });
+    // 기믹 설정만 바꾼 보스 데이터
+    function bossesWith(index, gimmick) {
+      return bosses.map(function (bd, i) {
+        if (i !== index) return bd;
+        var cp = {};
+        for (var k in bd) cp[k] = bd[k];
+        cp.gimmick = gimmick;
+        cp.warnSec = 0;
+        cp.openWarn = false;
+        cp.assaultExitSec = 0;
+        cp.assaultEnterSec = 0;
+        return cp;
+      });
+    }
+    function bossCombatWith(stageIndex, gimmick, bus) {
+      var c2 = new SC(POF.Balance, stages, bossesWith(stageIndex, gimmick), bus || new POF.EventBus());
+      c2.startStage(stageIndex);
+      c2.debugSkipToBoss();
+      c2.update(bcfg.introSec);
+      return c2;
+    }
+    // 페이즈가 하나뿐인 보스 (그로기 없이 스킬·피버만 검사할 때)
+    var bossesFlat = bossesNoGimmick.map(function (bd) {
+      var cp = {};
+      for (var k in bd) cp[k] = bd[k];
+      cp.phases = [{ hpAbove: 0, name: bd.phases[0].name, nodes: bd.phases[0].nodes }];
+      return cp;
+    });
+    // 그로기를 놓쳐서(밧줄 소진) 다음 페이즈 전환 연출까지 진행
+    var gcfg = bcfg.groggy;
+    function passGroggy(c2) {
+      c2.update(gcfg.scatterSec);
+      c2.update(gcfg.appearSec);
+      c2.update(gcfg.ropeSec);
+    }
     function bossCombatNoGimmick(stageIndex, bus) {
       var c2 = new SC(POF.Balance, stages, bossesNoGimmick, bus || new POF.EventBus());
       c2.startStage(stageIndex || 0);
@@ -353,7 +412,7 @@
     check('전투: 진행 중 입력은 PROGRESS', c.judgeStroke([7, 4], 2) === SC.STROKE_PROGRESS);
     check('전투: 보스는 닫힌 궤적 허용', c.allowsClose());
     check('전투: 완성 즉시 HIT', c.judgeStroke(golemP1, 3) === SC.STROKE_HIT);
-    check('전투: 타격 후 보스 HP 감소', approx(c.hp, 5.0 - cfg.baseAttack));
+    check('전투: 타격 후 보스 HP 감소', approx(c.hp, 50 - cfg.baseAttack));
     check('전투: 타격 후 홀딩 시작', c.isHolding());
 
     c = bossCombat(0);
@@ -367,15 +426,15 @@
     c = bossCombat(0);
     c.judgeStroke(golemP1, 3);
     c.update(cfg.holdRepeatSec - 0.01);
-    check('전투: 홀딩 완충 전에는 재타격 없음', approx(c.hp, 4.5));
+    check('전투: 홀딩 완충 전에는 재타격 없음', approx(c.hp, 45));
     c.update(0.02);
-    check('전투: 홀딩 1.5초마다 자동 재타격', approx(c.hp, 4.0) && c.isHolding());
+    check('전투: 홀딩 1.5초마다 자동 재타격', approx(c.hp, 40) && c.isHolding());
 
     c = bossCombat(0);
     c.judgeStroke(golemP1, 3);
     c.cancelHold();
     c.update(cfg.holdRepeatSec + 0.1);
-    check('전투: 홀딩 취소 시 재타격·페널티 없음', approx(c.hp, 4.5) && approx(c.playerHp, cfg.playerMaxHp));
+    check('전투: 홀딩 취소 시 재타격·페널티 없음', approx(c.hp, 45) && approx(c.playerHp, cfg.playerMaxHp));
 
     // P1(5.0~3.5): 3회 타격으로 HP 3.5 -> P2 전환, 홀딩 경고 후 완충 시 Miss
     // (그 사이 공격 링 만료로 보스 공격도 들어오므로 HP 대신 Miss 이벤트 수로 확인)
@@ -387,23 +446,100 @@
     c.update(cfg.holdRepeatSec);
     check('전투: 패턴 유지 중에는 경고 없음', !c.holdWarning());
     c.update(cfg.holdRepeatSec);
-    check('전투: 페이즈 전환은 타격 연출 중 보류 (화면과 판정 일치)', c.phaseIndex === 0 && approx(c.hp, 3.5) && !c.holdWarning());
+    check('전투: 페이즈 전환은 타격 연출 중 보류 (화면과 판정 일치)', c.phaseIndex === 0 && approx(c.hp, 35) && !c.holdWarning());
     c.update(cfg.strikeSec);
-    check('전투: 타격 연출 후 페이즈 전환 + 홀딩 붉은 경고', c.phaseIndex === 1 && c.holdWarning());
-    check('전투: 페이즈 전환 연출 중 입력 잠금', c.state === SC.STATE_PHASE && c.judgeStroke([1], 1) === SC.STROKE_IGNORED);
-    var phaseRing = c.ringTimer;
+    check('그로기: 기준선 타격의 연출 후 그로기 진입, 홀딩 해제, 입력 잠금', c.state === SC.STATE_GROGGY && !c.isHolding() && !c.isGroggy() &&
+      c.phaseIndex === 0 && c.judgeStroke([7], 1) === SC.STROKE_IGNORED);
     var phaseElapsed = c.elapsed;
-    var phaseHold = c.holdTimer;
-    c.update(bcfg.phaseShiftSec * 0.5);
-    check('전투: 페이즈 전환 연출 중 공격·스테이지·홀딩 타이머 정지',
-      approx(c.ringTimer, phaseRing) && approx(c.elapsed, phaseElapsed) && approx(c.holdTimer, phaseHold) && c.isHolding());
-    c.update(bcfg.phaseShiftSec * 0.5);
-    check('전투: 페이즈 전환 연출 후 전투 재개 (홀딩 경고 유지)', c.state === SC.STATE_BATTLE && c.holdWarning());
-    // 페이즈가 바뀐 프레임부터 홀딩 타이머가 정지했으므로 남은 시간은 holdRepeatSec 전체
-    c.update(cfg.holdRepeatSec - 0.01);
-    check('전투: 경고 상태 완충 전에는 홀딩 유지', c.isHolding() && missCount === 0);
-    c.update(0.02);
-    check('전투: 경고 상태 완충 시 Miss', !c.isHolding() && missCount === 1 && approx(c.hp, 3.5));
+    var phaseHp = c.playerHp;
+    c.update(gcfg.scatterSec);
+    check('그로기: 구조물이 흩어진 뒤 2x2 약점 배치 + 전용 밧줄', c.isGroggy() && c.state === SC.STATE_GROGGY && c.currentPattern().length === 4 &&
+      approx(c.ringMax, gcfg.ropeSec) && approx(c.ringTimer, gcfg.ropeSec) && !c.allowsClose());
+    c.update(gcfg.appearSec);
+    check('그로기: 진입 연출 중 경과 시간 정지, 연출 후 입력 가능', c.state === SC.STATE_BATTLE && approx(c.elapsed, phaseElapsed));
+    c.combo = 3;
+    c.comboTimer = 99;
+    var grRing = c.ringTimer;
+    var grQuad = c.currentPattern();
+    var grOut = [1, 3, 7, 9].filter(function (n) { return grQuad.indexOf(n) === -1; })[0];
+    check('그로기: 경로 이탈해도 페널티 없이 계속', c.judgeStroke([grOut], 1) === SC.STROKE_MISS && approx(c.ringTimer, grRing) &&
+      c.combo === 3 && c.isGroggy() && missCount === 0);
+    c.releaseStroke(2);
+    check('그로기: 중도 포기도 페널티 없음', approx(c.ringTimer, grRing) && c.combo === 3 && missCount === 0);
+    c.update(gcfg.ropeSec + 0.01);
+    check('그로기: 밧줄이 다 타면 적 공격·피해 없이 다음 페이즈', c.state === SC.STATE_PHASE && c.phaseIndex === 1 && !c.isGroggy() &&
+      approx(c.playerHp, phaseHp) && approx(c.hp, 35) && approx(c.ringMax, bossRing) && approx(c.ringTimer, bossRing));
+    check('전투: 페이즈 전환 연출 중 입력 잠금', c.judgeStroke([1], 1) === SC.STROKE_IGNORED);
+    c.update(bcfg.phaseShiftSec);
+    check('전투: 페이즈 전환 연출 후 새 궤적으로 전투 재개', c.state === SC.STATE_BATTLE && c.currentPattern() === bosses[0].phases[1].nodes);
+
+    // 그로기 한 방 (기획서 4.6)
+    function toGroggy(c2) {
+      c2.hp = c2.boss.phases[c2.phaseIndex].hpAbove + 1;
+      var pt = c2.currentPattern();
+      c2.judgeStroke(pt, pt.length);
+      c2.cancelHold();
+      c2.update(cfg.strikeSec);
+      c2.update(gcfg.scatterSec);
+      c2.update(gcfg.appearSec);
+    }
+    var grBus = new POF.EventBus();
+    var grEvt = [];
+    grBus.on(POF.Events.GROGGY_END, function (h) { grEvt.push(h); });
+    c = bossCombatNoGimmick(0, grBus);
+    toGroggy(c);
+    check('그로기: 패턴 구간 피해는 기준선에서 멈춤', approx(c.hp, 35) && c.isGroggy());
+    var grN = c.currentPattern();
+    check('그로기: 순서 없이 4곳을 이으면 정타, 홀딩 없음', c.judgeStroke([grN[3], grN[0], grN[1], grN[2]], 4) === SC.STROKE_BLOCK && !c.isHolding());
+    check('그로기: 최대 HP 15%를 반올림 (50의 7.5 → 8)', approx(c.hp, 27));
+    check('그로기: 정타 후 추가 입력 무시', c.judgeStroke(grN, 4) === SC.STROKE_IGNORED && approx(c.hp, 27));
+    c.update(cfg.strikeSec);
+    check('그로기: 정타 한 번으로 종료 -> 다음 페이즈', c.state === SC.STATE_PHASE && c.phaseIndex === 1 && grEvt.join(',') === '1');
+    c.update(bcfg.phaseShiftSec);
+    c.equip.attack = 200;
+    toGroggy(c);
+    check('그로기: 공격력이 높아도 그로기를 건너뛰지 않음 (HP 15에서 멈춤)', approx(c.hp, 15) && c.isGroggy() && c.phaseIndex === 1);
+    c.judgeStroke(c.currentPattern(), 4);
+    check('그로기: 마지막 그로기에서는 처치 가능', c.hp === 0 && c.state === SC.STATE_FINISH);
+    c = bossCombatNoGimmick(0);
+    c.equip.attack = 200;
+    toGroggy(c);
+    c.judgeStroke(c.currentPattern(), 4);
+    check('그로기: 첫 그로기 피해는 다음 기준선(15)에서 멈춤', approx(c.hp, 15) && c.state === SC.STATE_BATTLE);
+    c = bossCombatNoGimmick(4);
+    toGroggy(c);
+    var grHp = c.hp;
+    c.judgeStroke(c.currentPattern(), 4);
+    check('그로기: 큰 보스는 최대 HP 15%', approx(c.hp, grHp - Math.round(c.maxHp * gcfg.hpRatio)));
+    c = bossCombatNoGimmick(4);
+    toGroggy(c);
+    grHp = c.hp;
+    c.critNext = true;
+    c.critSlot = 1;
+    c.judgeStroke(c.currentPattern(), 4);
+    check('그로기: 확정 치명타는 그로기 전용 배율(1.5배)', approx(c.hp, grHp - Math.round(c.maxHp * gcfg.hpRatio * gcfg.critMultiplier)) && !c.critNext);
+    c = bossCombatNoGimmick(4);
+    c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.hp = c.boss.phases[0].hpAbove;
+    check('그로기: 기준선에 닿은 뒤 타격 연출 중 새 입력은 그로기로 넘김', c.judgeStroke(c.currentPattern(), c.currentPattern().length) === SC.STROKE_IGNORED &&
+      c.state === SC.STATE_GROGGY && c.strikeTimer === 0);
+    // 그로기와 동료 스킬
+    c = new SC(POF.Balance, stages, bossesNoGimmick, new POF.EventBus());
+    c.setPartner(0, POF.Partners.list.kasumi);
+    c.startStage(0);
+    c.debugSkipToBoss();
+    c.update(bcfg.introSec);
+    c.hp = 40;
+    c.energy[0] = c.energyCap[0];
+    c.useSkill(0);
+    c.update(POF.Balance.skill.cutinSec);
+    check('그로기: 스킬 피해도 기준선에서 멈추고 바로 그로기 진입', approx(c.hp, 35) && c.state === SC.STATE_GROGGY);
+    c.update(gcfg.scatterSec);
+    c.update(gcfg.appearSec);
+    c.energy[0] = c.energyCap[0];
+    check('그로기: 그로기 중 스킬 사용 가능', c.useSkill(0) === true);
+    c.update(POF.Balance.skill.cutinSec);
+    check('그로기: 스킬은 피해만 주고 그로기를 끝내지 않음 (다음 기준선에서 멈춤)', approx(c.hp, 15) && c.isGroggy() && c.state === SC.STATE_BATTLE);
 
     // 7-0. 보스 형태 변환 기믹 (기획서 6.3, 골렘 좌우 반전: 전 페이즈 2타마다, 타격 횟수 누적)
     var gwarn = bcfg.gimmickWarnSec;
@@ -445,14 +581,15 @@
     check('기믹: 반전 궤적 정방향 HIT', c.judgeStroke(golemP1Flip, 3) === SC.STROKE_HIT);
     c.cancelHold();
     c.update(cfg.strikeSec);
+    passGroggy(c);
     check('기믹: 페이즈 전환 시 원래 형태로 복귀', c.phaseIndex === 1 && !c.bossXformed && c.currentPattern() === bosses[0].phases[1].nodes);
     check('기믹: 페이즈 전환 시 밧줄 공격 타이머 초기화', approx(c.ringTimer, c.ringMax));
     c = bossCombat(0);
-    c.hp = 1.5;
+    c.hp = 15;
     c.phaseIndex = 2;
     var golemP3 = c.currentPattern();
     for (var gh = 0; gh < 2; gh++) {
-      c.hp = 1.5;
+      c.hp = 15;
       c.judgeStroke(golemP3, golemP3.length);
       c.cancelHold();
       c.update(cfg.strikeSec);
@@ -463,7 +600,7 @@
     // 페이즈가 바뀌지 않도록 매 타격 전 HP를 되돌리며 4타
     c = bossCombat(0);
     for (gh = 0; gh < 4; gh++) {
-      c.hp = 5.0;
+      c.hp = 50;
       c.judgeStroke(c.currentPattern(), 3);
       c.cancelHold();
       c.update(cfg.strikeSec);
@@ -524,27 +661,27 @@
         c2.update(cfg.strikeSec);
       }
     }
-    spHits(c, 2, 12.0);
+    spHits(c, 2, 120);
     check('회전: 2타 후 예고 없음', c.gimmickWarnTime() === -1);
-    spHits(c, 1, 12.0);
+    spHits(c, 1, 120);
     check('회전: 3타 후 예고 시작', c.gimmickWarnTime() === 0 && c.phaseIndex === 0);
     queueRandom(c, [0]);
     c.update(gwarn);
     check('회전: 예고 후 시계 방향 90° (독니 1-5-9 -> 7-5-3), 밧줄 초기화', c.bossXformed && c.bossXformIndex === 0 &&
       c.currentPattern().join('-') === '7-5-3' && approx(c.ringTimer, c.ringMax));
     check('회전: 회전 후 원래 궤적은 경로 이탈', c.judgeStroke([1, 5], 2) === SC.STROKE_MISS);
-    spHits(c, 3, 12.0);
+    spHits(c, 3, 120);
     queueRandom(c, [0.99]);
     c.update(gwarn);
     check('회전: 회전 상태에서 재발동 시 원래 형태로 복귀 (180° 없음)', !c.bossXformed && c.bossXformIndex === -1 &&
       c.currentPattern().join('-') === '1-5-9');
-    spHits(c, 3, 12.0);
+    spHits(c, 3, 120);
     queueRandom(c, [0.99]);
     c.update(gwarn);
     check('회전: 반시계 방향 90° (1-5-9 -> 3-5-7)', c.bossXformed && c.bossXformIndex === 1 && c.currentPattern().join('-') === '3-5-7');
     // 평행이동 배치 + 회전: P2 다리를 위로 민 7-8-9-6-5를 시계 방향으로 돌리면 9-6-3-2-5 (회전된 원래 궤적 8-5-2-1-4의 오른쪽 1칸)
     c = bossCombat(2);
-    c.hp = 7.0;
+    c.hp = 70;
     c.phaseIndex = 1;
     c.shiftIndex = -1;
     c._bossShift[2][1].nodes.forEach(function (n, k) { if (n.join('-') === '7-8-9-6-5') c.shiftIndex = k; });
@@ -557,9 +694,9 @@
     c.random = Math.random;
     var spRotOk = true;
     for (gh = 0; gh < 10; gh++) {
-      c.hp = 7.0;
+      c.hp = 70;
       c.gimmickHits = 0;
-      spHits(c, 1, 7.0);
+      spHits(c, 1, 70);
       var curKey = c.currentPattern().join('-');
       if (!c.bossXformed || !c._bossShiftX[2][1][0].nodes.some(function (n) { return n.join('-') === curKey; })) spRotOk = false;
     }
@@ -574,34 +711,77 @@
       c._bossXform[0][0].length === 1);
 
     // 7-0-1d. 키메라 비스트 반전 연격 (스테이지 4, 3타마다 예고 후 반전 + 연격 3타: 타격마다 반전, 마지막 타격에서 원래 형태)
-    c = bossCombat(3);
-    check('반전 연격: 키메라 기믹 flipChain, 도약 이동 표시', c.gimmickType() === 'flipChain' && bosses[3].leap === true);
+    c = bossCombatWith(3, { type: 'flipChain', everyHits: [3, 3, 3], chainHits: 3 });
+    check('반전 연격: 기믹 flipChain (오버로드 P3에서 사용), 키메라 도약 이동 표시', c.gimmickType() === 'flipChain' && bosses[3].leap === true);
     var flipT = POF.FormationGen.XFORMS.flipH;
     function inList(list, nodes) {
       var key = nodes.join('-');
       return list.some(function (n) { return n.join('-') === key; });
     }
-    spHits(c, 3, 18.0);
+    spHits(c, 3, 180);
     check('반전 연격: 3타 후 예고 시작', c.gimmickWarnTime() === 0 && c.chainLeft === 0);
     var chBefore = c.currentPattern().slice();
     c.update(gwarn);
     check('반전 연격: 예고 후 화면 궤적 좌우 반전 + 연격 구간 3타 + 밧줄 초기화', c.bossXformed && c.chainLeft === 3 &&
       c.currentPattern().join('-') === chBefore.map(function (n) { return flipT[n]; }).join('-') && approx(c.ringTimer, c.ringMax));
-    spHits(c, 1, 18.0);
+    spHits(c, 1, 180);
     check('반전 연격: 연격 1타 -> 원래 형태 (예고 없음)', !c.bossXformed && c.chainLeft === 2 && c.gimmickWarnTime() === -1 &&
       inList(c._bossShift[3][0].nodes, c.currentPattern()));
-    spHits(c, 1, 18.0);
+    spHits(c, 1, 180);
     check('반전 연격: 연격 2타 -> 다시 반전', c.bossXformed && c.chainLeft === 1 && inList(c._bossShiftX[3][0][0].nodes, c.currentPattern()));
-    spHits(c, 1, 18.0);
+    spHits(c, 1, 180);
     check('반전 연격: 연격 3타 -> 구간 종료, 원래 형태, 연격 타격은 기믹 횟수에 안 셈', !c.bossXformed && c.chainLeft === 0 &&
       c.gimmickHits === 0 && c.gimmickWarnTime() === -1);
-    spHits(c, 2, 18.0);
+    spHits(c, 2, 180);
     check('반전 연격: 구간 후 2타는 예고 없음', c.gimmickWarnTime() === -1);
-    spHits(c, 1, 18.0);
+    spHits(c, 1, 180);
     check('반전 연격: 구간 후 3타째 다시 예고', c.gimmickWarnTime() === 0);
     c.update(gwarn);
-    spHits(c, 1, 12.5);
+    spHits(c, 1, 125);
+    passGroggy(c);
     check('반전 연격: 페이즈 전환 시 연격 구간 종료, 원래 형태', c.phaseIndex === 1 && c.chainLeft === 0 && !c.bossXformed);
+
+    // 7-0-1d-2. 키메라 쌍두 공격 (2026-12-27): 3타마다 사라진 뒤 두 궤적이 겹쳐 나온다
+    var da = bcfg.dualAssault;
+    check('쌍두 공격: 조합은 모두 3노드이고 서로 다른 선분·양 끝을 쓴다', da.pairs.every(function (p) {
+      var segs = {};
+      return p.length === 2 && p.every(function (t) {
+        return t.length === 3 && [0, 1].every(function (i) {
+          var k = Math.min(t[i], t[i + 1]) + '-' + Math.max(t[i], t[i + 1]);
+          if (segs[k]) return false;
+          return (segs[k] = true);
+        });
+      });
+    }));
+    function toDual() {
+      var c2 = bossCombat(3);
+      spHits(c2, 3, 180);
+      return c2;
+    }
+    c = toDual();
+    check('쌍두 공격: 3타째 예고 없이 이탈 연출, 입력 잠금', c.gimmickType() === 'dualAssault' && c.state === SC.STATE_ASSAULT && c.isDual() &&
+      c.judgeStroke([1], 1) === SC.STROKE_IGNORED);
+    c.update(bcfg.sideAssault.exitSec + bcfg.sideAssault.enterSec);
+    check('쌍두 공격: 진입 후 두 궤적이 밧줄 하나를 공유', c.state === SC.STATE_BATTLE && c.isGuarding() && !!c.dualA && !!c.dualB && approx(c.ringTimer, da.ringSec));
+    var dHp = c.hp;
+    var dB = c.dualB;
+    var dRing = c.ringTimer;
+    check('쌍두 공격: 두 번째 궤적부터 역방향으로 그려도 인정', c.judgeStroke([dB[2], dB[1]], 2) === SC.STROKE_PROGRESS &&
+      c.judgeStroke([dB[2], dB[1], dB[0]], 3) === SC.STROKE_BLOCK && c.dualB === null && !!c.dualA && c.isGuarding() && approx(c.ringTimer, dRing));
+    check('쌍두 공격: 이미 막은 궤적은 다시 인정하지 않음', c.judgeStroke(dB, 3) === SC.STROKE_MISS && c.isGuarding());
+    check('쌍두 공격: 둘 다 막으면 방어 성공, 체력 변화 없음, 밧줄 만충', c.judgeStroke(c.dualA, 3) === SC.STROKE_BLOCK && !c.isGuarding() &&
+      !c.isDual() && approx(c.hp, dHp) && approx(c.playerHp, cfg.playerMaxHp) && approx(c.ringTimer, c.ringMax));
+    c = toDual();
+    c.update(bcfg.sideAssault.exitSec + bcfg.sideAssault.enterSec);
+    c.judgeStroke(c.dualA, 3);
+    c.update(da.ringSec + 0.01);
+    check('쌍두 공격: 하나라도 남으면 한 번 맞고 복귀', approx(c.playerHp, cfg.playerMaxHp - c.stage.attackDamage) && !c.isGuarding() && !c.isDual());
+    c = toDual();
+    c.update(bcfg.sideAssault.exitSec + bcfg.sideAssault.enterSec);
+    c.hp = 120;
+    c._startGroggy();
+    c.update(gcfg.scatterSec);
+    check('쌍두 공격: 방어 중 스킬로 그로기에 들어가면 방어를 끝낸다', c.isGroggy() && !c.isGuarding() && !c.isDual() && c.currentPattern().length === 4);
 
     // 7-0-1e. 쌍두 사냥개 (스테이지 4 강습) 반전 연격 예습: 2타째 반전 + 이어지는 2타도 타격마다 반전
     c = newCombat(3);
@@ -678,7 +858,7 @@
       return c2.judgeStroke(pt, pt.length);
     }
     for (gh = 0; gh < 3; gh++) {
-      c.hp = 8.0;
+      c.hp = 80;
       wyHit(c);
       c.cancelHold();
       c.update(cfg.strikeSec);
@@ -707,7 +887,7 @@
     check('측면 강습: 방어 성공 후 본래 궤적 + 밧줄 최대치', !c.isGuarding() && c.currentPattern() === wyBase && approx(c.ringTimer, c.ringMax));
     // 방어 실패: 다시 3타 후 강습, 방어 밧줄이 다 타면 공격 맞고 본래 궤적
     for (gh = 0; gh < 3; gh++) {
-      c.hp = 8.0;
+      c.hp = 80;
       wyHit(c);
       c.cancelHold();
       c.update(cfg.strikeSec);
@@ -724,14 +904,15 @@
     // 기믹 타격 횟수는 페이즈와 무관하게 보스전 전체로 누적 (2026-12-12 사용자 결정)
     // 예: P1 1타 -> 페이즈를 넘기는 2타 -> P2 첫 타격(3타)에 측면 강습
     c = bossCombat(1);
-    c.hp = 8.0;
+    c.hp = 80;
     wyHit(c);
     c.cancelHold();
     c.update(cfg.strikeSec);
-    c.hp = 6.0;
+    c.hp = 60;
     wyHit(c);
     c.cancelHold();
     c.update(cfg.strikeSec);
+    passGroggy(c);
     check('누적 타격: 페이즈를 넘기는 타격도 1타로 셈 (2타 누적, 아직 발동 없음)', c.state === SC.STATE_PHASE && c.phaseIndex === 1 &&
       c.gimmickHits === 2 && !c.gimmickPending);
     c.update(bcfg.phaseShiftSec);
@@ -743,15 +924,16 @@
     // 페이즈를 넘기는 타격에서 조건이 차면 페이즈 전환 연출 직후 발동
     c = bossCombat(1);
     for (gh = 0; gh < 2; gh++) {
-      c.hp = 8.0;
+      c.hp = 80;
       wyHit(c);
       c.cancelHold();
       c.update(cfg.strikeSec);
     }
-    c.hp = 6.0;
+    c.hp = 60;
     wyHit(c);
     c.cancelHold();
     c.update(cfg.strikeSec);
+    passGroggy(c);
     check('누적 타격: 페이즈를 넘기는 3타째는 연출 대기', c.state === SC.STATE_PHASE && c.gimmickPending);
     c.update(bcfg.phaseShiftSec);
     check('누적 타격: 페이즈 전환 연출 직후 측면 강습 발동', c.state === SC.STATE_ASSAULT && !c.gimmickPending);
@@ -760,17 +942,20 @@
     c.judgeStroke(golemP1, 3);
     c.cancelHold();
     c.update(cfg.strikeSec);
-    c.hp = 4.0;
+    c.hp = 40;
     c.judgeStroke(golemP1, 3);
     c.cancelHold();
     c.update(cfg.strikeSec);
+    passGroggy(c);
     c.update(bcfg.phaseShiftSec);
     check('누적 타격(골렘): 페이즈 넘김 타격으로 2타가 차면 연출 후 P2 반전 예고', c.phaseIndex === 1 && c.gimmickWarnTime() === 0);
     c = bossCombat(0);
-    c.hp = 2.0;
-    c.judgeStroke(c.currentPattern(), 3);
+    c.phaseIndex = 1;
+    c.hp = 20;
+    c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
     c.update(cfg.strikeSec);
+    passGroggy(c);
     c.update(bcfg.phaseShiftSec);
     check('누적 타격(골렘): P3로 넘기는 타격도 누적 (1타, 아직 발동 없음)', c.phaseIndex === 2 && c.gimmickHits === 1 &&
       c.gimmickWarnTime() === -1 && c.state === SC.STATE_BATTLE);
@@ -792,7 +977,7 @@
     var prevMask = c._fieldMask(c.posCol, c.shiftIndex);
     c.random = Math.random;
     for (gh = 0; gh < 40; gh++) {
-      c.hp = 8.0;
+      c.hp = 80;
       c.gimmickHits = 0;
       wyHit(c);
       c.cancelHold();
@@ -838,7 +1023,7 @@
     check('전투: Miss로 밧줄이 다 타면 0에서 멈춤', c.ringTimer === 0 && missAtk === 0);
     c.update(0.001);
     check('전투: 밧줄이 다 탄 다음 프레임에 적 공격 + 밧줄 리셋', missAtk === 1 && approx(c.ringTimer, bossRing) &&
-      approx(c.playerHp, cfg.playerMaxHp - grades.boss.attackDamage));
+      approx(c.playerHp, cfg.playerMaxHp - c.stage.attackDamage));
 
     // 7-0-5. 마도서 은폐 (스테이지 5 아케인 오버로드: 3타마다 예고 후 가로줄·세로줄 하나를 2타 동안 가림)
     function lineHas(line, n) {
@@ -850,10 +1035,10 @@
     var cBus = new POF.EventBus();
     var concealEvt = [];
     cBus.on(POF.Events.CONCEAL_START, function (sec) { concealEvt.push(sec); });
-    c = bossCombat(4, cBus);
-    spHits(c, 2, 25.0);
+    c = bossCombatWith(4, { type: 'conceal', everyHits: [3, 3, 3], concealHits: 2 }, cBus);
+    spHits(c, 2, 250);
     check('은폐: 2타 후 예고 없음', c.gimmickWarnTime() === -1 && c.concealDisplayLine() === -1);
-    spHits(c, 1, 25.0);
+    spHits(c, 1, 250);
     var cl0 = c.concealDisplayLine();
     check('은폐: 3타 후 예고 시작, 가릴 줄은 궤적 노드를 포함 (아직 가리지 않음)', c.gimmickWarnTime() === 0 && cl0 >= 0 && cl0 < 6 &&
       lineHits(cl0, c.currentPattern()) && !c.isConcealed());
@@ -867,18 +1052,75 @@
       c.currentPattern() === cPat && approx(c.ringTimer, c.ringMax) && c.holdWarning() &&
       concealEvt.length === 1 && concealEvt[0] === 0);
     c.cancelHold();
-    spHits(c, 1, 25.0);
+    spHits(c, 1, 250);
     check('은폐: 1타 후에도 유지, 순간이동·평행이동해도 가린 줄은 궤적을 따라감', c.isConcealed() && c.concealLeft === 1 &&
       lineHits(c.concealDisplayLine(), c.currentPattern()) && c.gimmickHits === 0);
-    spHits(c, 1, 25.0);
+    spHits(c, 1, 250);
     check('은폐: 2타 후 해제, 은폐 타격은 기믹 횟수에 안 셈', !c.isConcealed() && c.concealDisplayLine() === -1 && c.gimmickHits === 0);
-    spHits(c, 2, 25.0);
+    spHits(c, 2, 250);
     check('은폐: 해제 후 2타는 예고 없음', c.gimmickWarnTime() === -1);
-    spHits(c, 1, 25.0);
+    spHits(c, 1, 250);
     c.update(gwarn);
     check('은폐: 해제 후 3타째 다시 은폐', c.isConcealed());
-    spHits(c, 1, 17.5);
+    spHits(c, 1, 175);
+    passGroggy(c);
     check('은폐: 페이즈 전환 시 은폐 해제', c.phaseIndex === 1 && !c.isConcealed() && c.concealDisplayLine() === -1);
+    // 오버로드 (2026-12-27): 2타마다 공허 균열, 3타마다 은폐·혼합 기믹을 따로 센다. 예고 중에도 입력·타이머가 이어진다
+    function owPass(c2) { // 균열 방어까지 진행
+      c2.update(c2.assaultExitSec() + c2.assaultEnterSec());
+      return c2.judgeStroke(c2.guardNodes, 3) === SC.STROKE_BLOCK;
+    }
+    c = bossCombat(4);
+    check('오버로드: 균열 이탈·진입은 다른 보스보다 짧음', c.assaultExitSec() + c.assaultEnterSec() < bcfg.sideAssault.exitSec + bcfg.sideAssault.enterSec);
+    spHits(c, 1, 250);
+    check('오버로드: 1타 후 기믹 없음', c.state === SC.STATE_BATTLE && c.gimmickWarnTime() === -1);
+    spHits(c, 1, 250);
+    check('오버로드: P1에서도 2타마다 균열', c.phaseIndex === 0 && c.state === SC.STATE_ASSAULT && c.gimmickWarnTime() === -1);
+    check('오버로드: 균열을 막으면 겹친 기믹 없이 복귀', owPass(c) && c.state === SC.STATE_BATTLE && !c.isGuarding() && c.gimmickWarnTime() === -1);
+    spHits(c, 1, 250);
+    check('오버로드: 3타째 은폐 예고 (짧고 입력 가능)', c.state === SC.STATE_BATTLE && c.gimmickWarnTime() === 0 &&
+      approx(c.gimmickWarnSec(), bosses[4].warnSec) && !c.isWarnLocked());
+    var owRing = c.ringTimer;
+    c.update(0.1);
+    check('오버로드: 예고 중에도 밧줄이 흐름', approx(c.ringTimer, owRing - 0.1));
+    c.hp = 250;
+    check('오버로드: 예고 중에도 정타 인정', c.judgeStroke(c.currentPattern(), c.currentPattern().length) === SC.STROKE_HIT && approx(c.hp, 245));
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('오버로드: 예고 중 4타째면 균열이 먼저, 예고는 멈춰서 기다림', c.state === SC.STATE_ASSAULT && c.gimmickWarnTime() > 0 && !c.isConcealed());
+    c.update(c.assaultExitSec() + c.assaultEnterSec());
+    c.update(0.5);
+    check('오버로드: 방어 중에는 기다리던 기믹이 적용되지 않음', c.isGuarding() && !c.isConcealed());
+    c.judgeStroke(c.guardNodes, 3);
+    c.update(bosses[4].warnSec);
+    check('오버로드: 방어 후 은폐 적용', c.isConcealed());
+    spHits(c, 1, 250);
+    check('오버로드: 5타째 은폐 유지', c.isConcealed() && c.state === SC.STATE_BATTLE && c.gimmickHits === 5);
+    spHits(c, 1, 250);
+    check('오버로드: 6타째 균열 먼저 (이전 은폐는 끝)', c.state === SC.STATE_ASSAULT && c.gimmickPending && !c.isConcealed());
+    check('오버로드: 6타째 균열을 막은 직후 은폐 예고', owPass(c) && c.gimmickWarnTime() === 0 && !c.gimmickPending && c.concealDisplayLine() >= 0);
+    c = bossCombat(4);
+    c.gimmickHits = 5;
+    spHits(c, 1, 250);
+    c.update(c.assaultExitSec() + c.assaultEnterSec());
+    var owHp = c.playerHp;
+    c.update(bcfg.sideAssault.guardRingSec - 0.01);
+    c.update(0.02);
+    check('오버로드: 균열을 못 막아도 한 번 맞은 뒤 겹친 기믹이 이어짐', c.playerHp < owHp && !c.isGuarding() && c.gimmickWarnTime() >= 0);
+    c = bossCombat(4);
+    c.gimmickHits = 2;
+    spHits(c, 1, 250);
+    c.gimmickHits = 4;
+    c.hp = 172;
+    c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    check('오버로드: 예고 중 기준선에 닿으면 기믹 취소 후 그로기', c.state === SC.STATE_GROGGY && c.gimmickWarnTime() === -1 && !c.isConcealed());
+    c.gimmickHits = 5;
+    passGroggy(c);
+    c.update(bcfg.phaseShiftSec);
+    check('오버로드: 기준선 타격이 6타째면 다음 페이즈 시작 직후 균열 -> 은폐', c.phaseIndex === 1 && c.state === SC.STATE_ASSAULT && c.gimmickPending &&
+      owPass(c) && c.gimmickWarnTime() === 0);
     // 평행이동 배치 중 가린 줄 위치 (오버로드 궤적은 3x3을 꽉 채워 밀리지 않으므로 와이번 낙뢰 [8-5-2]로 검사)
     c = bossCombat(1);
     c.concealLine = 1;           // 원래 위치 기준 가운데 세로줄 (8-5-2)
@@ -890,12 +1132,15 @@
     // 7-0-6. 기믹 혼합 (오버로드 P3: 반전·회전·반전 연격·측면 강습·은폐 중 직전 기믹을 뺀 무작위)
     var mBus = new POF.EventBus();
     var mixFireTypes = [];
-    c = bossCombat(4, mBus);
+    c = bossCombatWith(4, { type: 'conceal', everyHits: [3, 3, 3], concealHits: 2, chainHits: 3,
+      phaseTypes: [null, null, ['conceal', 'flipH', 'rotate90', 'flipChain', 'sideAssault']] }, mBus);
     mBus.on(POF.Events.BOSS_GIMMICK_WARN, function () { mixFireTypes.push(c.gimmickCur); });
     mBus.on(POF.Events.SIDE_ASSAULT, function () { mixFireTypes.push(c.gimmickCur); });
     var seed = 12345;
     c.random = function () { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-    spHits(c, 1, 8.5);
+    c.phaseIndex = 1;
+    spHits(c, 1, 85);
+    passGroggy(c);
     c.update(bcfg.phaseShiftSec);
     var p3 = bosses[4].phases[2].nodes;
     check('기믹 혼합: P3 진입 (나선 마법진 9노드)', c.phaseIndex === 2 && c.currentPattern() === p3 && c.state === SC.STATE_BATTLE);
@@ -906,7 +1151,7 @@
     var mixGuard = 0;
     for (gh = 0; gh < 600 && mixFireTypes.length < 60; gh++) {
       var nameBefore = c.bossXformName();
-      spHits(c, 1, 5.0);
+      spHits(c, 1, 50);
       if (c.state === SC.STATE_ASSAULT) {
         c.update(sa.exitSec + sa.enterSec);
         if (c.judgeStroke(c.guardNodes, 3) === SC.STROKE_BLOCK) mixGuard++;
@@ -933,6 +1178,25 @@
     check('기믹 혼합: 화면 궤적은 항상 (원래 궤적 x 적용 중 변환표)', mixShapeOk);
     check('기믹 혼합: 반전 상태 <-> 회전 상태 직접 전환 발생 (되돌린 뒤 새 변환)', mixCross);
     check('기믹 혼합: 오버로드 변환표 = 반전·시계·반시계', c._bossXformNames[4].join(',') === 'flipH,rotCW,rotCCW');
+    // 오버로드 실제 설정으로 P3 장기 실행: 균열은 2타마다, 혼합 기믹은 3타마다 빠짐없이
+    (function () {
+      var oBus = new POF.EventBus();
+      var rifts = 0;
+      var warns = 0;
+      oBus.on(POF.Events.SIDE_ASSAULT, function () { rifts++; });
+      oBus.on(POF.Events.BOSS_GIMMICK_WARN, function () { warns++; });
+      var o = bossCombat(4, oBus);
+      o.phaseIndex = 2;
+      var ok = true;
+      for (var h = 1; h <= 120; h++) {
+        spHits(o, 1, 50);
+        if (o.state === SC.STATE_ASSAULT) ok = owPass(o) && ok;
+        o.update(bosses[4].warnSec);
+        o.playerHp = 60;
+        if (o.state !== SC.STATE_BATTLE || o.isGuarding() || o.gimmickWarnTime() >= 0) ok = false;
+      }
+      check('오버로드: P3 120타 동안 균열 60회 + 기믹 40회, 막힘 없음', ok && rifts === 60 && warns === 40);
+    })();
     // 직전 기믹 제외 추첨 (난수 0 -> 후보 중 직전이 아닌 첫 기믹)
     c.gimmickCur = 'conceal';
     c.random = function () { return 0; };
@@ -989,8 +1253,8 @@
     check('콤보: 시작 시 콤보 0, 동료 2슬롯 에너지 0, 기본 최대치 5칸 = 100', c.combo === 0 && c.energy.length === 2 && c.energy[0] === 0 && c.energy[1] === 0 &&
       c.energyCap[0] === 100 && c.energyCap[1] === 100);
     // 동료별 게이지 칸 수 (테스트: 1번 6칸 = 120, 2번 4칸 = 80)
-    c.setPartner(0, { gaugeCells: 6, active: { type: 'execute', bossDamage: 2.0 }, passive: { type: 'missShield', count: 1 } });
-    c.setPartner(1, { gaugeCells: 4, active: { type: 'slashBuff', add: 0.5, sec: 5.0 }, passive: { type: 'critAfterSkill' } });
+    c.setPartner(0, { gaugeCells: 6, active: { type: 'halve', hpPct: 0.5, minPct: 4.0, bossPct: 4.0 }, passive: { type: 'missShield', count: 1 } });
+    c.setPartner(1, { gaugeCells: 4, active: { type: 'slashBuff', addPct: 1.0, sec: 5.0 }, passive: { type: 'critAfterSkill' } });
     check('콤보: 게이지 최대치 = 칸 수 x 칸 점수 (6칸 120 / 4칸 80)', c.energyCap[0] === 6 * ccfg.cellPoints && c.energyCap[1] === 4 * ccfg.cellPoints &&
       c.energyCap[0] === 120 && c.energyCap[1] === 80);
     check('콤보: 타격 점수 보너스 표 (0~4 +20 / 5~9 +21 / 10~14 +22 / 15 이상 +23)', c.energyGain(1) === 20 && c.energyGain(4) === 20 &&
@@ -1012,7 +1276,7 @@
     c.update(0.1);
     check('콤보: 유지 시간이 지나면 0 (에너지는 유지)', c.combo === 0 && comboEvt[comboEvt.length - 1] === 0 && c.energy[0] === 40);
     for (gh = 0; gh < 4; gh++) {
-      c.hp = 5.0;
+      c.hp = 50;
       c.judgeStroke(c.currentPattern(), 3);
       c.cancelHold();
       c.update(cfg.strikeSec);
@@ -1032,32 +1296,37 @@
     c.energy[1] = 0;
     c.combo = 4;
     c.comboTimer = ccfg.keepSec;
-    c.hp = 5.0;
+    c.hp = 50;
     c.judgeStroke(c.currentPattern(), 3);
     check('콤보: 5콤보째 타격 점수 +21 (동료 공통)', c.combo === 5 && c.energy[0] === 21 && c.energy[1] === 21);
     c.cancelHold();
     c.update(cfg.strikeSec);
     // 페이즈 전환 연출 중 콤보 타이머 정지
-    c.hp = 4.0;
+    c.hp = 40;
     c.judgeStroke(c.currentPattern(), 3);
     c.cancelHold();
     c.update(cfg.strikeSec);
     var coKeep = c.comboTimer;
+    check('콤보: 그로기 진입 연출 중 콤보 타이머 정지', c.state === SC.STATE_GROGGY && (c.update(gcfg.scatterSec), approx(c.comboTimer, coKeep)));
+    c.update(gcfg.appearSec);
+    c.judgeStroke(c.currentPattern(), 4);
+    c.update(cfg.strikeSec);
+    coKeep = c.comboTimer;
     check('콤보: 페이즈 전환 연출 진입', c.state === SC.STATE_PHASE);
     c.update(bcfg.phaseShiftSec * 0.5);
-    check('콤보: 페이즈 전환 연출 중 콤보 타이머 정지', c.state === SC.STATE_PHASE && approx(c.comboTimer, coKeep) && c.combo === 6);
+    check('콤보: 페이즈 전환 연출 중 콤보 타이머 정지', c.state === SC.STATE_PHASE && approx(c.comboTimer, coKeep) && c.combo === 7);
     c = bossCombat(0);
     c.energy[0] = 55;
     c.startStage(0);
     check('콤보: 스테이지 시작 시 에너지 0', c.energy[0] === 0 && c.combo === 0);
 
-    // 7-0-9. 동료 스킬 (기획서 4.4, 5장): 카스미 즉사·오입력 무효화 / 비요른 참격 강화·확정 치명타, 쿨타임 없음
+    // 7-0-9. 동료 스킬 (기획서 4.4, 5장): 카스미 체력 절반·오입력 무효화 / 비요른 참격 강화·확정 치명타, 쿨타임 없음
     var PL = POF.Partners.list;
     var skcfg = POF.Balance.skill;
-    check('스킬: 테스트 편성 카스미 + 비요른, 카스미 6칸 즉사(보스 2.0) / 비요른 4칸 참격 +0.5 5초',
-      POF.Partners.party.join(',') === 'kasumi,bjorn' && PL.kasumi.gaugeCells === 6 && PL.kasumi.active.type === 'execute' &&
-      PL.kasumi.active.bossDamage === 2.0 && PL.kasumi.passive.type === 'missShield' && PL.kasumi.passive.count === 1 &&
-      PL.bjorn.gaugeCells === 8 && PL.bjorn.active.type === 'slashBuff' && PL.bjorn.active.add === 0.5 && PL.bjorn.active.sec === 5.0 &&
+    check('스킬: 테스트 편성 카스미 + 비요른, 카스미 6칸 현재 체력 절반(보스 공격력 400%) / 비요른 7칸 참격 +공격력 100% 5초',
+      POF.Partners.party.join(',') === 'kasumi,bjorn' && PL.kasumi.gaugeCells === 6 && PL.kasumi.active.type === 'halve' && PL.kasumi.active.hpPct === 0.5 && PL.kasumi.active.minPct === 4.0 &&
+      PL.kasumi.active.bossPct === 4.0 && PL.kasumi.passive.type === 'missShield' && PL.kasumi.passive.count === 1 &&
+      PL.bjorn.gaugeCells === 7 && PL.bjorn.active.type === 'slashBuff' && PL.bjorn.active.addPct === 1.0 && PL.bjorn.active.sec === 5.0 &&
       PL.bjorn.passive.type === 'critAfterSkill');
     var skEvt = { skill: [], applied: 0, hit: [], passive: [], react: 0, dmg: [] };
     var skBus = new POF.EventBus();
@@ -1075,8 +1344,8 @@
       c2.startStage(0);
       return c2;
     }
-    c = partyCombat(bossesNoGimmick, skBus);
-    check('스킬: 편성 시 게이지 최대치 120/160, 카스미 오입력 무효화 1회 충전', c.energyCap[0] === 120 && c.energyCap[1] === 160 &&
+    c = partyCombat(bossesFlat, skBus);
+    check('스킬: 편성 시 게이지 최대치 120/140, 카스미 오입력 무효화 1회 충전', c.energyCap[0] === 120 && c.energyCap[1] === 140 &&
       c.missShield[0] === 1 && c.missShield[1] === 0);
     c.debugSkipToBoss();
     c.update(bcfg.introSec);
@@ -1096,9 +1365,9 @@
       c.isSkillCutin() && approx(c.skillCutin, skcfg.cutinSec));
     c.update(skcfg.cutinSec * 0.5);
     check('스킬: 컷인 중 전투 정지 (밧줄·경과 시간), 드로잉 무시', approx(c.ringTimer, skRing) && approx(c.elapsed, skElapsed) &&
-      c.judgeStroke(golemP1, 3) === SC.STROKE_IGNORED && c.hp === 5.0 && skEvt.applied === 0);
+      c.judgeStroke(golemP1, 3) === SC.STROKE_IGNORED && c.hp === 50 && skEvt.applied === 0);
     c.update(skcfg.cutinSec);
-    check('스킬: 컷인 종료 후 카스미 즉사 -> 보스는 하트 2.0 고정 피해', skEvt.applied === 1 && skEvt.hit.join(',') === '2' && c.hp === 3.0 &&
+    check('스킬: 컷인 종료 후 카스미 스킬 -> 보스는 공격력 400%(20) 피해', skEvt.applied === 1 && skEvt.hit.join(',') === '20' && c.hp === 30 &&
       !c.isSkillCutin() && c.state === SC.STATE_BATTLE);
     check('스킬: 스킬 피해는 모핑·이동·페이즈 전환·밧줄 보상 없음', c.phaseIndex === skPhase && c.posCol === skCol && skEvt.react === 0 &&
       approx(c.ringTimer, skRing));
@@ -1120,51 +1389,61 @@
     c.energy[0] = 120;
     check('스킬: 쿨타임 없음 - 게이지가 차면 바로 재발동', c.useSkill(0) === true);
     c.update(skcfg.cutinSec);
-    check('스킬: 보스 체력보다 큰 고정 피해는 남은 체력까지 (3.0 -> 1.0)', c.hp === 1.0);
+    check('스킬: 스킬 피해는 남은 체력에서 뺀다 (30 -> 10)', c.hp === 10);
     // 타격 연출 중 발동: 남은 타격 반응을 먼저 처리
     c.update(skcfg.missImmuneSec);
-    c.hp = 50;
+    c.hp = 500;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
     var skReact = skEvt.react;
     c.energy[1] = c.energyCap[1];
     check('스킬: 타격 연출 중 발동 시 타격 반응을 먼저 처리', c.useSkill(1) === true && skEvt.react === skReact + 1 && c.strikeTimer === 0);
     c.update(skcfg.cutinSec);
-    check('스킬: 비요른 참격 강화 5초 + 다음 참격 치명타 확정', approx(c.slashBuffTimer, 5.0) && c.slashBuffAdd === 0.5 && c.critNext === true);
+    check('스킬: 비요른 참격 강화 5초 + 다음 참격 치명타 확정', approx(c.slashBuffTimer, 5.0) && c.slashBuffAdd === 5 && c.critNext === true);
     c.update(skcfg.missImmuneSec);
     skEvt.dmg.length = 0;
     skEvt.passive.length = 0;
-    c.hp = 50;
+    c.hp = 500;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
-    check('스킬: 비요른 패시브 - 치명타 0.5 x 2 + 강화 0.5 = 1.5 (서브 컷인 이벤트)', skEvt.dmg.join(',') === '1.5' && c.lastHitCrit &&
+    check('스킬: 비요른 패시브 - 치명타 5 x 2 + 강화 5 = 15 (서브 컷인 이벤트)', skEvt.dmg.join(',') === '15' && c.lastHitCrit &&
       skEvt.passive.join(',') === '1' && c.critNext === false);
     c.cancelHold();
     c.update(cfg.strikeSec);
-    c.hp = 50;
+    c.hp = 500;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
-    check('스킬: 두 번째 참격은 치명타 없이 0.5 + 강화 0.5 = 1.0', skEvt.dmg[1] === 1.0 && !c.lastHitCrit);
+    check('스킬: 두 번째 참격은 치명타 없이 5 + 강화 5 = 10', skEvt.dmg[1] === 10 && !c.lastHitCrit);
     c.cancelHold();
     c.update(cfg.strikeSec);
     for (gh = 0; gh < 10; gh++) {
       c.ringTimer = c.ringMax;
       c.update(0.5);
     }
-    c.hp = 50;
+    c.hp = 500;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
-    check('스킬: 참격 강화 5초 종료 후 기본 0.5', c.slashBuffTimer === 0 && skEvt.dmg[2] === 0.5);
+    check('스킬: 참격 강화 5초 종료 후 기본 5', c.slashBuffTimer === 0 && skEvt.dmg[2] === 5);
     c.cancelHold();
     c.startStage(0);
     check('스킬: 스테이지 시작 시 무효화 재충전·버프 초기화', c.missShield[0] === 1 && c.slashBuffTimer === 0 && !c.critNext && !c.isSkillCutin());
-    // 무리 몬스터 즉사: 처치 연출 후 다음 몬스터
+    // 무리 몬스터: 현재 체력의 절반(올림)과 공격력 400%(20) 중 큰 값
     c = partyCombat(bosses, new POF.EventBus());
     queueRandom(c, [0, 0]);
     spawnKind(c, SC.KIND_ELITE);
+    c.hp = c.maxHp = 101;
     c.energy[0] = 120;
     c.useSkill(0);
     c.update(skcfg.cutinSec);
-    check('스킬: 무리 몬스터는 즉사 -> 처치 연출', c.hp === 0 && c.state === SC.STATE_FINISH);
+    check('스킬: 무리 몬스터는 현재 체력 절반 (101 -> 50)', c.hp === 50 && c.state === SC.STATE_BATTLE);
+    c.hp = 30;
+    c.energy[0] = 120;
+    c.useSkill(0);
+    c.update(skcfg.cutinSec);
+    check('스킬: 절반이 최소 피해보다 작으면 공격력 400% (30 -> 10)', c.hp === 10 && c.state === SC.STATE_BATTLE);
+    c.energy[0] = 120;
+    c.useSkill(0);
+    c.update(skcfg.cutinSec);
+    check('스킬: 남은 체력이 최소 피해 이하면 처치 -> 처치 연출', c.hp === 0 && c.state === SC.STATE_FINISH);
     c.update(cfg.strikeSec);
-    check('스킬: 즉사 처치 후 다음 몬스터 등장 대기', c.state === SC.STATE_SPAWN);
+    check('스킬: 스킬 처치 후 다음 몬스터 등장 대기', c.state === SC.STATE_SPAWN);
     var skKeys = POF.Balance.input.skillKeyMap;
     var nodeKeys = POF.Balance.input.keyMap;
     check('스킬 키: 숫자패드 노드 + 숫자열 1/2, QWE/ASD/ZXC 노드 + 화살표 좌/우 (+ NumLock·/·*)',
@@ -1178,7 +1457,7 @@
       return !c3.canUseSkill(0) && c3.party[0] === null;
     })());
 
-    // 7-0-10. 열정·피버 (기획서 4.5): 피해량 기반 열정, 스테이지당 1회, 1부 진입 연출 + 2부 탭 난타(번갈아 0.5), 5탭 회복
+    // 7-0-10. 열정·피버 (기획서 4.5): 피해량 기반 열정, 끝나면 재충전, 1부 진입 연출 + 2부 탭 난타 + 3부 종료 연출, 5탭 회복
     var fvcfg = POF.Balance.fever;
     var modes = POF.Balance.modes;
     check('피버: 모드 설정 - 스테이지 모드 끔, 무한 모드 켬', modes.stage.fever === false && modes.endless.fever === true);
@@ -1191,17 +1470,42 @@
       return c3.modeCfg === modes.stage && !c3.feverEnabled() && c3.passion === 0 && !c3.feverPending;
     })());
     // 이하 피버 로직 검증은 무한 모드 설정으로 (무한 모드 전용 코드)
-    function feverCombat(bus) {
-      var c2 = new SC(POF.Balance, stages, bossesNoGimmick, bus);
+    function feverCombat(bus, bossList) {
+      var c2 = new SC(POF.Balance, stages, bossList || bossesFlat, bus);
       c2.setMode(modes.endless);
       c2.setPartner(0, PL.kasumi);
       c2.setPartner(1, PL.bjorn);
       c2.startStage(0);
       return c2;
     }
-    check('피버: 설정 - 열정 100, 피해 1.0당 10, 진입 0.5초 + 탭 2.0초, 탭 1회 0.5, 5탭 이상 하트 1.0 회복',
-      fvcfg.passionMax === 100 && fvcfg.passionPerDamage === 10 && fvcfg.introSec === 0.5 && fvcfg.tapSec === 5.0 &&
-      fvcfg.boltDamage === 0.5 && fvcfg.healTaps === 5 && fvcfg.healAmount === 1.0);
+    check('피버: 설정 - 열정 150, 피해 1당 1, 진입 0.5초 + 탭 5.0초, 탭 1회 공격력 100%, 5탭 이상 체력 10 회복',
+      fvcfg.passionMax === 150 && fvcfg.passionPerDamage === 1 && fvcfg.introSec === 0.5 && fvcfg.tapSec === 5.0 &&
+      fvcfg.boltAtkPct === 1 && fvcfg.healTaps === 5 && fvcfg.healAmount === 10);
+    check('피버: 탭 피해가 아티팩트 공격력을 따라감', (function () {
+      var c2 = feverCombat(new POF.EventBus());
+      c2.setEquipStats({ maxHp: 0, attack: 4, crit: 0, energyEff: 0 });
+      c2.passion = fvcfg.passionMax;
+      c2.feverPending = true;
+      c2.update(0.01);
+      c2.update(fvcfg.introSec);
+      c2.maxHp = c2.hp = 100;
+      c2.feverTap();
+      return c2.playerAttack() === 9 && c2.hp === 91;
+    })());
+    check('무한: 카스미 실수 무효는 보스를 잡으면 1회로 다시 참 (쌓이지 않음)', (function () {
+      var c2 = feverCombat(new POF.EventBus());
+      c2.startEndless();
+      c2._miss();
+      var used = c2.missShield[0] === 0;
+      c2._spawn(1);
+      var keep = c2.missShield[0] === 0;
+      for (var k = 0; k < 2; k++) {
+        c2._spawn(c2.waveCount - 1);
+        c2._spawnNext();
+        if (c2.missShield[0] !== 1) return false;
+      }
+      return used && keep && c2.missShield[1] === 0;
+    })());
     var fvEvt = { start: 0, touch: 0, bolt: [], end: [], passion: 0, kill: 0 };
     var fvBus = new POF.EventBus();
     fvBus.on(POF.Events.FEVER_START, function () { fvEvt.start++; });
@@ -1216,19 +1520,19 @@
     check('피버: 스테이지 시작 시 열정 0', c.passion === 0 && !c.isFever() && !c.feverUsed);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
-    check('피버: 참격 피해 0.5 -> 열정 5', c.passion === 5 && c.passionRatio() === 0.05);
+    check('피버: 참격 피해 5 -> 열정 5', c.passion === 5 && approx(c.passionRatio(), 5 / 150));
     c.update(cfg.strikeSec);
     c.energy[0] = 120;
     c.useSkill(0);
     c.update(skcfg.cutinSec);
-    check('피버: 스킬 피해 2.0도 열정 +20 (25)', c.passion === 25 && c.hp === 2.5);
+    check('피버: 스킬 피해 20도 열정 +20 (25)', c.passion === 25 && c.hp === 25);
     c.update(skcfg.missImmuneSec);
-    c.hp = 50;
-    c.maxHp = 50;
-    c.passion = 95;
+    c.hp = 500;
+    c.maxHp = 500;
+    c.passion = 145;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
-    check('피버: 열정 100 도달 -> 대기 (타격 연출 중에는 시작 안 함)', c.passion === 100 && c.feverPending && !c.isFever() && fvEvt.start === 0);
+    check('피버: 열정 150 도달 -> 대기 (타격 연출 중에는 시작 안 함)', c.passion === 150 && c.feverPending && !c.isFever() && fvEvt.start === 0);
     c.update(cfg.strikeSec);
     c.update(0.01);
     check('피버: 타격 연출이 끝나면 자동 발동 (1부 진입 연출)', fvEvt.start === 1 && c.feverPhase === 1 && c.feverUsed && !c.feverPending);
@@ -1236,7 +1540,7 @@
     var fvElapsed = c.elapsed;
     c.energy[1] = c.energyCap[1];
     check('피버: 1부 입력 잠금 (드로잉·스킬·탭 모두 불가)', c.judgeStroke(c.currentPattern(), c.currentPattern().length) === SC.STROKE_IGNORED &&
-      !c.canUseSkill(1) && c.feverTap() === false && c.hp === 49.5);
+      !c.canUseSkill(1) && c.feverTap() === false && c.hp === 495);
     c.update(fvcfg.introSec * 0.5);
     check('피버: 전투 정지 (밧줄·경과 시간)', approx(c.ringTimer, fvRing) && approx(c.elapsed, fvElapsed));
     c.update(fvcfg.introSec);
@@ -1247,68 +1551,113 @@
     c.feverTap();
     c.feverTap();
     c.feverTap();
-    check('피버: 탭마다 주인공 -> 카스미 -> 비요른 번갈아 0.5', fvEvt.bolt.join(',') === '-1:0.5,0:0.5,1:0.5,-1:0.5' && c.hp === 47.5);
-    check('피버: 피버 피해는 열정·콤보·에너지에 쌓이지 않음', c.passion === 100 && c.combo === fvCombo && c.energy[0] === fvEnergy0);
-    c.playerHp = 3.0;
+    check('피버: 탭마다 주인공 -> 카스미 -> 비요른 번갈아 5', fvEvt.bolt.join(',') === '-1:5,0:5,1:5,-1:5' && c.hp === 475);
+    check('피버: 피버 피해는 열정·콤보·에너지에 쌓이지 않음', c.passion === 150 && c.combo === fvCombo && c.energy[0] === fvEnergy0);
+    c.playerHp = 30;
     c.feverTap();
     c.update(fvcfg.tapSec * 0.5);
     check('피버: 2부 중에도 전투 정지', approx(c.ringTimer, fvRing) && c.isFever());
     c.update(fvcfg.tapSec);
-    check('피버: 2.0초 후 종료, 5탭 이상 하트 1.0 회복', !c.isFever() && c.playerHp === 4.0 && fvEvt.end.join(',') === '1/5' &&
-      c.state === SC.STATE_BATTLE);
-    c.hp = 50;
+    check('피버: 5.0초 후 종료 연출, 5탭 이상 체력 10 회복, 열정 0', c.feverPhase === 3 && c.isFever() && !c.isFeverActive() && c.playerHp === 40 &&
+      fvEvt.end.join(',') === '10/5' && c.state === SC.STATE_BATTLE && c.passion === 0 && !c.feverUsed);
+    var fvHp3 = c.hp;
+    c.releaseStroke(2);
+    check('피버: 종료 연출 중 연타·드로잉은 버려짐 (Miss·피해 없음, 전투 정지)', c.feverTap() === false && c.hp === fvHp3 &&
+      c.judgeStroke(c.currentPattern(), c.currentPattern().length) === SC.STROKE_IGNORED && approx(c.ringTimer, fvRing));
+    c.update(fvcfg.outroSec);
+    check('피버: 종료 연출 후 전투 재개, 잠시 오입력 페널티 없음', !c.isFever() && c.missImmune === fvcfg.outroImmuneSec && (function () {
+      c.releaseStroke(1);
+      return approx(c.ringTimer, fvRing);
+    })());
+    c.hp = 500;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
     c.update(cfg.strikeSec + 1);
-    check('피버: 스테이지당 1회 - 이후 열정은 쌓이지 않고 재발동 없음', c.passion === 100 && fvEvt.start === 1 && !c.feverPending);
+    check('피버: 끝난 뒤 열정을 0부터 다시 쌓음', c.passion === 5 && fvEvt.start === 1 && !c.feverPending);
+    c.passion = 145;
+    c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    c.cancelHold();
+    c.update(cfg.strikeSec);
+    c.update(0.01);
+    check('피버: 다시 채우면 또 발동', fvEvt.start === 2 && c.feverPhase === 1);
     c.startStage(0);
     check('피버: 스테이지 시작 시 열정·발동 기록 초기화', c.passion === 0 && !c.feverUsed && !c.isFever());
 
-    // 회복 미달 + 피버 중 보스 페이즈 기준선을 넘으면 피버 종료 후 페이즈 전환 (2026-12-12 사용자 결정 A안)
+    // 피버 피해는 보스 기준선에서 멈추지 않고, 넘긴 기준선만큼 피버가 끝난 뒤 그로기가 이어진다 (2026-12-27 사용자 결정)
     function feverTouch(c2) {
-      c2.passion = 100;
+      c2.passion = fvcfg.passionMax;
       c2.feverPending = true;
       c2.update(0.01);
       c2.update(fvcfg.introSec);
     }
-    c = feverCombat(fvBus);
-    c.debugSkipToBoss();
-    c.update(bcfg.introSec);
-    fvEvt.end.length = 0;
-    feverTouch(c);
-    var fvPhase = c.phaseIndex;
-    var fvPos = c.posRow + ',' + c.posCol;
-    c.hp = 4.0;
-    c.playerHp = 3.0;
-    c.feverTap();
-    c.feverTap();
-    check('피버: 페이즈 기준선(3.5)을 넘어도 피버 중에는 페이즈 유지', c.hp === 3.0 && c.phaseIndex === fvPhase && c.isFever());
+    function feverBoss() {
+      var c2 = feverCombat(fvBus, bossesNoGimmick);
+      c2.debugSkipToBoss();
+      c2.update(bcfg.introSec);
+      fvEvt.end.length = 0;
+      feverTouch(c2);
+      return c2;
+    }
+    var gcfg = bcfg.groggy;
+    c = feverBoss();
+    var fvLine = c.boss.phases[0].hpAbove;
+    c.playerHp = 30;
+    c.hp = fvLine + 5;
+    for (var fk = 0; fk < 6; fk++) c.feverTap();
+    check('피버: 보스 기준선을 넘어도 피해가 들어가고 피버가 끊기지 않음', c.hp === fvLine - 25 && c.phaseIndex === 0 && c.isFeverTouch());
     c.update(fvcfg.tapSec + 0.01);
-    check('피버: 종료 후 페이즈 전환 연출 재생 (탭 2회는 회복 없음)', c.state === SC.STATE_PHASE && c.phaseIndex === 1 &&
-      c.playerHp === 3.0 && fvEvt.end.join(',') === '0/2' && approx(c.ringTimer, c.ringMax));
-    // 보스 처치
-    c = feverCombat(fvBus);
+    check('피버: 시간이 다 되면 종료 연출', c.feverPhase === 3 && c.playerHp === 40 && c.state === SC.STATE_BATTLE);
+    c.update(fvcfg.outroSec);
+    check('피버: 종료 연출 후 그로기로 이어짐', !c.isFever() && c.state === SC.STATE_GROGGY);
+    c = feverBoss();
+    c.hp = c.boss.phases[1].hpAbove + 5;
+    c.feverTap();
+    c.feverTap();
+    var fvLow = c.hp;
+    c.update(fvcfg.tapSec + 0.01);
+    c.update(fvcfg.outroSec);
+    c.update(gcfg.scatterSec);
+    c.update(gcfg.appearSec);
+    check('피버: 기준선 2개를 넘긴 뒤 첫 그로기', fvLow < c.boss.phases[1].hpAbove && c.isGroggy() && c.phaseIndex === 0);
+    c.judgeStroke(c.currentPattern(), c.currentPattern().length);
+    check('피버: 첫 그로기 피해도 제대로 들어감', c.hp < fvLow);
+    c.hp = fvLow;
+    c.state = SC.STATE_BATTLE;
+    c.update(cfg.strikeSec);
+    c.update(bcfg.phaseShiftSec);
+    check('피버: 이어서 두 번째 그로기', c.state === SC.STATE_GROGGY && c.phaseIndex === 1);
+    // 보스 처치: 피버 시간은 멈췄다가 다음 지역에서 이어진다
+    c = new SC(POF.Balance, stages, bossesNoGimmick, fvBus);
+    c.setMode(modes.endless);
+    c.startEndless();
     c.debugSkipToBoss();
     c.update(bcfg.introSec);
     feverTouch(c);
-    c.hp = 0.5;
+    c.update(1);
+    c.hp = 5;
     c.feverTap();
-    check('피버: 보스 처치 시 피버 종료 후 처치 연출', !c.isFever() && c.hp === 0 && c.state === SC.STATE_FINISH);
+    check('피버: 보스를 처치해도 끝나지 않고 멈춤', c.isFeverPaused() && !c.isFeverActive() && c.hp === 0 && c.state === SC.STATE_FINISH);
     c.update(cfg.strikeSec);
-    check('피버: 보스 처치 연출 후 스테이지 클리어', c.state === SC.STATE_CLEAR);
-    // 무리 처치: 다음 웨이브 바로 등장, 다음이 보스면 피버 종료
+    var fvPausedTap = c.feverTap();
+    c.update(modes.endless.bossRestSec);
+    check('피버: 다음 지역에서 남은 시간 그대로 이어짐', c.isFeverTouch() && !c.isFeverPaused() && approx(c.feverTimer, 1) && !fvPausedTap &&
+      c.tier === 1 && c.kills === 1 && c.state === SC.STATE_BATTLE && c.feverTap() === true);
+    // 무리 처치: 다음 웨이브 바로 등장, 다음이 보스면 등장 연출 동안 멈춤
     c = feverCombat(fvBus);
     feverTouch(c);
     fvEvt.kill = 0;
-    c.hp = 0.5;
+    c.hp = 5;
     var fvWave = c.waveIndex;
     c.feverTap();
     check('피버: 무리 처치 시 다음 웨이브가 대기 없이 등장, 피버 계속', fvEvt.kill === 1 && c.waveIndex === fvWave + 1 &&
       c.state === SC.STATE_BATTLE && c.isFeverTouch() && c.hp === c.maxHp);
     c.waveIndex = c.waveCount - 2;
-    c.hp = 0.5;
+    c.hp = 5;
     c.feverTap();
-    check('피버: 다음이 보스면 피버 종료 후 보스 등장 연출', !c.isFever() && c.isBoss() && c.state === SC.STATE_INTRO);
+    var fvT0 = c.feverTimer;
+    check('피버: 다음이 보스면 등장 연출 동안 멈춤', c.isFeverPaused() && c.isBoss() && c.state === SC.STATE_INTRO);
+    c.update(bcfg.introSec);
+    check('피버: 등장 연출이 끝나면 보스에게 이어짐', c.state === SC.STATE_BATTLE && c.isFeverTouch() && c.feverTimer === fvT0 && c.feverTap() === true);
     // 미편성: 주인공만 쏜다
     check('피버: 미편성 슬롯은 건너뛰고 주인공만 사수', (function () {
       var b3 = new POF.EventBus();
@@ -1317,11 +1666,116 @@
       var c3 = new SC(POF.Balance, stages, bossesNoGimmick, b3);
       c3.setMode(modes.endless);
       c3.startStage(0);
-      c3.hp = 50;
+      c3.hp = 500;
       feverTouch(c3);
       c3.feverTap();
       c3.feverTap();
       return shots.join(',') === '-1,-1';
+    })());
+
+    // 7-0-11. 무한 전투 (기획서 6.6)
+    var ecfg = modes.endless;
+    var enEvt = { next: [], changed: [], result: [], stageResult: 0, cleared: 0, atk: [] };
+    var enBus = new POF.EventBus();
+    enBus.on(POF.Events.REGION_NEXT, function (i) { enEvt.next.push(i); });
+    enBus.on(POF.Events.REGION_CHANGED, function (i) { enEvt.changed.push(i); });
+    enBus.on(POF.Events.ENDLESS_RESULT, function (k, t) { enEvt.result.push(k); });
+    enBus.on(POF.Events.STAGE_RESULT, function () { enEvt.stageResult++; });
+    enBus.on(POF.Events.STAGE_CLEARED, function () { enEvt.cleared++; });
+    enBus.on(POF.Events.MONSTER_ATTACK, function (d) { enEvt.atk.push(d); });
+    var en = new SC(POF.Balance, stages, bossesNoGimmick, enBus);
+    en.setMode(ecfg);
+    en.startEndless();
+    function endlessKill() {
+      en.hp = 1;
+      if (en.isBoss()) {
+        en.phaseIndex = en.boss.phases.length - 1;
+        en.shiftIndex = 0; // 페이즈를 강제로 바꾸면 배치 번호도 맞춘다
+      }
+      en.judgeStroke(en.currentPattern(), en.currentPattern().length);
+      en.update(cfg.strikeSec);
+    }
+    var enFirst = en.stageIndex;
+    check('무한: 필드 6x4, 단계 0 체력으로 시작', en.endless && en.tier === 0 && en.nextRegion !== enFirst && en.stage.grid.cols === 6 &&
+      en.stage.grid.rows === 4 && en.maxHp === ecfg.hp.normal.base && stages[0].grid.cols === 3);
+    check('무한: 공격 피해는 단계마다 오름', en.attackDamage() === 5 && (function () {
+      en.tier = 4;
+      var d = en.attackDamage();
+      en.tier = 0;
+      return d === 21; // 5 + 3 x (4 + 0.1 x 16) 버림
+    })());
+    check('무한: 밧줄 시간이 단계마다 3% 줄고 절반에서 멈춤, 일반 전투는 그대로', (function () {
+      function rope(tier) {
+        var e3 = new SC(POF.Balance, stages, bosses, new POF.EventBus());
+        e3.startEndless();
+        e3.tier = tier;
+        e3._spawn(0);
+        return e3.ringMax / e3.grade.ringSec;
+      }
+      var s3 = new SC(POF.Balance, stages, bosses, new POF.EventBus());
+      s3.startStage(0);
+      return approx(rope(0), 1) && approx(rope(5), 0.85) && approx(rope(40), 0.5) && s3.ringMax === s3.grade.ringSec;
+    })());
+    var enIds = {};
+    var enHpOk = true;
+    for (var ew = 0; ew < 9; ew++) {
+      if (en.isBoss() || en.maxHp !== ecfg.hp[en.def.grade].base) enHpOk = false;
+      enIds[en.def.id] = true;
+      endlessKill();
+      en.update(POF.Balance.stage.spawnDelaySec);
+    }
+    check('무한: 9마리 뒤 10번째는 보스, 등급별 체력', enHpOk && en.isBoss() && en.kills === 9 && en.boss.stage === bosses[enFirst].stage &&
+      en.maxHp === ecfg.hp.boss.base && enEvt.next.join() === String(en.nextRegion));
+    var enSecond = en.nextRegion;
+    en.update(bcfg.introSec);
+    endlessKill();
+    check('무한: 보스를 잡아도 클리어가 아니라 다음 지역으로', en.state === SC.STATE_SPAWN && en.kills === 10 && enEvt.cleared === 0 &&
+      enEvt.changed.join() === String(enSecond));
+    en.debugSkipToBoss();
+    check('무한: 지역 이동 중에는 보스 건너뛰기 무시', en.state === SC.STATE_SPAWN && en.stageIndex === enFirst);
+    en.update(ecfg.bossRestSec);
+    check('무한: 다음 지역은 단계 +1, 강해진 체력', en.tier === 1 && en.stageIndex === enSecond && !en.isBoss() && en.waveIndex === 0 &&
+      en.maxHp === Math.round(ecfg.hp[en.def.grade].base + ecfg.hp[en.def.grade].perTier * 1.1));
+    en.debugSkipToBoss();
+    check('무한: 보스 페이즈 기준선도 체력에 맞춰 늘어남, 원본 데이터는 그대로', en.maxHp === 133 && en.boss.phases.every(function (ph, i) {
+      return ph.hpAbove === Math.round(133 * bossesNoGimmick[enSecond].phases[i].hpAbove / bossesNoGimmick[enSecond].maxHp);
+    }) && en.boss !== bossesNoGimmick[enSecond] && bossesNoGimmick[enSecond].maxHp === bosses[enSecond].maxHp);
+    check('무한: 지역은 5곳을 한 번씩 섞어 돌고, 같은 곳이 연달아 나오지 않으며, 체력은 순서만 따름', (function () {
+      var e2 = new SC(POF.Balance, stages, bosses, new POF.EventBus());
+      var firsts = {};
+      for (var t = 0; t < 60; t++) {
+        e2.startEndless();
+        firsts[e2.stageIndex] = true;
+        var seen = {};
+        for (var k = 0; k < 15; k++) {
+          if (k % 5 === 0) seen = {};
+          if (seen[e2.stageIndex] || e2.boss.maxHp !== Math.round(ecfg.hp.boss.base + ecfg.hp.boss.perTier * (k + ecfg.tierAccel * k * k))) return false;
+          seen[e2.stageIndex] = true;
+          var prev = e2.stageIndex;
+          e2.tier++;
+          e2._setRegion(e2.nextRegion);
+          if (e2.stageIndex === prev) return false;
+        }
+      }
+      return Object.keys(firsts).length === 5;
+    })());
+    en.update(bcfg.introSec / ecfg.introRate);
+    check('무한: 두 번째 보스부터 등장 연출 축약', en.state === SC.STATE_BATTLE);
+    en.playerHp = 1;
+    en.ringTimer = 0.001;
+    en.update(0.01);
+    en.update(cfg.resultDelaySec);
+    check('무한: 패배하면 무한 전투 결과만 전달 (스테이지 보상 흐름 없음)', enEvt.result.join() === '10' && enEvt.stageResult === 0 && enEvt.atk.join() === '8');
+    en.startStage(0);
+    check('무한: 이후 일반 전투는 원래 데이터로', !en.endless && en.stage === stages[0] && en.maxHp === stages[0].normal.maxHp && en.kills === 0);
+    check('무한: 전 스테이지 몬스터가 섞여 나옴', (function () {
+      var seen = {};
+      en.startEndless();
+      for (var i = 0; i < 400; i++) {
+        en._spawn(i % 9);
+        seen[en.def.id] = true;
+      }
+      return Object.keys(seen).length === 15;
     })());
 
     // 7-1. 무리 대형 전투 (스테이지 1 가고일 센티넬 중갑, HP 1.5)
@@ -1332,7 +1786,7 @@
     check('무리 전투: 닫힌 궤적 불허', !c.allowsClose());
     check('무리 전투: 중갑 첫 추첨 네모 대형 {1,2,4,5}', c.currentPattern().join('-') === '1-2-4-5' && c.currentPatternName() === '네모 대형');
     check('무리 전투: 순서 무관 진행', c.judgeStroke([5, 4, 2], 3) === SC.STROKE_PROGRESS);
-    check('무리 전투: 마지막 남은 노드 도달 즉시 HIT', c.judgeStroke([5, 4, 2, 1], 4) === SC.STROKE_HIT && approx(c.hp, 1.0));
+    check('무리 전투: 마지막 남은 노드 도달 즉시 HIT', c.judgeStroke([5, 4, 2, 1], 4) === SC.STROKE_HIT && approx(c.hp, 10));
     c.cancelHold();
     c.formIndex = sq0;
     check('무리 전투: 몬스터 없는 노드 MISS', c.judgeStroke([1, 6], 2) === SC.STROKE_MISS);
@@ -1377,7 +1831,7 @@
     c.update(cfg.strikeSec * 0.5);
     check('진행: 처치 타격 연출 중 적 공격 타이머 정지', approx(c.ringTimer, ringBefore));
     c.update(cfg.strikeSec);
-    check('진행: 모스 페블(0.5) 1타 처치 후 등장 대기', c.state === SC.STATE_SPAWN && killCount === 1);
+    check('진행: 모스 페블(5) 1타 처치 후 등장 대기', c.state === SC.STATE_SPAWN && killCount === 1);
     c.update(scfg.spawnDelaySec + 0.01);
     check('진행: 대기 후 다음 웨이브 등장', c.state === SC.STATE_BATTLE && c.waveIndex === 1);
     check('진행: 대기 시간도 경과 시간에 포함', c.elapsed > scfg.spawnDelaySec);
@@ -1387,7 +1841,8 @@
     clearBus.on(POF.Events.STAGE_CLEARED, function (idx, t) { clearTime = t; });
     c = bossCombat(0, clearBus);
     c.update(0.5);
-    c.hp = 0.5;
+    c.phaseIndex = 2;
+    c.hp = 5;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.update(cfg.strikeSec + 0.01);
     check('진행: 보스 처치 시 스테이지 클리어 + 클리어 시간 전달', c.state === SC.STATE_CLEAR && approx(clearTime, c.elapsed) && clearTime > 0);
@@ -1405,7 +1860,7 @@
     deadBus.on(POF.Events.STAGE_RESULT, function (idx, ok) { deadEvt.push(idx + ':' + ok); });
     c = bossCombat(0, deadBus);
     c.update(0.5);
-    c.playerHp = 0.5;
+    c.playerHp = 5;
     c.update(c.ringTimer + 0.01);
     c.update(cfg.resultDelaySec + 0.01);
     check('진행: 패배 연출 후 결과 화면 대기 (자동 재시작 없음)', c.state === SC.STATE_RESULT && deadEvt.join(',') === '0:false');
@@ -1434,17 +1889,17 @@
     var baseSword = EQF.createBase(EQ, 1, 2);
     var basePendant = EQF.createBase(EQ, 2, 3);
     var basePouch = EQF.createBase(EQ, 3, 4);
-    check('아티팩트: 기본 - 일반 등급, 왕관 HP +0.5 / 의장검 +0 / 펜던트 5% / 주머니 10%, 부옵션 없음',
-      baseCrown.grade === 0 && baseCrown.main === 0.5 && baseSword.main === 0 && basePendant.main === 0.05 &&
+    check('아티팩트: 기본 - 일반 등급, 왕관 HP +5 / 의장검 +0 / 펜던트 5% / 주머니 10%, 부옵션 없음',
+      baseCrown.grade === 0 && baseCrown.main === 5 && baseSword.main === 0 && basePendant.main === 0.05 &&
       basePouch.main === 0.10 && baseCrown.subs.length === 0 && baseCrown.uid === 1);
     check('아티팩트: 드롭 등급 가중치 70/25/5',
       EQF.rollGrade(EQ, seqRand([0.0])) === 0 && EQF.rollGrade(EQ, seqRand([0.69])) === 0 &&
       EQF.rollGrade(EQ, seqRand([0.70])) === 1 && EQF.rollGrade(EQ, seqRand([0.949])) === 1 &&
       EQF.rollGrade(EQ, seqRand([0.95])) === 2 && EQF.rollGrade(EQ, seqRand([0.9999])) === 2);
     var rare = EQF.create(EQ, 1, 2, 9, seqRand([0.99, 0.0, 0.0, 0.0, 0.99]));
-    check('아티팩트: 희귀 의장검 - 공격력 +1.0, 부옵션 2개 중복 없음',
-      rare.main === 1.0 && rare.subs.length === 2 && rare.subs[0].stat !== rare.subs[1].stat &&
-      rare.subs[0].stat === 'maxHp' && rare.subs[0].value === 0.5);
+    check('아티팩트: 희귀 의장검 - 공격력 +4~6, 부옵션 2개 중복 없음',
+      rare.main >= 4 && rare.main <= 6 && rare.subs.length === 2 && rare.subs[0].stat !== rare.subs[1].stat &&
+      rare.subs[0].stat === 'maxHp' && rare.subs[0].value === 5);
     check('아티팩트: 주옵션·부옵션 범위, 공격력·열정 효율·주옵션 중복 부옵션 없음', (function () {
       var r = Math.random;
       for (var t = 0; t < 400; t++) {
@@ -1459,7 +1914,7 @@
           if (sb.stat === EQ.parts[it.part].main) return false; // 주옵션과 같은 부옵션 없음
           if (sb.stat === 'crit' && (sb.value < 0.05 || sb.value > 0.10)) return false;
           if (sb.stat === 'energyEff' && (sb.value < 0.10 || sb.value > 0.20)) return false;
-          if (sb.stat === 'maxHp' && sb.value !== 0.5) return false;
+          if (sb.stat === 'maxHp' && sb.value !== 5) return false;
         }
       }
       return true;
@@ -1467,11 +1922,11 @@
     check('아티팩트: 공격력 최대치 1.5 (희귀 의장검만 +1.0)', (function () {
       var best = { part: 1, grade: 2, main: EQ.grades[2].main.attack[1], subs: [] };
       var tot = EQF.sum(EQ, [best], {});
-      return cfg.baseAttack + tot.attack === 1.5;
+      return cfg.baseAttack + tot.attack === 11;
     })());
-    var sumOut = EQF.sum(EQ, [baseCrown, baseSword, null, { part: 4, grade: 1, main: 0.5, subs: [{ stat: 'crit', value: 0.07 }, { stat: 'energyEff', value: 0.15 }] }], {});
+    var sumOut = EQF.sum(EQ, [baseCrown, baseSword, null, { part: 4, grade: 1, main: 5, subs: [{ stat: 'crit', value: 0.07 }, { stat: 'energyEff', value: 0.15 }] }], {});
     check('아티팩트: 능력치 합산 (주옵션 + 부옵션, 빈 칸 무시)',
-      sumOut.maxHp === 1.0 && sumOut.attack === 0 && sumOut.crit === 0.07 && sumOut.energyEff === 0.15);
+      sumOut.maxHp === 10 && sumOut.attack === 0 && sumOut.crit === 0.07 && sumOut.energyEff === 0.15);
     // 피로도 (2026-12-13 사용자 결정: 최대 240, 6분당 1, 최대치 이상이면 회복 없음, 클리어 시 20)
     var STA = POF.Stamina;
     var scf = POF.Outgame.stamina;
@@ -1536,6 +1991,17 @@
       var g2 = QS.claim(q, qcfg, 'daily', 'clear3', false);
       var g3 = QS.claim(q, qcfg, 'daily', 'kill30', false);
       return a && g1 === 100 && g2 === 0 && g3 === 0;
+    })());
+    check('퀘스트: 모두 받기는 보너스와 그로 채워지는 주간까지 한 번에', (function () {
+      var q = QS.create();
+      QS.refresh(q, qcfg, wed);
+      if (!QS.anyClaimable(q, qcfg)) return false;
+      QS.add(q, qcfg, 'clear', 3);
+      QS.add(q, qcfg, 'kill', 30);
+      QS.add(q, qcfg, 'summon', 1);
+      q.weekly.p.daily5 = 4;
+      var g = QS.claimAll(q, qcfg, false);
+      return g === 350 + qcfg.dailyBonusGem + 500 && !QS.anyClaimable(q, qcfg) && QS.claimAll(q, qcfg, false) === 0;
     })());
     check('퀘스트: 모두 완료 보너스 → 주간 일일 완료 +1 (테스트 빌드는 반복 없음)', (function () {
       var q = QS.create();
@@ -1625,6 +2091,175 @@
       fakeStore = {};
       return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; });
     }
+    // 처음 이름 정하기: 새 계정과 기본 이름은 묻고, 정했거나 예전에 바꾼 이름은 묻지 않는다
+    check('이름: 새 계정·초기화 뒤에는 묻고, 정한 뒤에는 묻지 않는다', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      var sv = newSave();
+      if (sv.data.named) return false;
+      sv.setAccountName(' 별이 ');
+      if (!sv.data.named || !reload().data.named || reload().data.accountName !== '별이') return false;
+      sv.reset();
+      if (reload().data.named) return false;
+      fakeStore.pof_save_v2 = JSON.stringify({ accountName: '옛이름' });
+      if (!reload().data.named) return false;
+      fakeStore.pof_save_v2 = JSON.stringify({ accountName: '요정 기사' });
+      return !reload().data.named;
+    })());
+    check('알림: 새 아티팩트·동료는 볼 때까지 표시, 기본 장비와 장착한 것은 표시 없음', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      fakeStore = {};
+      var sv = reload();
+      if (sv.hasNewItem() || sv.data.newPartners.length) return false;
+      sv.addItem(POF.Equipment.create(EQ, 0, 1, sv.newUid(), Math.random));
+      sv.addItem(POF.Equipment.create(EQ, 1, 1, sv.newUid(), Math.random));
+      if (!reload().hasNewItem()) return false;
+      sv.equip(0);
+      if (sv.data.equipped[0].isNew || sv.data.inventory[0].isNew || !sv.hasNewItem()) return false;
+      sv.seeAllItems();
+      sv.data.newPartners = ['roxana', 'aias'];
+      sv.seePartner('roxana');
+      var left = reload().data.newPartners.join() === 'aias' && !reload().hasNewItem();
+      sv.seeAllPartners();
+      return left && !reload().isNewPartner('aias');
+    })());
+    var BT = POF.Breakthrough;
+    check('돌파: 0돌파 80%, 2돌파는 원래 수치, 5돌파 130%, 고정 수치와 원본은 그대로', (function () {
+      var k0 = BT.apply(PL.kasumi, 0);
+      var k5 = BT.apply(PL.kasumi, 5);
+      var b0 = BT.apply(PL.bjorn, 0);
+      var b2 = BT.apply(PL.bjorn, 2);
+      var b5 = BT.apply(PL.bjorn, 5);
+      return k0.active.bossPct === 3.2 && k0.active.minPct === 3.2 && k5.active.bossPct === 5.2 && k0.active.hpPct === 0.5 && k5.active.hpPct === 0.5 &&
+        k5.passive.count === 1 && b0.active.addPct === 0.8 && b0.active.sec === 4 && b5.active.addPct === 1.3 && b5.active.sec === 6.5 &&
+        b2.active.addPct === PL.bjorn.active.addPct && b2.active.sec === PL.bjorn.active.sec && b2.energyEff === 0 &&
+        b0.energyEff === -0.1 && b5.energyEff === 0.15 && PL.kasumi.active.bossPct === 4 && PL.kasumi.energyEff === undefined;
+    })());
+    check('돌파: 창 수치와 스킬 설명이 단계를 따라감', (function () {
+      var r = BT.rows(PL.bjorn, 0);
+      var m = BT.rows(PL.bjorn, 5);
+      var cat = PARTNER_CATALOG.filter(function (c) { return c.id === 'bjorn'; })[0];
+      return r.length === 3 && r[0].now === '80%' && r[0].next === '90%' && r[1].now === '4.0초' && r[1].next === '4.5초' && r[2].now === '90%' && r[2].next === '95%' &&
+        m[0].next === null && BT.describe(cat.active, PL.bjorn, 5) === '6.5초간 일반 참격마다 공격력의 130% 추가 피해' &&
+        PARTNER_CATALOG.every(function (c) { return BT.describe(c.active + c.passive, PL[c.id], 0).indexOf('{') < 0; });
+    })());
+    check('돌파: 에너지 효율은 그 동료에게만 적용', (function () {
+      var c4 = new SC(POF.Balance, stages, bosses, new POF.EventBus());
+      c4.setPartner(0, BT.apply(PL.kasumi, 5));
+      c4.setPartner(1, BT.apply(PL.bjorn, 0));
+      return approx(c4.energyGain(1, 0), 23) && approx(c4.energyGain(1, 1), 18) && c4.energyGain(1) === 20;
+    })());
+    check('돌파: 영혼석으로 5단계까지, 스킬 없는 동료·미보유·부족은 불가, 저장 유지', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      fakeStore = {};
+      var sv = reload();
+      if (sv.hasBreakable() || sv.breakThrough('kasumi')) return false;
+      for (var i = 0; i < 7; i++) sv.grantTestStones();
+      if (sv.stoneCount('kasumi') !== 5 || sv.stoneCount('ada') !== 5 || sv.canBreak('ada') || sv.breakThrough('ada') || sv.canBreak('roxana')) return false;
+      for (i = 0; i < 5; i++) if (!sv.breakThrough('kasumi')) return false;
+      var back = reload();
+      return !back.breakThrough('kasumi') && back.breakLevel('kasumi') === 5 && back.stoneCount('kasumi') === 0 && back.hasBreakable() && back.canBreak('bjorn');
+    })());
+    check('돌파: 중복 소환은 영혼석, 최대 돌파분을 넘으면 Gem 환급', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      fakeStore = {};
+      var sv = reload();
+      sv.data.gem = 1000;
+      sv.data.breaks.kasumi = 3;
+      sv.data.stones.kasumi = 1;
+      var only = [{ id: 'kasumi', grade: 5 }];
+      var refunds = [];
+      for (var i = 0; i < 3; i++) {
+        sv.data.pity = POF.Outgame.summon.pity - 1; // 천장으로 5성 확정
+        refunds.push(sv.summon(1, only, Math.random)[0].refund);
+      }
+      return refunds.join() === '0,100,100' && sv.stoneCount('kasumi') === 2 && sv.data.gem === 1000 - 300 + 200;
+    })());
+    check('돌파: 예전 저장의 중복 횟수를 영혼석으로 한 번만 옮기고 넘친 만큼 환급', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      fakeStore = {};
+      fakeStore.pof_save_v2 = JSON.stringify({ accountName: '옛이름', gem: 10, dupes: { kasumi: 2, bjorn: 7 } });
+      var a = reload();
+      a.save();
+      var b = reload();
+      return a.stoneCount('kasumi') === 2 && b.stoneCount('kasumi') === 2 && b.stoneCount('bjorn') === 5 && b.data.gem === 10 + 40 && b.breakLevel('kasumi') === 0;
+    })());
+    check('무한 기록: 처치 수 순 Top 5, 순위·이름·편성·일시 저장, 처치 0은 기록 안 함', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      fakeStore = {};
+      var sv = reload();
+      var g = { normal: 3, boss: 1 };
+      if (sv.endlessBest() !== 0 || sv.recordEndless(0, g, 1, 5) !== 0 || sv.data.endlessTop.length) return false;
+      if (sv.recordEndless(10, g, 30, 5) !== 1 || sv.recordEndless(20, g, 60, 5) !== 1 || sv.recordEndless(10, g, 40, 5) !== 3) return false;
+      if (sv.recordEndless(20, g, 50, 5) !== 1 || sv.recordEndless(20, g, 60, 5) !== 3) return false; // 동률은 빠른 쪽이 위
+      sv.data.endlessTop.splice(0, 1);
+      sv.data.endlessTop.splice(1, 1);
+      g.normal = 99; // 전투 쪽 집계가 바뀌어도 저장한 기록은 그대로
+      sv.recordEndless(5, g, 9, 5);
+      sv.recordEndless(4, g, 9, 5);
+      if (sv.recordEndless(3, g, 9, 5) !== 0 || sv.recordEndless(15, g, 9, 5) !== 2) return false;
+      var t = reload().data.endlessTop;
+      var kills = t.map(function (r) { return r.kills; }).join();
+      return kills === '20,15,10,10,5' && t[0].grades.normal === 3 && t[0].name === sv.data.accountName && t[0].date === 1000000 &&
+        t[0].party.join() === sv.data.party.join() && t[2].timeSec === 30 && reload().endlessBest() === 20;
+    })());
+    check('구조물: 일직선 가운데 노드만 매듭 생략 (꺾임·시작·끝은 유지)', (function () {
+      function pass(a) { return a.filter(function (n, i) { return POF.PatternGrid.isPassNode(a, i, a.length); }).join(); }
+      return pass([1, 4, 7]) === '4' && pass([1, 4, 8]) === '' && pass([1, 5, 9]) === '5' && pass([3, 2, 1, 4, 7]) === '2,4' &&
+        pass([2, 3, 6, 9, 8, 7, 4, 1, 2]) === '6,8,4' && pass([1, 2]) === '';
+    })());
+    check('구조물: 생략한 노드는 건너뛰고 눌러도 같은 궤적이 됨 (전 보스 패턴)', (function () {
+      for (var b = 0; b < bosses.length; b++) {
+        for (var ph = 0; ph < bosses[b].phases.length; ph++) {
+          var pat = bosses[b].phases[ph].nodes;
+          var path = new POF.PatternPath(3);
+          for (var i = 0; i < pat.length; i++) if (!POF.PatternGrid.isPassNode(pat, i, pat.length)) path.tryAdd(pat[i]);
+          if (Array.prototype.slice.call(path.nodes, 0, path.length).join() !== pat.join()) return false;
+        }
+      }
+      return true;
+    })());
+    // 하트 0.5 단위 저장의 아티팩트는 한 번만 새 단위로 바꾼다
+    check('단위: 예전 저장의 아티팩트를 정수 단위로 한 번만 변환', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      fakeStore = {};
+      fakeStore.pof_save_v2 = JSON.stringify({ accountName: '옛이름', nextUid: 9,
+        equipped: [{ uid: 1, part: 0, grade: 2, main: 1, subs: [{ stat: 'crit', value: 0.08 }] }, { uid: 2, part: 1, grade: 1, main: 0.5, subs: [{ stat: 'maxHp', value: 0.5 }] },
+          { uid: 3, part: 2, grade: 0, main: 0.05, subs: [] }, { uid: 4, part: 3, grade: 0, main: 0.1, subs: [] }, { uid: 5, part: 4, grade: 0, main: 0.5, subs: [] }],
+        inventory: [{ uid: 6, part: 1, grade: 2, main: 1, subs: [] }, { uid: 7, part: 1, grade: 0, main: 0, subs: [] }] });
+      function same(sv) {
+        var q = sv.data.equipped;
+        return q[0].main === 10 && q[0].subs[0].value === 0.08 && q[1].main === 3 && q[1].subs[0].value === 5 && q[2].main === 0.05 &&
+          q[3].main === 0.1 && q[4].main === 5 && sv.data.inventory[0].main === 6 && sv.data.inventory[1].main === 0;
+      }
+      var sv = reload();
+      if (!same(sv)) return false;
+      sv.save();
+      return same(reload());
+    })());
+    check('스킬: 피해 스킬은 장비 공격력을 따라 오른다 (공격력 11: 카스미 44, 비요른 +11)', (function () {
+      var c5 = new SC(POF.Balance, stages, bossesFlat, new POF.EventBus());
+      c5.setPartner(0, PL.kasumi);
+      c5.setPartner(1, PL.bjorn);
+      c5.setEquipStats({ maxHp: 0, attack: 6, crit: 0, energyEff: 0 });
+      c5.startStage(0);
+      c5.debugSkipToBoss();
+      c5.update(bcfg.introSec);
+      c5.hp = c5.maxHp = 500;
+      c5.energy[0] = c5.energyCap[0];
+      c5.useSkill(0);
+      c5.update(5);
+      var kOk = c5.hp === 456;
+      c5.energy[1] = c5.energyCap[1];
+      c5.useSkill(1);
+      c5.update(5);
+      return kOk && c5.slashBuffAdd === 11;
+    })());
+    check('해금: unlockAll이 꺼지면 이전 스테이지를 클리어해야 다음 스테이지가 열린다', (function () {
+      var sv = newSave();
+      if (!sv.isUnlocked(0, false) || sv.isUnlocked(1, false) || sv.isUnlocked(2, false)) return false;
+      sv.recordClear(0, 60);
+      return sv.isUnlocked(1, false) && !sv.isUnlocked(2, false) && sv.isUnlocked(2, true);
+    })());
     check('소환: 결과를 돌려주기 전에 Gem 차감·천장·지급이 저장소에 확정 (연출 중 종료해도 무효화 불가)', (function () {
       var sv = newSave();
       var gem0 = sv.data.gem;
@@ -1660,11 +2295,11 @@
 
     check('아티팩트: 전투 반영 - 최대 HP·공격력·치명타·에너지 효율', (function () {
       var c3 = new SC(POF.Balance, stages, bosses, new POF.EventBus(), function () { return 0.0; });
-      c3.setEquipStats({ maxHp: 1.5, attack: 0.5, crit: 0.15, energyEff: 0.5 });
+      c3.setEquipStats({ maxHp: 15, attack: 3, crit: 0.15, energyEff: 0.5 });
       c3.startStage(0);
-      var hpOk = c3.playerHp === cfg.playerMaxHp + 1.5 && c3.playerMaxHp() === cfg.playerMaxHp + 1.5;
+      var hpOk = c3.playerHp === cfg.playerMaxHp + 15 && c3.playerMaxHp() === cfg.playerMaxHp + 15;
       var dmg = c3._slashDamage(); // random 0 < 치명타 15% → 치명타
-      var dmgOk = c3.lastHitCrit && approx(dmg, (cfg.baseAttack + 0.5) * cfg.critMultiplier);
+      var dmgOk = c3.lastHitCrit && approx(dmg, (cfg.baseAttack + 3) * cfg.critMultiplier);
       var gainOk = approx(c3.energyGain(0), POF.Balance.combo.energyBase * 1.5);
       var c4 = new SC(POF.Balance, stages, bosses, new POF.EventBus(), function () { return 0.0; });
       c4.startStage(0);
@@ -1809,6 +2444,45 @@
     c.judgeStroke(pending, pending.length);
     check('모핑: 연출 중 연속 타격 시 이전 반응 먼저 처리', hitBus === 1 && c.strikeTimer > 0);
 
+    // 무리 위치 이동: 일반·중갑·암살은 N타마다 이동, 강습은 제외 (2026-12-27 사용자 결정)
+    (function () {
+      var every = POF.Balance.stage.swarmMoveEveryHits;
+      function posOf(m) { return m.posRow * 10 + m.posCol; }
+      function hitOnce(m) {
+        m.strikeNode = 5;
+        m._applyHit();
+        m._react();
+      }
+      // kind: 0 일반, 1 중갑·암살, 2 강습. 타격 6번 동안 이동한 타격 번호를 모은다
+      function movesOf(stageIndex, kind, attack) {
+        var m = newCombat(stageIndex);
+        spawnKind(m, kind);
+        m.gimmick = null;
+        m.equip.attack = attack;
+        m.hp = m.maxHp = 1000;
+        var out = [];
+        for (var h = 1; h <= 6; h++) {
+          var before = posOf(m);
+          hitOnce(m);
+          if (posOf(m) !== before) out.push(h);
+          if (m.posCol < 0 || m.posCol > m.stage.grid.cols - 3 || m.posRow < 0 || m.posRow > m.stage.grid.rows - 3) out.push('범위 밖');
+        }
+        return out.join();
+      }
+      check('무리 이동: 설정값 2타', every === 2);
+      check('무리 이동: 일반 몬스터는 2타마다 이동', movesOf(4, 0, 0) === '2,4,6');
+      check('무리 이동: 중갑·암살도 2타마다 이동', movesOf(3, 1, 0) === '2,4,6');
+      check('무리 이동: 공격력이 높아도 타격 수로 센다', movesOf(4, 0, 1.5) === '2,4,6');
+      check('무리 이동: 강습은 이동하지 않음', movesOf(4, 2, 0) === '');
+      check('무리 이동: 1스테이지는 자리가 1곳이라 고정', movesOf(0, 1, 0) === '');
+      var m2 = newCombat(4);
+      spawnKind(m2, 0);
+      m2.hp = m2.maxHp = 1000;
+      hitOnce(m2);
+      spawnKind(m2, 0);
+      check('무리 이동: 새 몬스터가 나오면 타격 수 초기화', m2.swarmHits === 0);
+    })();
+
     // 10. 보스 위치 이동
     c = bossCombat(0);
     c.judgeStroke(golemP1, 3);
@@ -1836,6 +2510,64 @@
       if (c.posRow * 4 + c.posCol === prevIdx) posOk = false;
     }
     check('이동: 6x4 그리드 이동 위치가 범위 내이며 매번 다름', posOk);
+
+    // 보스 HP: 이전 값의 1.5배, 골렘만 2배. 기준선은 66%·33% 근처 (2026-12-27 사용자 결정)
+    check('보스 HP: 100 / 120 / 180 / 270 / 375', POF.Patterns.bosses.map(function (b) { return b.maxHp; }).join() === '100,120,180,270,375');
+    check('보스 HP: 페이즈 기준선이 66%·33% 근처', POF.Patterns.bosses.every(function (b) {
+      return Math.abs(b.phases[0].hpAbove / b.maxHp - 0.66) < 0.03 && Math.abs(b.phases[1].hpAbove / b.maxHp - 0.33) < 0.03 && b.phases[2].hpAbove === 0;
+    }));
+    // 실제 HP로 끝까지: 정타만으로 그로기 2번을 거쳐 처치된다
+    POF.Patterns.bosses.forEach(function (b, bi) {
+      var gBus = new POF.EventBus();
+      var gn = 0;
+      gBus.on(POF.Events.GROGGY_START, function () { gn++; });
+      var rc = new SC(POF.Balance, stages, POF.Patterns.bosses, gBus);
+      rc.startStage(bi);
+      rc.debugSkipToBoss();
+      rc.update(bcfg.introSec);
+      for (var step = 0; step < 6000 && rc.state !== SC.STATE_CLEAR; step++) {
+        rc.playerHp = 60;
+        var tp = rc.isDual() ? (rc.dualA || rc.dualB) : rc.currentPattern();
+        if (step % 10 === 0 && tp) { rc.judgeStroke(tp, tp.length); rc.cancelHold(); }
+        rc.update(0.05);
+      }
+      check('보스 HP: ' + b.name + ' 실제 HP로 그로기 2번 후 처치', rc.state === SC.STATE_CLEAR && gn === 2);
+    });
+
+    // 아티팩트 비교: 달라지는 능력치만, 표시 순서대로
+    (function () {
+      var ed = POF.EquipmentData;
+      var worn = { uid: 1, part: 0, grade: 1, main: 5, subs: [{ stat: 'crit', value: 0.08 }] };
+      var pick = { uid: 2, part: 0, grade: 2, main: 10, subs: [{ stat: 'crit', value: 0.05 }, { stat: 'energyEff', value: 0.2 }] };
+      var df = POF.Equipment.diff(ed, worn, pick);
+      check('아티팩트 비교: 오른 것과 내린 것을 모두 계산', df.map(function (d) { return d.stat + d.delta; }).join() === 'maxHp5,crit-0.03,energyEff0.2');
+      check('아티팩트 비교: 같은 능력치면 차이 없음', POF.Equipment.diff(ed, worn, worn).length === 0);
+    })();
+
+    // 도움말: 설명이 실제 설정과 어긋나지 않는지 (스킬 키, 밸런스 값 자리)
+    (function () {
+      var inp = POF.Balance.input;
+      var keyName = { '1': 'Digit1', '2': 'Digit2', '←': 'ArrowLeft', '→': 'ArrowRight', '/': 'NumpadDivide', '*': 'NumpadMultiply' };
+      var vars = { hold: 1, miss: 1, lock: 1, feverSec: 1, feverTaps: 1, feverHeal: 1 };
+      var keysOk = true;
+      var varsOk = true;
+      var demoOk = true;
+      POF.Help.tabs.forEach(function (tab) {
+        tab.blocks.forEach(function (b) {
+          b.lines.forEach(function (l) { if (POF.HelpWindow.fill(l, vars).indexOf('{') >= 0) varsOk = false; });
+          (b.keys || []).slice(1).forEach(function (row) {
+            if (inp.skillKeyMap[keyName[row[1]]] !== 0 || inp.skillKeyMap[keyName[row[2]]] !== 1) keysOk = false;
+          });
+          (b.demos || []).forEach(function (d) {
+            if (d.monsters && d.monsters.join() !== d.path.join()) demoOk = false;
+            if (d.track && d.track.join() !== d.path.join()) demoOk = false;
+          });
+        });
+      });
+      check('도움말: 스킬 키 표가 실제 키 설정과 같음', keysOk);
+      check('도움말: 무한 전투 첫 진입용 피버 탭이 있음', POF.Help.tabs.some(function (t) { return t.id === POF.Help.feverTab; }));
+      check('도움말: 밸런스 값 자리가 모두 채워지고 예시 궤적이 목표와 같음', varsOk && demoOk);
+    })();
 
     // 11. 키보드 입력 변환
     var keyListeners = {};

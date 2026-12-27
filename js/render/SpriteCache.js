@@ -1,6 +1,7 @@
 // 몬스터 / 보스 스프라이트 로더
 // - 경로는 Balance.assets에서 조합하며, 스테이지 시작 시 1회만 문자열을 만든다 (프레임 내 결합 없음).
-// - 파일이 없거나 로드 전이면 null을 반환하고, 그리는 쪽이 임시 벡터 그림으로 대체한다.
+// - 파일이 없거나 로드 전이면 null을 반환한다. 파일이 없으면 그리는 쪽이 임시 벡터 그림으로 대체하고,
+//   불러오는 중(loading)이면 아무것도 그리지 않는다.
 //   assets/ 폴더에 규격 파일명으로 이미지를 넣으면 코드 수정 없이 교체된다.
 (function (POF) {
   'use strict';
@@ -8,38 +9,101 @@
   function SpriteCache(assetsCfg) {
     this.cfg = assetsCfg;
     this._monsters = {};  // 아이디 -> 항목
-    this._bosses = {};    // 스테이지번호 -> [페이즈별 항목]
+    this._bosses = {};    // 스테이지번호 -> { idle, joint, segment, segmentV(골렘만) }
+    this._dizzy = null;   // 그로기 헤롱거림 표시 (보스 공용)
     this._hero = null;    // 주인공 백뷰 (최초 요청 시 로드)
     this._heroCutin = null; // 주인공 기본 일러스트 (피버 컷인 크롭, 최초 요청 시 로드)
+    this._fx = null;      // 노드·기믹 효과 그림 이름 -> 줄여 둔 캔버스 (첫 스테이지에서 로드)
     this._partners = {};  // 동료 아이디 -> 컷인 일러스트 항목 (초상화·컷인 크롭용)
     this._partnerBacks = {}; // 동료 아이디 -> { left, right } 전투 백뷰 항목 (중단 플레이어 필드, 이미지가 바라보는 방향별)
   }
 
+  var pending = 0; // 아직 불러오는 중인 이미지 수
+
   function load(path) {
     var entry = { img: null, ok: false };
     if (typeof Image === 'undefined') return entry;
+    pending++;
     var img = new Image();
-    img.onload = function () { entry.ok = img.naturalWidth > 0; };
-    img.onerror = function () { entry.ok = false; };
+    img.onload = function () { pending--; entry.ok = img.naturalWidth > 0; };
+    img.onerror = function () { pending--; entry.ok = false; };
     img.src = path;
     entry.img = img;
     return entry;
   }
 
-  // 스테이지에 등장하는 몬스터 3종과 보스 페이즈 이미지를 미리 요청한다 (이미 요청한 것은 건너뜀)
+  // 불러오는 중인 이미지가 있는지. 그동안에는 임시 그림도 그리지 않는다 (임시 그림은 파일이 없을 때만)
+  SpriteCache.prototype.loading = function () {
+    return pending > 0;
+  };
+
+  // 효과 그림: 불러오면 쓸 부분만 잘라 작은 캔버스에 구워 둔다 (매 프레임 큰 그림을 줄이지 않도록)
+  function loadFx(store, name, def) {
+    store[name] = null;
+    if (typeof Image === 'undefined') return;
+    var img = new Image();
+    img.onload = function () {
+      var b = def.box;
+      var cv = document.createElement('canvas');
+      cv.width = def.bake;
+      cv.height = Math.round(def.bake * b[3] / b[2]);
+      var c = cv.getContext('2d');
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = 'high';
+      c.drawImage(img, b[0], b[1], b[2], b[3], 0, 0, cv.width, cv.height);
+      store[name] = cv;
+    };
+    img.src = def.path;
+  }
+
+  // 노드·기믹 효과 그림 (Balance.assets.fx의 이름). 아직 없으면 null (그리는 쪽이 Canvas 그림으로 대신한다)
+  SpriteCache.prototype.fx = function (name) {
+    return this._fx ? this._fx[name] : null;
+  };
+
+  // 스테이지에 등장하는 몬스터 3종과 보스·구조물 이미지를 미리 요청한다 (이미 요청한 것은 건너뜀)
   SpriteCache.prototype.preloadStage = function (stage, boss) {
     var c = this.cfg;
+    if (!this._fx) {
+      this._fx = {};
+      for (var name in c.fx) if (c.fx.hasOwnProperty(name)) loadFx(this._fx, name, c.fx[name]);
+    }
     var keys = ['normal', 'elite', 'assault'];
     for (var i = 0; i < keys.length; i++) {
       var id = stage[keys[i]].id;
       if (!this._monsters[id]) this._monsters[id] = load(c.monsterPrefix + id + c.ext);
     }
     if (!this._bosses[boss.stage]) {
-      var list = [];
-      for (var p = 0; p < boss.phases.length; p++) {
-        list.push(load(c.bossPrefix + boss.stage + '_phase_' + (p + 1) + c.ext));
+      var pre = c.bossPrefix + boss.stage;
+      var hv = !!boss.structHV; // 골렘은 가로·세로 선분이 따로 있다
+      this._bosses[boss.stage] = {
+        idle: load(pre + (boss.idleImage || '_idle') + c.ext),
+        groggy: load(pre + '_groggy' + c.ext),
+        joint: load(pre + '_struct_joint' + c.ext),
+        segment: load(pre + (hv ? '_struct_segment_h' : '_struct_segment') + c.ext),
+        segmentV: hv ? load(pre + '_struct_segment_v' + c.ext) : null,
+        struct: { joint: null, segment: null, segmentV: null } // 모두 불러오면 채운다 (bossStruct)
+      };
+      // 키메라 쌍두 공격의 뱀 구조물. bossStruct('snake')로 꺼낸다
+      if (boss.dualStruct) {
+        this._bosses.snake = {
+          joint: load(pre + '_snake_joint' + c.ext),
+          segment: load(pre + '_snake_segment' + c.ext),
+          segmentV: null,
+          struct: { joint: null, segment: null, segmentV: null }
+        };
       }
-      this._bosses[boss.stage] = list;
+      if (!this._dizzy) this._dizzy = load(c.groggyDizzy);
+    }
+  };
+
+  // 무한 전투: 모든 스테이지의 몬스터가 섞여 나오므로 전부 미리 요청한다
+  SpriteCache.prototype.preloadMonsters = function (stages) {
+    for (var i = 0; i < stages.length; i++) {
+      var ids = [stages[i].normal.id, stages[i].elite.id, stages[i].assault.id];
+      for (var k = 0; k < ids.length; k++) {
+        if (!this._monsters[ids[k]]) this._monsters[ids[k]] = load(this.cfg.monsterPrefix + ids[k] + this.cfg.ext);
+      }
     }
   };
 
@@ -86,11 +150,31 @@
     return e && e.ok ? e.img : null;
   };
 
-  SpriteCache.prototype.boss = function (stageNo, phaseIndex) {
-    var list = this._bosses[stageNo];
-    if (!list) return null;
-    var e = list[phaseIndex];
-    return e && e.ok ? e.img : null;
+  SpriteCache.prototype.bossIdle = function (stageNo) {
+    var b = this._bosses[stageNo];
+    return b && b.idle.ok ? b.idle.img : null;
+  };
+
+  // 그로기 그림. 없으면 기본 모습으로 대신한다
+  SpriteCache.prototype.bossGroggy = function (stageNo) {
+    var b = this._bosses[stageNo];
+    return b && b.groggy.ok ? b.groggy.img : this.bossIdle(stageNo);
+  };
+
+  SpriteCache.prototype.groggyDizzy = function () {
+    return this._dizzy && this._dizzy.ok ? this._dizzy.img : null;
+  };
+
+  // 구조물 조각 묶음 { joint, segment, segmentV }. 하나라도 없으면 null (임시 궤적 선으로 대체)
+  SpriteCache.prototype.bossStruct = function (stageNo) {
+    var b = this._bosses[stageNo];
+    if (!b || !b.joint.ok || !b.segment.ok || (b.segmentV && !b.segmentV.ok)) return null;
+    if (!b.struct.joint) {
+      b.struct.joint = b.joint.img;
+      b.struct.segment = b.segment.img;
+      b.struct.segmentV = b.segmentV ? b.segmentV.img : null;
+    }
+    return b.struct;
   };
 
   POF.SpriteCache = SpriteCache;

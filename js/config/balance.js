@@ -22,13 +22,12 @@
       ropeY: 88,             // 밧줄 공격 타이머
       comboY: 103,           // 콤보 (밧줄 아래 가운데)
       swarmSpriteRatio: 0.8, // 무리 소형 몬스터 크기 = 필드 칸 크기 x 비율
-      bossSpriteRatio: 3.0,  // 보스 페이즈 일러스트 크기 = 필드 칸 크기 x 비율 (3x3 칸)
+      bossSpriteRatio: 2.0,  // 보스 일러스트 크기 = 필드 칸 크기 x 비율 (2x2 칸, 기획서 4.6)
       charTop: 447,          // 캐릭터 백뷰 이미지 위쪽 (아래는 컨트롤 존 경계에서 잘림)
       heroHeight: 245,       // [조정 대상] 주인공 백뷰 이미지 높이 (가로는 이미지 비율)
       heroX: 221,            // 주인공 중심 x. 백뷰가 완전 후면이 아니라서 가운데보다 왼쪽 (사용자 시안 의도)
       playerHpY: 604,        // 플레이어 HP 막대 위쪽 (캐릭터 발치에 겹침, 숫자는 막대 안에)
       playerHpH: 12,
-      controlFrameInset: 4,  // 컨트롤 존 테두리 안쪽 여백 (잘린 캐릭터와 터치 패드 경계)
       gridSpacing: 100,      // 하단 드로잉 그리드 노드 간격
       nodeHitRadius: 36,     // 노드 터치 판정 반경
       partyPanelPad: 12,     // 컨트롤 존 좌우 동료 패널 바깥 여백 (화면 가장자리 쪽)
@@ -41,13 +40,14 @@
 
     // 아웃게임·전투 공통 UI
     ui: {
-      resumeCountdownSec: 5  // 일시정지 후 진행을 누르면 이 시간 카운트다운 뒤 전투 재개 (2026-12-13 사용자 결정)
+      countdownSec: 3,       // 스테이지 시작(한 번 더·재시도 포함)과 일시정지 후 재개 때 카운트다운 (2026-12-27 사용자 결정, 이전 5초·재개만)
+      loadWaitSec: 5         // [임시값] 카운트다운이 끝나도 몬스터 이미지를 덜 불러왔으면 이만큼까지 더 기다린다
     },
 
     // 진행·해금 (2026-12-13 사용자 결정)
     // 해금 규칙: 1스테이지는 처음부터 열림, 나머지는 이전 스테이지를 클리어하면 열림.
     progress: {
-      unlockAll: true        // [테스트] true면 모든 스테이지를 열어 둔다 (해금 규칙 미적용)
+      unlockAll: true        // [테스트] true면 모든 스테이지를 열어 둔다 (해금 규칙 미적용). 배포 빌드에서는 반드시 false (docs/handoff_code.md 배포 전 확인)
     },
 
     pattern: {
@@ -60,7 +60,7 @@
     },
 
     combat: {
-      baseAttack: 0.5,       // 기본 공격력 (하트 반 쪽)
+      baseAttack: 5,         // 기본 공격력 (피해·체력은 정수 단위, 2026-12-27 사용자 결정: 이전의 10배)
       critChance: 0,         // 기본 치명타 확률 (장비 부옵션 보너스는 전투 시작 때 더함, config/equipment.js)
       critMultiplier: 2.0,   // 치명타 시 기본 공격력 배율 (기획서 4.1, 추가 피해 버프는 배율 밖에서 더함)
       missRopeBurnSec: 0.5,  // [임시값] 오입력 시 밧줄 공격 타이머 감소 (2026-12-12 하트 1.0 차감에서 변경, 기획서 4.1 미갱신)
@@ -72,7 +72,7 @@
       strikeDashRatio: 0.45, // strikeSec 중 주인공이 끝 노드까지 날아가는 구간 비율 (나머지는 타격 폭발)
       strikeReturnSec: 0.18, // [조정 중, 2026-12-11 1.5배] 돌진 후 주인공 원위치 점멸 복귀 연출
       ropeWarnSec: 1.0,      // [임시값] 밧줄 공격 타이머 잔여 시간이 이 값 이하면 붉은 경고 (기획서 1.2)
-      playerMaxHp: 5.0,      // [임시값] 기획서 미정의. 장비 최대 HP 보너스를 더한다 (기본 장비 3부위 +1.5)
+      playerMaxHp: 50,       // [임시값] 기획서 미정의. 장비 최대 HP 보너스를 더한다 (기본 장비 왕관·랜턴 +10)
       resultDelaySec: 1.5    // [임시값] 클리어/게임오버 후 재시작 대기
     },
 
@@ -99,41 +99,63 @@
       cutinSec: 0.5,          // [조정 중] 액티브 컷인 시간 (전투 정지). 기획서 0.35초 x 약 1.5배 (2026-12-12 사용자 승인)
       dimAlpha: 0.4,          // 액티브 컷인 중 화면 어둡게
       missImmuneSec: 0.3,     // 스킬 효과 적용 후 오입력 페널티 무시 시간
-      passiveBannerSec: 1.4,  // [임시값] 패시브 발동 서브 컷인 표시 시간 (상단 몬스터 필드 구석, 전투 정지·화면 가림 없음)
-      flickMinPx: 40          // [임시값] 7번·9번 노드에서 위로 이만큼 밀어 올리면 플릭 (노드 판정 반경 바깥 기준)
+      passiveBannerSec: 1.4   // [임시값] 패시브 발동 서브 컷인 표시 시간 (상단 몬스터 필드 구석, 전투 정지·화면 가림 없음)
     },
 
     // 열정·피버 (기획서 4.5)
     // 게임 모드별 규칙. 전투(StageCombat)는 setMode로 받은 모드 설정을 따른다 (기본 stage).
     // fever: 열정·피버 사용 여부. 2026-12-13 사용자 결정: 피버는 무한 모드 전용
-    //   (스테이지 모드 보스전에서 발동하면 보스가 아무것도 못 하고 죽음). 무한 모드는 아직 미구현.
+    //   (스테이지 모드 보스전에서 발동하면 보스가 아무것도 못 하고 죽음)
+    // endless (기획서 6.6): 보스를 잡을 때마다 단계(Tier) +1, 다른 스테이지의 배경·보스로 넘어간다 (순서 무작위, 강함은 단계만 따른다)
     modes: {
       stage:   { id: 'stage', fever: false },
-      endless: { id: 'endless', fever: true }
+      endless: {
+        id: 'endless', fever: true,
+        grid: { cols: 6, rows: 4 },   // 전 스테이지 몬스터가 섞여 나오므로 항상 가장 넓은 필드
+        // 등급별 체력 = base + perTier x 강화량 (기획서 6.6). 강화량 = 단계 + tierAccel x 단계²
+        hp: {
+          normal:   { base: 10, perTier: 5 },
+          assassin: { base: 20, perTier: 8 },
+          armored:  { base: 30, perTier: 10 },
+          assault:  { base: 25, perTier: 10 },
+          boss:     { base: 100, perTier: 30 }
+        },
+        attackBase: 5,                // [임시값] 적 공격 피해 = base + perTier x 강화량 (소수점 버림)
+        attackPerTier: 3,             // [임시값]
+        // 뒤로 갈수록 가팔라지는 정도 (2026-12-27 사용자 피드백 "한 판이 너무 길다").
+        // 체력·공격력만 올리면 잘 피하는 사람의 한 판은 거의 줄지 않아 밧줄 시간도 함께 줄인다.
+        tierAccel: 0.1,               // [임시값]
+        ropeCutPerTier: 0.03,         // [임시값] 단계마다 줄어드는 밧줄 시간 비율 (그로기 밧줄 제외)
+        ropeMinRatio: 0.5,            // [임시값] 밧줄 시간 하한 (원래 시간 대비)
+        introRate: 2,                 // [임시값] 두 번째 보스부터 등장 연출 재생 속도 (기획서 3.5)
+        recordMax: 5,                 // 남기는 최고 기록 수 (Top 5, 처치 수 순)
+        bossRestSec: 1.6              // [임시값] 보스 처치 후 다음 지역으로 넘어가는 시간
+      }
     },
 
     fever: {
-      passionMax: 100,        // 열정 최대치 (도달 시 스테이지당 1회 피버)
-      passionPerDamage: 10,   // [임시값] 몬스터에게 준 피해 1.0당 열정 (1스테이지 총 HP 약 13.5 → 보스전 무렵 발동)
+      passionMax: 150,        // [임시값] 열정 최대치 (도달하면 자동으로 피버, 끝나면 0부터 다시 쌓는다)
+      passionPerDamage: 1,    // [임시값] 몬스터에게 준 피해 1당 열정 (무한 전투 첫 보스 전후로 첫 피버)
       passionEfficiency: 0,   // 열정 획득 효율 (무한 모드 전용. 장비 옵션에서는 제외, 2026-12-13 사용자 결정)
       introSec: 0.5,          // 1부 진입 연출 (전투 정지, 입력 잠금)
       tapSec: 5.0,            // [조정 중] 2부 탭 난타 시간 (기획 2.0초 → 2026-12-13 실기기 피드백 "손맛 부족"으로 5.0초)
-      boltDamage: 0.5,        // 탭 1회 피해 (주인공·동료가 번갈아 1발, 2026-12-12 사용자 결정)
+      boltAtkPct: 1.0,        // 탭 1회 피해 = 공격력 x 이 비율 (주인공·동료가 번갈아 1발. 고정 5 → 공격력 비례, 2026-12-27 사용자 결정)
       healTaps: 5,            // 2부에서 이 횟수 이상 탭하면 종료 시 회복
-      healAmount: 1.0,        // 회복량 (하트)
+      healAmount: 10,         // 회복량
+      outroSec: 0.8,          // [임시값] 종료 연출 (전투 정지, 연타하던 입력을 받지 않는다)
+      outroImmuneSec: 0.6,    // [임시값] 종료 연출 뒤 오입력 페널티를 무시하는 시간
       boltSec: 0.16,          // 투사체 비행 시간 (연출)
       heroColor: '#FFD86B',   // 주인공 투사체·컷인 색
       heroCard: { cx: 0.44, top: 0.06, faceY: 0.18 } // 주인공 컷인 크롭 (assets.heroCutin 기준 비율)
     },
 
-    // 등급별 공격 링 타이머(최대 상한) 및 공격 피해량 (기획서 6.1)
-    // attackDamage: [임시값] 스테이지 모드 미정의, 등급 구분 없이 1.0
+    // 등급별 공격 링 타이머 최대 상한 (기획서 6.1). 공격 피해는 등급이 아니라 스테이지마다 다르다 (monsters.js attackDamage)
     grades: {
-      normal:   { label: '일반', ringSec: 3.0, attackDamage: 1.0 },
-      armored:  { label: '중갑', ringSec: 3.0, attackDamage: 1.0 },
-      assassin: { label: '암살', ringSec: 2.5, attackDamage: 1.0 },
-      assault:  { label: '강습', ringSec: 3.0, attackDamage: 1.0 },
-      boss:     { label: '보스', ringSec: 3.0, attackDamage: 1.0 }
+      normal:   { label: '일반', ringSec: 3.0 },
+      armored:  { label: '중갑', ringSec: 3.0 },
+      assassin: { label: '암살', ringSec: 2.5 },
+      assault:  { label: '강습', ringSec: 3.0 },
+      boss:     { label: '보스', ringSec: 3.0 }
     },
 
     stage: {
@@ -142,6 +164,9 @@
       openingNormal: 3,      // [임시값] 첫 N웨이브는 일반 몬스터 고정 (waveMix.normal에서 차감, 나머지만 무작위 섞기)
       spawnDelaySec: 0.45,   // [임시값] 처치 후 다음 몬스터 등장까지 대기 (2026-12-11 1.5배)
       moveSec: 0.15,         // 보스 위치 이동(미끄러짐) 트랜지션 (기획서 4.3은 0.10, 2026-12-11 1.5배 시험)
+      // 무리 위치 이동 (2026-12-27 사용자 결정): 살아남은 무리가 이 횟수만큼 맞을 때마다 3x3 구역이 다른 자리로 옮겨 간다.
+      // 피해량이 아니라 타격 수로 센다. 강습(assault)은 2타마다 보스 기믹을 쓰므로 제외. 0이면 이동 없음
+      swarmMoveEveryHits: 2,
       // 무리 대형 이동 연출 (기획서 4.3 Formation Shift) [조정 대상] 시간 값은 2026-12-11 1.5배 적용
       formation: {
         shiftSec: 0.42,      // 몬스터 1마리의 포물선 이동 시간
@@ -224,9 +249,53 @@
       introShakePx: 4,       // [임시값] 경보 구간 미세 화면 진동 폭
       introZoom: 1.6,        // [임시값] 등장 시작 시 보스 확대 배율
       phaseShiftSec: 0.75,   // 페이즈 전환 연출 (섬광 + PHASE N)
+      // 그로기 (기획서 4.6): HP가 페이즈 기준선에 닿으면 보스 본체가 드러난다. 약점 4노드를 순서 없이 한 번 이으면 끝난다.
+      groggy: {
+        scatterSec: 0.4,     // [임시값] 구조물이 흩어지는 시간
+        appearSec: 0.4,      // [임시값] 보스가 새 위치에서 선명해지는 시간
+        ropeSec: 5.0,        // [임시값] 그로기 전용 밧줄. 다 타면 적 공격 없이 다음 페이즈로 넘어간다
+        hpRatio: 0.15,       // 피해 = 최대 HP x 이 값 (치명타면 x critMultiplier). 일반 정타가 더 크면 정타 피해 (2026-12-27 사용자 결정)
+        critMultiplier: 1.5
+      },
       // 형태 변환 기믹 (기획서 6.3). 예고 중에는 몬스터 필드를 가리고 입력 잠금·타이머 정지, 예고가 끝나는 순간 궤적이 바뀐다.
       gimmickWarnSec: 1.2,   // [조정 중] 발동 예고 모션 (기획서 약 0.5초, 2026-12-12 플레이 피드백 "너무 짧음"으로 1.2초 시험)
-      gimmickFlipSec: 0.2,   // [임시값] 좌우 반전 시 보스 이미지가 뒤집히는 연출 시간
+      gimmickFlipSec: 0.2,   // [임시값] 좌우 반전 시 구조물이 뒤집히는 연출 시간
+      // 보스 모습과 궤적 구조물 (js/render/BossView.js, 기획서 4.6) [임시값]
+      view: {
+        ghost: {
+          speed: 70,         // 튕겨 다니는 속도 (px/초)
+          speedXRatio: 1.25, // 가로가 세로보다 빠른 정도 (늘 같은 대각선만 오가지 않게)
+          alpha: 0.7,
+          blurPx: 64,        // 흐림 정도: 이 크기로 줄였다 키운다 (작을수록 흐리다)
+          desaturate: 0.55,  // 채도를 낮추는 정도 0~1
+          fadeSec: 0.2       // 발톱 방어 때 숨기고 다시 나타나는 시간
+        },
+        struct: {
+          buildZoom: 1.8,    // 조립될 때 매듭이 이 배율에서 줄어들며 자리 잡는다
+          glowWidth: 0.55,   // 발광 폭 (칸 크기 비율)
+          glowAlpha: [0.12, 0.3, 0.5] // 페이즈별 발광 세기
+        },
+        // 그로기 표시: 머리 위 헤롱거림(가로 폭은 칸 크기 비율)과 약점 표시 [임시값]
+        groggy: {
+          dizzyWidth: 0.95,
+          dizzySquash: 0.42,  // 세로로 눌러 머리 위 고리처럼 보이게 하는 비율
+          swayRad: 0.07,      // 좌우로 기우는 정도
+          markerSize: 0.27,   // 약점 고리 반지름 (칸 크기 비율)
+          markerAlpha: 0.85,  // 약점 고리 투명도 (보스 그림이 보이게)
+          textSec: 1.0        // GROGGY! 글자가 떠 있는 시간
+        },
+        // back: 가는 구조물(거미줄)이 안개에 묻히지 않게 뒤에 까는 어두운 받침의 진하기
+        // joint·scale: 칸 크기 대비 이미지 배율 (비율 유지) / from·to: 1024px 이미지에서 선분이 그려진 구간 / head: 그로기 그림에서 머리 위 위치 (0~1)
+        stages: {
+          1: { joint: 1.0, segment: { scale: 0.72, from: 357, to: 657 }, vertical: { scale: 1.0, from: 385, to: 636 }, glow: '#B98CFF', head: { x: 0.51, y: 0.09 } },
+          2: { joint: 0.85, segment: { scale: 1.6, from: 452, to: 576 }, glow: '#FFE27A', head: { x: 0.33, y: 0.12 } },
+          3: { joint: 0.95, segment: { scale: 0.7, from: 338, to: 685 }, back: 0.6, glow: '#B6FF6A', head: { x: 0.49, y: 0.07 } },
+          4: { joint: 0.77, segment: { scale: 1.2, from: 430, to: 594 }, glow: '#FFB04A', head: { x: 0.33, y: 0.41 } },
+          // 키메라 쌍두 공격의 두 번째 구조물 (뱀)
+          snake: { joint: 0.8, segment: { scale: 0.9, from: 406, to: 618 }, glow: '#5CFF8A' },
+          5: { joint: 0.79, segment: { scale: 1.2, from: 426, to: 597 }, glow: '#A07BFF', head: { x: 0.57, y: 0.08 } }
+        }
+      },
       // 마도서 은폐 (5스테이지 오버로드 / 보이드 버그 예습): 3x3의 가로줄 또는 세로줄 하나를 통째로 가린다
       conceal: {
         pageInSec: 0.2,        // [임시값] 마도서 페이지(무리는 공허 안개)가 덮이는 연출 시간
@@ -241,10 +310,27 @@
         sec: 0.3,              // [임시값] 도약 이동 시간 (미끄러짐 moveSec 대신)
         height: 0.8            // [임시값] 도약 높이 (필드 칸 크기 비율)
       },
+      // 쌍두 공격 (4스테이지 키메라): 측면 강습처럼 사라진 뒤 두 궤적이 동시에 온다. 이탈·진입 시간은 sideAssault와 같다.
+      // pairs: 3노드 궤적 2개씩. 같은 선분을 함께 쓰지 않아야 겹쳐도 구분된다.
+      dualAssault: {
+        ringSec: 3.0,          // [임시값] 두 궤적이 함께 쓰는 밧줄
+        burstSec: 0.35,        // [임시값] 막은 궤적이 흩어지는 시간
+        pairs: [
+          [[7, 5, 3], [1, 5, 9]],
+          [[8, 5, 2], [4, 5, 6]],
+          [[7, 5, 3], [8, 5, 2]],
+          [[1, 5, 9], [4, 5, 6]],
+          [[1, 5, 9], [8, 5, 2]],
+          [[7, 5, 3], [4, 5, 6]],
+          [[7, 5, 9], [1, 5, 3]],
+          [[7, 5, 1], [9, 5, 3]]
+        ]
+      },
       // 측면 강습 + 발톱 방어 (2스테이지 와이번 / 그리폰 예습, 2026-12-12 사용자 확정 A안)
       sideAssault: {
         exitSec: 0.5,          // [임시값] 보스 화면 밖 이탈
         enterSec: 0.5,         // [임시값] 보스 반대쪽 진입
+        diveSec: 0.35,         // [임시값] 급강하 보스(와이번)가 대각선을 가로지르며 발톱 자국을 긋는 시간 (enterSec 안)
         guardRingSec: 1.5,     // [임시값] 보스 발톱 방어 밧줄 (짧은 속공)
         swarmGuardRingSec: 2.0, // [임시값] 무리(강습 예습) 발톱 방어 밧줄
         blockFxSec: 0.4,       // [임시값] 방어 성공 연출
@@ -271,22 +357,132 @@
         letter: ['', 'Z', 'X', 'C', 'A', 'S', 'D', 'Q', 'W', 'E']
       },
       keyLabelStorageKey: 'pof.keyLabelMode', // 마지막에 쓴 키 표시 방식 저장 키 (localStorage)
-      // 동료 스킬 (기획서 4.4): 슬롯별 플릭 시작 노드 (1번 동료 7번, 2번 동료 9번) 및 스킬 키 -> 동료 슬롯 (0: 1번, 1: 2번)
+      // 동료 스킬 (기획서 4.4): 터치는 좌우 동료 패널 누르기 (main.js), 키보드는 스킬 키 -> 동료 슬롯 (0: 1번, 1: 2번)
       // NumLock은 OS·브라우저에 따라 동작하지 않을 수 있어 숫자패드 / 병행, 텐키리스용 숫자열 1/2
       // 한 손 노드 + 다른 손 스킬 (2026-12-12 사용자 요청): 숫자패드 노드 + 숫자열 1/2, QWE/ASD/ZXC 노드 + 화살표 좌/우
-      skillNodes: [7, 9],
       skillKeyMap: { NumLock: 0, NumpadDivide: 0, NumpadMultiply: 1, Digit1: 0, Digit2: 1, ArrowLeft: 0, ArrowRight: 1 }
     },
 
     // 스프라이트 경로 (파일이 없으면 임시 벡터 그림으로 대체되며, 파일을 넣으면 코드 수정 없이 교체된다)
     assets: {
       monsterPrefix: 'assets/monsters/monster_', // + 아이디 + .png
-      bossPrefix: 'assets/bosses/boss_',         // + 스테이지번호 + _phase_ + 페이즈(1~3) + .png
+      bossPrefix: 'assets/bosses/boss_',
+      groggyDizzy: 'assets/bosses/fx_groggy_dizzy.png', // 그로기 헤롱거림 표시 (보스 공용)         // + 스테이지번호 + _idle / _struct_joint / _struct_segment(골렘은 _h, _v) + .png
       hero: 'assets/characters/fairy/fairy_battle_back.png', // 주인공 전투 백뷰 (기획서 1.3)
       heroCutin: 'assets/characters/fairy/fairy_base.png',   // 주인공 기본 일러스트 (피버 컷인 얼굴 크롭)
       partnerCutinPrefix: 'assets/characters/partners/cutin_', // + 동료 아이디 + .png (초상화·컷인은 얼굴 영역 크롭)
       partnerBackPrefix: 'assets/characters/partners/battle_back_', // + 동료 아이디 + _left/_right + .png (중단 필드 동료 백뷰, 이미지가 바라보는 방향)
-      ext: '.png'
+      ext: '.png',
+      // 노드·기믹 효과 그림. box: 이미지에서 쓸 부분 [x, y, 폭, 높이], bake: 미리 줄여 둘 폭 (px)
+      fx: {
+        runeNode:   { path: 'assets/ui/ui_rune_node.png', box: [0, 0, 1024, 1024], bake: 192 },
+        weakNode:   { path: 'assets/ui/ui_weak_node.png', box: [100, 100, 824, 824], bake: 192 },
+        page:       { path: 'assets/bosses/boss_5_page.png', box: [65, 190, 1253, 380], bake: 900 },
+        grimoire:   { path: 'assets/bosses/boss_5_grimoire.png', box: [31, 83, 984, 780], bake: 480 },
+        rift:       { path: 'assets/bosses/boss_5_rift.png', box: [33, 139, 1310, 489], bake: 1100 },
+        claw:       { path: 'assets/bosses/boss_2_claw.png', box: [40, 120, 1296, 528], bake: 1100 },
+        turn:       { path: 'assets/bosses/fx_gimmick_turn.png', box: [0, 0, 1024, 1024], bake: 420 },
+        mist:       { path: 'assets/bosses/fx_void_mist.png', box: [28, 76, 1325, 602], bake: 900 },
+        guardBlock: { path: 'assets/bosses/fx_guard_block.png', box: [0, 0, 1024, 1024], bake: 512 },
+        portal:     { path: 'assets/bosses/fx_void_portal.png', box: [80, 80, 864, 864], bake: 640 }
+      }
+    },
+
+    // 기믹 효과 그림의 크기 (칸 크기 비율) [임시값]
+    fxView: {
+      runeField: 0.46,       // 위쪽 3x3 노드 고리 지름
+      runeInput: 58,         // 아래쪽 입력 노드 고리 지름 (px)
+      runeAlpha: 0.85,
+      clawLength: 1.35,      // 방어 대각선 길이 대비 자국 길이
+      clawSquash: 0.34,      // 세 줄을 모으는 정도. 막아야 할 대각선 노드 3개만 지나가게 한다
+      clawTilt: 0.164,       // 그림 속 발톱 자국이 기운 각도 (라디안). 대각선에 맞게 되돌린다
+      riftLength: 1.4,
+      riftSquash: 0.42,      // 균열 두께 배율
+      coverPad: 0.08,        // 은폐 페이지가 줄 바깥으로 나가는 폭 (칸 크기 비율)
+      mistPad: 0.24,         // 안개는 가장자리가 울퉁불퉁해 더 넓게 덮는다
+      markAlpha: 0.42,       // 은폐 예고에서 비쳐 보이는 정도 (깜빡임 최대)
+      turnSize: 150,         // 패턴 변경 예고 바퀴 지름 (px)
+      grimoireWidth: 190,    // 오버로드 예고 마도서 폭 (px). 바퀴는 책 한가운데에 작게 뜬다
+      grimoireTurn: 84
+    },
+
+    // 전투 배경 (js/render/BattleBackground.js, 기획서 3.4). 색은 [R, G, B]. 수치는 모두 [임시값], 실기기에서 조정한다.
+    // 거리 단위 z: 1 = 화면 맨 아래, 커질수록 지평선에 가깝다
+    battleBg: {
+      regionFadeSec: 1.2,       // [임시값] 무한 전투에서 지역이 바뀔 때 어두워졌다 밝아지는 시간
+      assets: {
+        stagePrefix: 'assets/backgrounds/bg_stage_', // + 번호 + _sky.png / _ground.png
+        skySuffix: '_sky.png',
+        groundSuffix: '_ground.png',
+        propPrefix: 'assets/backgrounds/bg_prop_',   // + 번호 + _ + 이름 + .png
+        ext: '.png'
+      },
+      horizonRatio: 0.20,    // 화면 지평선 높이 (위에서)
+      speed: 0.5,            // 기본 전진 속도 (z/초)
+      feverRate: 3.0,        // 피버 중 배속 (기획서 3.4)
+      rateEase: 6,           // 배속이 바뀌는 빠르기 (클수록 즉시)
+      ground: {
+        stripPx: 2,          // 바닥 띠 높이. 느린 기기에서는 3~4로 올리면 가벼워진다
+        tileWidth: 700,      // 화면 맨 아래에서 바닥 이미지 1장의 가로 폭
+        depthTiles: 0.7,     // z 1만큼의 거리에 들어가는 바닥 이미지 장수 (클수록 납작해 보인다)
+        maxRepeat: 24        // 먼 쪽 가로 반복 수 상한
+      },
+      fog: { upPx: 70, downPx: 170, alpha: 0.95 }, // 하늘·바닥 경계를 덮는 안개 (지평선 위/아래 폭)
+      prop: {
+        poolSize: 40,
+        height: 900,         // 화면 맨 아래 거리에서의 이미지 높이
+        footRatio: 0.94,     // 이미지 안에서 바닥에 닿는 높이
+        laneInner: 500,      // 화면 맨 아래 거리에서 가운데와 장식 안쪽 끝 사이의 최소 간격 (몬스터 쪽으로 이보다 들어오지 않는다)
+        laneSpread: 1000,    // 바깥쪽으로 흩어지는 폭
+        lanePower: 1.6,      // 클수록 길 가까이에 많이 놓인다 (1이면 고르게)
+        scaleMin: 0.6,       // 장식마다 다른 크기
+        scaleMax: 1.1,
+        gapMin: 0.1,         // 장식 사이 간격 (z). 작으면 뭉쳐서, 크면 띄엄띄엄 나온다
+        gapMax: 0.85,
+        alternateProb: 0.6,  // 직전 장식의 반대쪽에 놓을 확률
+        farZ: 9,             // 나타나는 거리
+        solidZ: 4.5,         // 완전히 선명해지는 거리
+        nearZ: 0.6           // 화면 밖으로 사라지는 거리
+      },
+      // 가독성 막 (화면 전체 그라데이션 1장). 몬스터 필드의 밝은 안개막 농도는 스테이지별 haze
+      veil: {
+        dark: [8, 8, 22],
+        infoRatio: 0.12,     // 위쪽 정보 줄(이름·HP·시간) 끝
+        infoAlpha: 0.5,
+        midAlpha: 0.3,
+        botAlpha: 0.72,
+        blendRatio: 0.08     // 구역 경계 전환 구간
+      },
+      mote: {
+        count: 16,
+        feverCount: 48,
+        speedRatio: 2,       // 배경 속도 대비
+        spreadX: 900,
+        spreadUp: 500,
+        spreadDown: 900,
+        farZ: 7,
+        nearZ: 0.7,
+        size: 14,
+        maxSize: 16,
+        alpha: 0.55,
+        streakZ: 0.12,       // 속도선 길이 (z)
+        streakAlpha: 0.1,
+        feverStreakAlpha: 0.4
+      },
+      // sky.horizon: 이미지 속 지평선 높이, zoom: 화면 너비 대비 확대, focusX: 좌우로 자르는 위치 (0 왼쪽 ~ 1 오른쪽)
+      // skyColor·groundColor: 이미지가 없을 때 쓰는 색, propLift: 떠 있는 장식을 바닥에서 띄우는 높이
+      stages: {
+        1: { props: ['arch', 'oak', 'pillar'], sky: { horizon: 0.35, zoom: 1.9, focusX: 0.5 }, haze: 0.25, propLift: 0,
+          fogColor: [244, 230, 190], skyColor: [150, 185, 205], groundColor: [70, 80, 55], moteColor: [255, 236, 170] },
+        2: { props: ['crag', 'deadtree', 'tower'], sky: { horizon: 0.93, zoom: 1.0, focusX: 0.5 }, haze: 0.45, propLift: 160,
+          fogColor: [200, 212, 226], skyColor: [60, 72, 96], groundColor: [40, 50, 70], moteColor: [190, 220, 255] },
+        3: { props: ['cypress', 'stump', 'toadstool'], sky: { horizon: 0.93, zoom: 1.0, focusX: 0.5 }, haze: 0.3, propLift: 0,
+          fogColor: [196, 232, 204], skyColor: [130, 190, 165], groundColor: [36, 56, 36], moteColor: [190, 255, 190] },
+        4: { props: ['boiler', 'retort', 'shelf'], sky: { horizon: 0.93, zoom: 1.0, focusX: 0.5 }, haze: 0.4, propLift: 0,
+          fogColor: [240, 202, 142], skyColor: [90, 58, 32], groundColor: [80, 62, 44], moteColor: [255, 196, 110] },
+        5: { props: ['arch', 'banner', 'pillar'], sky: { horizon: 0.93, zoom: 1.3, focusX: 0.75 }, haze: 0.4, propLift: 0,
+          fogColor: [246, 206, 190], skyColor: [130, 100, 150], groundColor: [44, 56, 110], moteColor: [255, 206, 170] }
+      }
     },
 
     // 메뉴 UI 부품 이미지 (기획서 3.6). 불러온 부품만 적용되고, 없는 부품은 css/style.css의 기존 모양을 그대로 쓴다
@@ -316,6 +512,7 @@
         panel_result:        { slice: 106, width: 26 }
       },
       stageSkyPrefix: 'assets/backgrounds/bg_stage_', // 스테이지 카드 안 그림: + 번호 + _sky.png
+      stageSkyY: { 3: '100%' }, // 카드에 보이는 그림의 세로 위치 (없으면 css의 40%). 3스테이지는 숲이 그림 맨 아래에 있다
       summonBanner: ['roxana', 'kasumi', 'camilla', 'ada'] // 소환 배너에 세우는 동료 (컷인 일러스트)
     },
 

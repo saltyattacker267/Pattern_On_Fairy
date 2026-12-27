@@ -120,5 +120,23 @@
     return cfg.dailyBonusGem;
   };
 
+  // 받을 수 있는 보상이 하나라도 있는지 (알림 점)
+  Quests.anyClaimable = function (q, cfg) {
+    var i;
+    for (i = 0; i < cfg.daily.length; i++) if (Quests.canClaim(q.daily, cfg.daily[i])) return true;
+    for (i = 0; i < cfg.weekly.length; i++) if (Quests.canClaim(q.weekly, cfg.weekly[i])) return true;
+    return Quests.canClaimBonus(q, cfg);
+  };
+
+  // 모두 받기: 일일 → 일일 보너스 → 주간 순서로 한 번씩 (보너스로 채워지는 주간 퀘스트까지 받는다). 받은 Gem 합계
+  Quests.claimAll = function (q, cfg, loop) {
+    var gem = 0;
+    var i;
+    for (i = 0; i < cfg.daily.length; i++) gem += Quests.claim(q, cfg, 'daily', cfg.daily[i].id, loop);
+    gem += Quests.claimBonus(q, cfg, loop);
+    for (i = 0; i < cfg.weekly.length; i++) gem += Quests.claim(q, cfg, 'weekly', cfg.weekly[i].id, loop);
+    return gem;
+  };
+
   POF.Quests = Quests;
 })(window.POF = window.POF || {});

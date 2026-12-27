@@ -8,6 +8,7 @@
   'use strict';
 
   var KEY = 'pof_save_v2'; // v2 (2026-12-13): 주인공 장비 → 계정 아티팩트로 장착 데이터 구조 변경
+  var STAT_UNIT = 10; // 피해·체력 단위. 예전 저장(하트 0.5 단위)의 아티팩트는 불러올 때 한 번 바꾼다 (2026-12-27)
   var DEFAULT_NAME = '요정 기사';
   var NAME_MAX = 12;
 
@@ -25,6 +26,19 @@
 
   SaveData.NAME_MAX = NAME_MAX;
 
+  // 중복 획득 1회: 영혼석 +1. 최대 돌파까지 필요한 만큼 이미 있으면 Gem 환급. 반환: 환급 Gem (영혼석이면 0)
+  function addDupe(data, id) {
+    var bc = POF.Partners.breakthrough;
+    var have = (data.breaks[id] || 0) * bc.cost + (data.stones[id] || 0);
+    if (have < bc.max * bc.cost) {
+      data.stones[id] = (data.stones[id] || 0) + 1;
+      return 0;
+    }
+    var gem = POF.Breakthrough.refundGem(id);
+    data.gem += gem;
+    return gem;
+  }
+
   SaveData.prototype._defaults = function () {
     var party = [];
     for (var i = 0; i < this.partySlots; i++) party.push(this._defaultParty[i] || null);
@@ -33,18 +47,24 @@
     for (var p = 0; p < this.equipCfg.parts.length; p++) equipped.push(POF.Equipment.createBase(this.equipCfg, p, p + 1));
     return {
       accountName: DEFAULT_NAME,
+      named: false,  // 처음 이름을 정했는지 (아니면 첫 화면에서 묻는다)
+      feverHelpSeen: false, // 무한 전투 첫 진입 때 피버 도움말을 봤는지
       party: party,
       cleared: {},   // 스테이지 인덱스 -> true
       best: {},      // 스테이지 인덱스 -> 최고 클리어 시간 (초)
+      endlessTop: [], // 무한 전투 처치 수 상위 기록 [{ kills, grades, timeSec, name, party, date }]
       owned: this._ownedDefault.slice(),
+      newPartners: [], // 새로 얻고 아직 캐릭터 화면에서 보지 않은 동료 (알림 점). 아티팩트는 item.isNew
       equipped: equipped,
       inventory: [],
+      statUnit: STAT_UNIT,
       nextUid: equipped.length + 1,
       gem: this.outCfg.gem.start,
       stamina: { value: this.outCfg.stamina.start, lastTs: this.now() },
       quests: POF.Quests.create(),
       pity: 0,       // 마지막 5성 페어리 이후 소환 횟수 (천장)
-      dupes: {}      // 동료 아이디 -> 중복 획득 횟수 (돌파 구현 전까지 기록만)
+      stones: {},    // 동료 아이디 -> 영혼석 (중복 획득 1회 = 1개)
+      breaks: {}     // 동료 아이디 -> 돌파 단계 (없으면 0)
     };
   };
 
@@ -55,24 +75,55 @@
       if (raw) {
         var saved = JSON.parse(raw);
         if (typeof saved.accountName === 'string' && saved.accountName.length > 0) d.accountName = saved.accountName;
+        // 이 항목이 생기기 전 저장은 기본 이름이 아니면 이미 정한 것으로 본다
+        d.named = saved.named === true || d.accountName !== DEFAULT_NAME;
+        d.feverHelpSeen = saved.feverHelpSeen === true;
         if (saved.party && saved.party.length) {
           for (var i = 0; i < this.partySlots; i++) d.party[i] = saved.party[i] || null;
         }
         if (saved.cleared) d.cleared = saved.cleared;
         if (saved.best) d.best = saved.best;
+        if (Array.isArray(saved.endlessTop)) d.endlessTop = saved.endlessTop;
         if (saved.owned && saved.owned.length) d.owned = saved.owned;
+        if (saved.newPartners) d.newPartners = saved.newPartners;
         if (saved.equipped && saved.equipped.length === d.equipped.length) d.equipped = saved.equipped;
         if (saved.inventory) d.inventory = saved.inventory;
+        if (saved.statUnit !== STAT_UNIT) {
+          if (saved.equipped && d.equipped === saved.equipped) this._convertUnits(d.equipped);
+          this._convertUnits(d.inventory);
+        }
         if (typeof saved.nextUid === 'number') d.nextUid = saved.nextUid;
         if (typeof saved.gem === 'number') d.gem = saved.gem;
         if (saved.stamina && typeof saved.stamina.value === 'number') d.stamina = saved.stamina;
         if (saved.quests && saved.quests.daily && saved.quests.weekly) d.quests = saved.quests;
         if (typeof saved.pity === 'number') d.pity = saved.pity;
-        if (saved.dupes) d.dupes = saved.dupes;
+        if (saved.stones) d.stones = saved.stones;
+        if (saved.breaks) d.breaks = saved.breaks;
+        // 돌파가 생기기 전 저장: 중복 획득 횟수를 같은 수의 영혼석으로 옮긴다 (넘치면 Gem 환급)
+        if (saved.dupes) {
+          for (var id in saved.dupes) {
+            for (var n = 0; n < saved.dupes[id]; n++) addDupe(d, id);
+          }
+        }
       }
     } catch (e) { /* 손상되었거나 저장소 사용 불가: 기본값 */ }
     this.data = d;
     this._sortInventory();
+  };
+
+  // 예전 단위 아티팩트 변환: 최대 HP는 10배, 공격력은 그 등급의 새 최고값 (의장검은 10배보다 낮게 조정했다)
+  SaveData.prototype._convertUnits = function (items) {
+    var cfg = this.equipCfg;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it) continue;
+      var stat = cfg.parts[it.part].main;
+      if (stat === 'maxHp') it.main = Math.round(it.main * STAT_UNIT);
+      else if (stat === 'attack') it.main = cfg.grades[it.grade].main.attack[1];
+      for (var s = 0; s < it.subs.length; s++) {
+        if (it.subs[s].stat === 'maxHp') it.subs[s].value = Math.round(it.subs[s].value * STAT_UNIT);
+      }
+    }
   };
 
   SaveData.prototype.save = function () {
@@ -92,8 +143,14 @@
     if (n.length === 0) n = DEFAULT_NAME;
     if (n.length > NAME_MAX) n = n.substring(0, NAME_MAX);
     this.data.accountName = n;
+    this.data.named = true;
     this.save();
     return n;
+  };
+
+  SaveData.prototype.markFeverHelpSeen = function () {
+    this.data.feverHelpSeen = true;
+    this.save();
   };
 
   SaveData.prototype.setParty = function (slot, id) {
@@ -115,6 +172,27 @@
   };
 
   // 클리어 기록. 최고 기록을 갱신했으면 true
+  // 무한 전투 최고 처치 수 (기록이 없으면 0)
+  SaveData.prototype.endlessBest = function () {
+    return this.data.endlessTop.length > 0 ? this.data.endlessTop[0].kills : 0;
+  };
+
+  // 무한 전투 기록 저장: 처치 수가 많은 순으로 max개만 남긴다. 같은 처치 수는 버틴 시간이 짧은(더 빨리 잡은) 기록이 위.
+  // 반환: 순위 (1부터, 순위에 들지 못했거나 처치가 없으면 0)
+  SaveData.prototype.recordEndless = function (kills, grades, timeSec, max) {
+    if (kills <= 0) return 0;
+    var top = this.data.endlessTop;
+    var pos = 0;
+    while (pos < top.length && (top[pos].kills > kills || (top[pos].kills === kills && top[pos].timeSec <= timeSec))) pos++;
+    if (pos >= max) return 0;
+    var g = {};
+    for (var k in grades) g[k] = grades[k];
+    top.splice(pos, 0, { kills: kills, grades: g, timeSec: timeSec, name: this.data.accountName, party: this.data.party.slice(), date: this.now() });
+    if (top.length > max) top.length = max;
+    this.save();
+    return pos + 1;
+  };
+
   SaveData.prototype.recordClear = function (stageIndex, timeSec) {
     this.data.cleared[stageIndex] = true;
     var prev = this.bestTime(stageIndex);
@@ -145,6 +223,7 @@
   // 획득 장비를 인벤토리에 넣는다. 가득 차 있으면 false
   SaveData.prototype.addItem = function (item) {
     if (this.inventoryFull()) return false;
+    item.isNew = true;
     this.data.inventory.push(item);
     this._sortInventory();
     this.save();
@@ -156,6 +235,7 @@
     var inv = this.data.inventory;
     var item = inv[invIndex];
     if (!item) return;
+    delete item.isNew;
     inv[invIndex] = this.data.equipped[item.part];
     this.data.equipped[item.part] = item;
     this._sortInventory();
@@ -266,6 +346,91 @@
     return gem;
   };
 
+  // 받을 수 있는 퀘스트 보상을 모두 받는다. 받은 Gem 합계
+  SaveData.prototype.claimAllQuests = function () {
+    var gem = POF.Quests.claimAll(this.data.quests, this.outCfg.quests, this._questLoop());
+    this.data.gem += gem;
+    this.save();
+    return gem;
+  };
+
+  SaveData.prototype.hasQuestReward = function () {
+    return POF.Quests.anyClaimable(this.data.quests, this.outCfg.quests);
+  };
+
+  // ----- 동료 돌파 (기획서 2.4) -----
+  SaveData.prototype.breakLevel = function (id) {
+    return this.data.breaks[id] || 0;
+  };
+
+  SaveData.prototype.stoneCount = function (id) {
+    return this.data.stones[id] || 0;
+  };
+
+  // 보유 + 스킬이 구현된 동료 + 최대 돌파 전 + 영혼석 충분
+  SaveData.prototype.canBreak = function (id) {
+    var bc = POF.Partners.breakthrough;
+    return this.isOwned(id) && !!POF.Partners.list[id] && this.breakLevel(id) < bc.max && this.stoneCount(id) >= bc.cost;
+  };
+
+  SaveData.prototype.hasBreakable = function () {
+    for (var i = 0; i < this.data.owned.length; i++) if (this.canBreak(this.data.owned[i])) return true;
+    return false;
+  };
+
+  // 돌파 1회. 영혼석 차감과 단계 상승을 먼저 저장하고, 연출은 화면이 나중에 보여 준다
+  SaveData.prototype.breakThrough = function (id) {
+    if (!this.canBreak(id)) return false;
+    this.data.stones[id] -= POF.Partners.breakthrough.cost;
+    this.data.breaks[id] = this.breakLevel(id) + 1;
+    this.save();
+    return true;
+  };
+
+  // 테스트 빌드: 보유 동료 전원에게 영혼석 1개씩 (최대 돌파분까지만)
+  SaveData.prototype.grantTestStones = function () {
+    var bc = POF.Partners.breakthrough;
+    for (var i = 0; i < this.data.owned.length; i++) {
+      var id = this.data.owned[i];
+      if (this.breakLevel(id) * bc.cost + this.stoneCount(id) < bc.max * bc.cost) addDupe(this.data, id);
+    }
+    this.save();
+  };
+
+  // ----- 새로 얻은 것 알림 -----
+  SaveData.prototype.hasNewItem = function () {
+    for (var i = 0; i < this.data.inventory.length; i++) if (this.data.inventory[i].isNew) return true;
+    return false;
+  };
+
+  SaveData.prototype.isNewPartner = function (id) {
+    return this.data.newPartners.indexOf(id) >= 0;
+  };
+
+  SaveData.prototype.seeItem = function (item) {
+    if (!item.isNew) return;
+    delete item.isNew;
+    this.save();
+  };
+
+  SaveData.prototype.seePartner = function (id) {
+    var i = this.data.newPartners.indexOf(id);
+    if (i < 0) return;
+    this.data.newPartners.splice(i, 1);
+    this.save();
+  };
+
+  // 화면을 나갈 때 남은 알림을 모두 지운다
+  SaveData.prototype.seeAllItems = function () {
+    for (var i = 0; i < this.data.inventory.length; i++) delete this.data.inventory[i].isNew;
+    this.save();
+  };
+
+  SaveData.prototype.seeAllPartners = function () {
+    this.data.newPartners = [];
+    this.save();
+  };
+
   // 테스트 빌드: 일일·주간 퀘스트 즉시 초기화
   SaveData.prototype.resetQuests = function () {
     POF.Quests.resetDaily(this.data.quests, this.outCfg.quests);
@@ -297,13 +462,15 @@
     for (var i = 0; i < results.length; i++) {
       var r = results[i];
       if (r.kind === 'artifact') {
+        r.item.isNew = true;
         this.data.inventory.push(r.item);
       } else if (this.isOwned(r.id)) {
         r.dupe = true;
-        this.data.dupes[r.id] = (this.data.dupes[r.id] || 0) + 1;
+        r.refund = addDupe(this.data, r.id);
       } else {
         r.isNew = true;
         this.data.owned.push(r.id);
+        this.data.newPartners.push(r.id);
       }
     }
     this._sortInventory();

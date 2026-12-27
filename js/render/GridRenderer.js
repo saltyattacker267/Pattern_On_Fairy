@@ -16,6 +16,8 @@
     this.path = path;
     this.drag = drag; // { active, x, y }
     this.combat = combat;
+    this.sprites = null;  // SpriteCache (룬 고리 그림, main.js가 넣는다)
+    this.ringSize = 0;    // 룬 고리 지름 (px)
     this.keyLabels = null;
     this.showKeyLabels = false;
   }
@@ -64,13 +66,19 @@
     ctx.globalAlpha = 1;
     ctx.shadowBlur = 0;
 
-    // 하단 노드
+    // 하단 노드 (고리 그림이 있으면 바깥 원 대신 쓴다)
+    var ringImg = this.sprites ? this.sprites.fx('runeNode') : null;
+    var rs = this.ringSize;
     for (var n = 1; n <= 9; n++) {
       var visited = path.isVisited(n);
       ctx.fillStyle = visited ? PATH_COLOR : 'rgba(255,255,255,0.25)';
       ctx.beginPath();
       ctx.arc(g.x[n], g.y[n], visited ? 18 : 12, 0, Math.PI * 2);
       ctx.fill();
+      if (ringImg) {
+        ctx.drawImage(ringImg, g.x[n] - rs / 2, g.y[n] - rs / 2, rs, rs);
+        continue;
+      }
       ctx.strokeStyle = 'rgba(255,255,255,0.4)';
       ctx.lineWidth = 2;
       ctx.beginPath();

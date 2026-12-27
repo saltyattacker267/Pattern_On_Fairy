@@ -3,7 +3,7 @@
 //   게이지 완충 시 일러스트 테두리에서 상징색 열기가 피어오르는 오오라 + 상향 별빛 + 머리 위 ON! 표시 (2026-12-13 UI 개편)
 //   슬롯별로 화면 안쪽을 바라보는 백뷰(_left/_right)를 쓴다 (Balance.view.partnerBackFacing)
 // - 액티브 컷인 (전투 정지 구간): 화면 어둡게(dimAlpha) + 동료 쪽에서 미끄러져 들어오는 컷인 띠 (컷인 일러스트 크롭 + 이름 + 스킬명)
-// - 스킬 효과: 즉사(execute) 몬스터 높이에서 화면을 가로로 가르는 일섬 + 종이처럼 위아래로 갈라지는 연출 (2026-12-13 사용자 요청, 검 캐릭터라 대각 3줄 대신) / 참격 강화(slashBuff) 동안 주인공 머리 위 원형 버프 아이콘
+// - 스킬 효과: 카스미 일섬(halve) 몬스터 높이에서 화면을 가로로 가르는 일섬 + 종이처럼 위아래로 갈라지는 연출 (2026-12-13 사용자 요청, 검 캐릭터라 대각 3줄 대신) / 참격 강화(slashBuff) 동안 주인공 머리 위 원형 버프 아이콘
 //   (버프 동료 얼굴 + 남은 시간 테두리, 종료 1초 전 점멸. 2026-12-13 사용자 요청: 주인공 일러스트 위 오오라 대신)
 // - 치명타 참격: 타격 노드 위 CRITICAL! 상승 텍스트
 // - 패시브 서브 컷인: 상단 몬스터 필드 진행 헤더 아래 구석(1번 동료 왼쪽, 2번 동료 오른쪽)에 얼굴 + 이름 + 패시브 이름을 잠깐 표시.
@@ -13,7 +13,7 @@
   'use strict';
 
   var E = POF.Events;
-  var SLASH_SEC = 0.75;     // 즉사 일섬 연출 시간
+  var SLASH_SEC = 0.75;     // 일섬 연출 시간
   var SLASH_SWEEP = 0.18;   // 일섬 선이 화면을 가로지르는 구간 (진행률)
   var TEAR_OPEN = 0.16;     // 갈라짐이 벌어지기 시작하는 진행률
   var TEAR_FULL = 0.34;     // 최대로 벌어진 진행률
@@ -46,6 +46,7 @@
     this.partners = partners;
     this.cfg = skillCfg;
     this.mirror = mirrorGrid;
+    this.field = null;   // FieldRenderer (번갈아 공격할 때 동료가 자리를 비웠는지 읽는다, main.js가 연결)
     this.topH = view.height * view.topRatio;
     this.midH = view.height * view.midRatio;
     this.passiveY = view.fieldTop; // 패시브 서브 컷인 위쪽 (몬스터 정보 아래, 몬스터 필드 구석)
@@ -303,7 +304,8 @@
     var hh = this.view.partnerBackHeight;
     var bob = Math.sin(t * 2 + slot * 1.7) * 3;
     var cy = footY - hh / 2 + bob;
-    var full = combat.energy[slot] >= combat.energyCap[slot];
+    var away = this.field !== null && this.field.isAway(slot); // 돌진 중에는 완충 표시도 잠시 숨긴다
+    var full = !away && combat.energy[slot] >= combat.energyCap[slot];
     var facing = this.view.partnerBackFacing[slot];
     var img = this.sprites ? this.sprites.partnerBack(pd.id, facing) : null;
     var hw = img ? hh * img.naturalWidth / img.naturalHeight : hh * 0.6;
@@ -314,15 +316,17 @@
       this._drawHeatAura(ctx, slot, img, cx, cy, hw, hh, full ? 1 : 0, flash);
     }
 
+    ctx.globalAlpha = this.field !== null ? this.field.homeAlpha(slot) : 1;
     if (img) {
       ctx.drawImage(img, cx - hw / 2, cy - hh / 2, hw, hh);
-    } else {
-      // [Fallback] 상징색 원
+    } else if (!this.sprites || !this.sprites.loading()) {
+      // [Fallback] 상징색 원 (불러오는 중에는 그리지 않는다)
       ctx.fillStyle = pd.color;
       ctx.beginPath();
       ctx.arc(cx, cy, 22, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.globalAlpha = 1;
 
     if (full) {
       // 머리 위 ON! (게이지 완충 = 스킬 사용 가능)
@@ -462,7 +466,7 @@
     ctx.shadowBlur = 0;
   };
 
-  // 즉사 일섬: 몬스터 중심 높이에서 굵은 선 하나가 화면을 왼쪽→오른쪽으로 가로지른 뒤,
+  // 카스미 일섬: 몬스터 중심 높이에서 굵은 선 하나가 화면을 왼쪽→오른쪽으로 가로지른 뒤,
   // 몬스터 필드가 그 선을 따라 종이처럼 위아래로 갈라졌다가(찢어진 가장자리 + 틈 사이 상징색 빛) 다시 붙는다.
   // 갈라짐은 이미 그린 화면(캔버스)을 위·아래 두 조각으로 복사해 밀어내는 방식이다.
   SkillFx.prototype._drawSlash = function (ctx, p) {

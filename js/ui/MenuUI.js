@@ -1,8 +1,8 @@
 // 아웃게임 메뉴 화면 (DOM, 게임 화면 #frame 위에 겹침)
-// 흐름 (2026-12-13 사용자 결정): 로비 → 일반 전투 → 스테이지 선택 → 편성 → 전투 → 결과 → (확인) 편성 / (재시도) 전투
-// - 전투를 제외한 모든 화면에 HOME 버튼 (로비로 바로 복귀). 전투 화면에는 일시정지 버튼 → 진행(5초 카운트 후 재개) / 포기
+// 흐름 (2026-12-13 사용자 결정): 로비 → 일반 전투 → 스테이지 선택 → 편성 → 전투 → 결과 → (확인) 스테이지 선택 / (한 번 더·재시도) 전투
+// - 전투를 제외한 모든 화면에 HOME 버튼 (로비로 바로 복귀). 전투 화면에는 일시정지 버튼 → 진행(카운트다운 후 재개) / 포기
 // - 로비 메뉴: 계정 이름, 일반 전투, 무한 전투, 캐릭터(도감), 아티팩트, 소환, 퀘스트, 설정
-//   무한 전투는 아직 시스템이 없어 "준비 중" 안내만 띄운다.
+//   무한 전투는 편성 화면으로 바로 들어간다 (피로도 소모·보상 없음, 기획서 6.6).
 // - 재화 표시줄(피로도 + 회복 버튼, Gem): 전투 화면을 제외한 모든 화면 (2026-12-13 사용자 결정)
 // - 소환(페어리 + 아티팩트 통합), 퀘스트(일일·주간)
 // - 아티팩트 화면(계정 공용 장비): 슬롯 5개 + 능력치 합계 + 인벤토리. 아티팩트를 누르면 능력치 창 → 장착(같은 슬롯 맞교체) / 판매
@@ -13,6 +13,9 @@
 (function (POF) {
   'use strict';
 
+  var HERO_ID = 'hero';        // 도감의 주인공 항목 (동료 목록에는 없다)
+  var HERO_COLOR = '#7FE7FF';
+
   var CUTIN_ASPECT = 2400 / 1792;  // 컷인 일러스트 세로/가로 비율 (초상화 크롭 계산용)
   var TOAST_MS = 1600;
   var DEFEAT_LINES = [
@@ -20,12 +23,21 @@
     '동료 편성을 바꾸면 새로운 길이 보일지도 몰라요!',
     '조금만 더 강해지면 이길 수 있어요. 아티팩트를 점검해 보세요!'
   ];
+  // 무한 전투는 패배가 아니라 기록 도전이다 (2026-12-27 사용자 요청)
+  var ENDLESS_LINES = [
+    '멋진 도전이었어요! 다음에는 더 멀리 갈 수 있을 거예요.',
+    '여기까지 정말 잘 버텼어요. 다음 도전이 벌써 기대돼요!',
+    '아티팩트와 동료 편성을 바꾸면 더 오래 버틸 수 있어요.'
+  ];
+  var GRADE_ORDER = [['normal', '일반'], ['armored', '중갑'], ['assault', '강습'], ['assassin', '암살'], ['boss', '보스']];
+  var ENDLESS_ABANDON_LINE = '오늘은 여기까지! 준비되면 언제든 다시 도전하세요.';
   var ABANDON_LINE = '전투를 포기했습니다. 준비를 마치고 다시 도전해 보세요!';
 
   // opts: { save, stages, bosses, catalog, partnerList, partySlots, progress, assets, equip, baseStats, handlers }
   // opts.uiSkin: 메뉴 UI 부품 이미지 (config/balance.js uiSkin)
   // opts.outgame: 재화·피로도·퀘스트·소환 데이터 (config/outgame.js)
-  // handlers: { onScreenChange(name), onStartBattle(stageIndex), onRetry(), onPause(), onResume(), onAbandon(),
+  // opts.help, opts.helpOpts: 도움말 내용(config/help.js)과 키 표시·밸런스 값 (ui/HelpWindow.js)
+  // handlers: { onScreenChange(name), onStartBattle(stageIndex), onStartEndless(), onRetry(), onPause(), onResume(), onAbandon(),
   //             getKeyLabelMode(), onKeyLabelChange(mode), onReset() }
   function MenuUI(root, opts) {
     this.root = root;
@@ -33,8 +45,9 @@
     this.h = opts.handlers;
     this.screen = '';
     this.stageIndex = 0;     // 선택한 스테이지
+    this.endless = false;    // 편성 화면을 무한 전투로 들어왔는지
     this.partySel = 0;       // 편성 화면에서 선택한 슬롯
-    this.codexSel = 0;       // 도감에서 선택한 동료 (catalog 인덱스)
+    this.codexSel = 0;       // 도감에서 선택한 캐릭터 (0: 주인공, 1부터 catalog 순서)
     this._toastTimer = 0;
     this._sellMode = false;  // 아티팩트 선택 판매 모드
     this._sellSel = {};      // 선택 판매: 인벤토리 인덱스 -> true
@@ -119,6 +132,20 @@
     return b;
   }
 
+  // 알림 빨간 점. 요소를 그대로 돌려준다
+  function withDot(e, on) {
+    if (on) {
+      e.classList.add('ui-has-dot');
+      e.appendChild(el('span', 'ui-dot'));
+    }
+    return e;
+  }
+
+  function clearDot(e) {
+    var d = e.querySelector('.ui-dot');
+    if (d) e.removeChild(d);
+  }
+
   function stars(grade) {
     var s = '';
     for (var i = 0; i < grade; i++) s += '★';
@@ -129,21 +156,58 @@
     return sec.toFixed(1) + '초';
   }
 
+  // 무한 전투 시간: 1분부터는 분·초로 (15분 52초)
+  function formatLongTime(sec) {
+    if (sec < 60) return formatTime(sec);
+    return Math.floor(sec / 60) + '분 ' + Math.floor(sec % 60) + '초';
+  }
+
+  // 등급과 속성. 주인공은 등급이 없다
+  function gradeText(c) {
+    return c.id === HERO_ID ? '주인공' : stars(c.grade) + '  ' + c.element;
+  }
+
   // 컷인 일러스트 얼굴 크롭 초상화 (정사각형 상자, zoom: 상자 폭 대비 이미지 폭 배율)
   MenuUI.prototype._portrait = function (id, cls, zoom) {
     var a = this.o.assets;
     var pd = this.o.partnerList[id];
-    var cx = pd && pd.card ? pd.card.cx : 0.5;
-    var fy = pd && pd.card ? pd.card.faceY : 0.22;
+    var card = id === HERO_ID ? this.o.heroCard : pd && pd.card;
+    var cx = card ? card.cx : 0.5;
+    var fy = card ? card.faceY : 0.22;
     var z = zoom || 2.6;
     var hz = z * CUTIN_ASPECT;
     var px = Math.max(0, Math.min(100, (cx * z - 0.5) / (z - 1) * 100));
     var py = Math.max(0, Math.min(100, (fy * hz - 0.5) / (hz - 1) * 100));
     var d = el('div', 'ui-portrait ' + (cls || ''));
-    d.style.backgroundImage = 'url("' + a.partnerCutinPrefix + id + a.ext + '")';
+    d.style.backgroundImage = 'url("' + (id === HERO_ID ? a.heroCutin : a.partnerCutinPrefix + id + a.ext) + '")';
     d.style.backgroundSize = (z * 100) + '% auto';
     d.style.backgroundPosition = px + '% ' + py + '%';
     return d;
+  };
+
+  // 전신 일러스트 (자르지 않고 상자 안에 맞춘다)
+  MenuUI.prototype._fullArt = function (id, cls) {
+    var a = this.o.assets;
+    var d = el('div', 'ui-fullart ' + (cls || ''));
+    d.style.backgroundImage = 'url("' + (id === HERO_ID ? a.heroCutin : a.partnerCutinPrefix + id + a.ext) + '")';
+    return d;
+  };
+
+  // 전신 일러스트 크게 보기 (아무 곳이나 누르면 닫힌다)
+  MenuUI.prototype._openFullArt = function (c, owned) {
+    var self = this;
+    var m = this.modal;
+    m.textContent = '';
+    var view = el('div', 'ui-fullart-view');
+    view.appendChild(this._fullArt(c.id, owned ? '' : 'unowned'));
+    var name = el('div', 'ui-fullart-name', c.name);
+    name.style.color = c.color;
+    view.appendChild(name);
+    view.appendChild(el('div', 'ui-grade', gradeText(c)));
+    view.appendChild(el('div', 'ui-hint', '화면을 누르면 닫힙니다'));
+    view.addEventListener('click', function () { self._closeModal(); });
+    m.appendChild(view);
+    m.classList.remove('hidden');
   };
 
   // 공통 머리줄: HOME 버튼 + 제목 (+ 오른쪽 요소)
@@ -191,6 +255,60 @@
     m.classList.remove('hidden');
   };
 
+  // 도움말 창 (로비·설정 공용): 위에 탭, 가운데 스크롤 내용, 아래 닫기
+  MenuUI.prototype.openHelp = function () {
+    var self = this;
+    var help = this.o.help;
+    var m = this.modal;
+    m.textContent = '';
+    var box = el('div', 'ui-modal-box ui-help-box');
+    box.appendChild(el('div', 'ui-modal-title', '도움말'));
+    var tabRow = el('div', 'ui-row');
+    var body = el('div', 'ui-scroll');
+    var tabs = [];
+    function select(index) {
+      for (var t = 0; t < tabs.length; t++) tabs[t].classList.toggle('ui-primary', t === index);
+      body.textContent = '';
+      body.appendChild(POF.HelpWindow.buildTab(help.tabs[index], help, self.o.helpOpts));
+      body.scrollTop = 0;
+    }
+    for (var i = 0; i < help.tabs.length; i++) {
+      (function (index) {
+        var b = button('', help.tabs[index].name, function () { select(index); });
+        tabs.push(b);
+        tabRow.appendChild(b);
+      })(i);
+    }
+    box.appendChild(tabRow);
+    box.appendChild(body);
+    box.appendChild(button('', '닫기', function () { self._closeModal(); }));
+    select(POF.HelpWindow.defaultTab(help));
+    m.appendChild(box);
+    m.classList.remove('hidden');
+  };
+
+  // 피버 도움말만 따로 (무한 전투 첫 진입). 닫으면 onClose
+  MenuUI.prototype.openFeverHelp = function (onClose) {
+    var self = this;
+    var help = this.o.help;
+    var tab = null;
+    for (var i = 0; i < help.tabs.length; i++) if (help.tabs[i].id === help.feverTab) tab = help.tabs[i];
+    var m = this.modal;
+    m.textContent = '';
+    var box = el('div', 'ui-modal-box ui-help-box');
+    box.appendChild(el('div', 'ui-modal-title', '무한 전투의 피버'));
+    var body = el('div', 'ui-scroll');
+    body.appendChild(POF.HelpWindow.buildTab(tab, help, this.o.helpOpts));
+    box.appendChild(body);
+    box.appendChild(el('div', 'ui-hint', '로비의 도움말에서 다시 볼 수 있습니다.'));
+    box.appendChild(button('ui-primary', '전투 시작', function () {
+      self._closeModal();
+      onClose();
+    }));
+    m.appendChild(box);
+    m.classList.remove('hidden');
+  };
+
   // 아티팩트 아이콘 (코드로 그린 SVG, 등급 색으로 칠하고 테두리도 등급 색). onClick이 있으면 누를 수 있다
   MenuUI.prototype._equipIcon = function (item, cls, onClick) {
     var eq = this.o.equip;
@@ -219,28 +337,58 @@
     return box;
   };
 
-  // 아티팩트 능력치 창 (compare: 비교할 장착 아티팩트, buttons: [{ text, cls, onClick }])
-  MenuUI.prototype._openItemModal = function (item, compare, buttons) {
-    var self = this;
+  // 아티팩트 한 개의 카드 (아이콘·이름·능력치). label: 카드 위 꼬리표 (비교할 때만), note: 이름 아래 작은 글
+  MenuUI.prototype._itemCard = function (item, label, note, cls) {
     var eq = this.o.equip;
-    var m = this.modal;
-    m.textContent = '';
-    var box = el('div', 'ui-modal-box ui-item-box');
+    var card = el('div', 'ui-item-card ' + (cls || ''));
+    if (label) card.appendChild(el('div', 'ui-item-label', label));
     var head = el('div', 'ui-item-head');
     head.appendChild(this._equipIcon(item, 'ui-item-icon'));
     var title = el('div', 'ui-item-title');
     var name = el('div', 'ui-item-name', POF.Equipment.name(eq, item));
     name.style.color = eq.grades[item.grade].color;
     title.appendChild(name);
-    title.appendChild(el('div', 'ui-item-sell', '판매가 💎 ' + eq.grades[item.grade].sellGem));
+    if (note) title.appendChild(el('div', 'ui-item-sell', note));
+    if (label) title.appendChild(this._itemStats(item)); // 비교할 때는 두 장이 들어가게 이름 바로 아래에 붙인다
     head.appendChild(title);
-    box.appendChild(head);
-    box.appendChild(this._itemStats(item));
+    card.appendChild(head);
+    if (!label) card.appendChild(this._itemStats(item));
+    return card;
+  };
+
+  // 바꿔 장착하면 달라지는 능력치 (오르면 초록 ▲, 내리면 빨강 ▼)
+  MenuUI.prototype._itemDiff = function (from, to) {
+    var eq = this.o.equip;
+    var box = el('div', 'ui-item-diff');
+    box.appendChild(el('div', 'ui-item-diff-title', '바꿔 장착하면'));
+    var list = POF.Equipment.diff(eq, from, to);
+    if (list.length === 0) box.appendChild(el('div', 'ui-item-diff-same', '달라지는 능력치가 없습니다'));
+    for (var i = 0; i < list.length; i++) {
+      var d = list[i];
+      var row = el('div', 'ui-item-diff-row ' + (d.delta > 0 ? 'up' : 'down'));
+      row.appendChild(el('span', 'ui-item-diff-name', eq.stats[d.stat].name));
+      row.appendChild(el('span', 'ui-item-diff-value', POF.Equipment.formatStat(eq, d.stat, d.from) + ' → ' + POF.Equipment.formatStat(eq, d.stat, d.to)));
+      row.appendChild(el('span', 'ui-item-diff-delta', (d.delta > 0 ? '▲ ' : '▼ ') + POF.Equipment.formatStat(eq, d.stat, Math.abs(d.delta)).slice(1)));
+      box.appendChild(row);
+    }
+    return box;
+  };
+
+  // 아티팩트 능력치 창 (compare: 장착 중인 아티팩트, buttons: [{ text, cls, onClick }])
+  // compare가 있으면 위에 장착 중, 아래에 선택한 아티팩트, 그 밑에 달라지는 능력치 (2026-12-27 사용자 요청)
+  MenuUI.prototype._openItemModal = function (item, compare, buttons) {
+    var self = this;
+    var eq = this.o.equip;
+    var m = this.modal;
+    m.textContent = '';
+    var box = el('div', 'ui-modal-box ui-item-box');
+    var price = '판매가 💎 ' + eq.grades[item.grade].sellGem;
     if (compare) {
-      box.appendChild(el('div', 'ui-item-compare-title', '장착 중: ' + POF.Equipment.name(eq, compare)));
-      var cs = this._itemStats(compare);
-      cs.className += ' ui-item-compare';
-      box.appendChild(cs);
+      box.appendChild(this._itemCard(compare, '장착 중', '', 'equipped'));
+      box.appendChild(this._itemCard(item, '선택한 아티팩트', price, 'selected'));
+      box.appendChild(this._itemDiff(compare, item));
+    } else {
+      box.appendChild(this._itemCard(item, '', price));
     }
     var row = el('div', 'ui-row');
     for (var i = 0; i < buttons.length; i++) {
@@ -283,7 +431,7 @@
     for (var k = 0; k < eq.statOrder.length; k++) {
       var st = eq.statOrder[k];
       var total = o.baseStats[st] + bonus[st];
-      var text = eq.stats[st].pct ? Math.round(total * 100) + '%' : total.toFixed(1);
+      var text = eq.stats[st].pct ? Math.round(total * 100) + '%' : String(Math.round(total));
       var line = el('div', 'ui-equip-stat');
       line.appendChild(el('span', 'ui-equip-stat-name', eq.stats[st].name));
       line.appendChild(el('span', 'ui-equip-stat-value', text));
@@ -310,13 +458,15 @@
       (function (idx) {
         var item = d.inventory[idx];
         var picked = self._sellMode && self._sellSel[idx];
-        grid.appendChild(self._equipIcon(item, picked ? 'picked' : '', function () {
+        var icon = self._equipIcon(item, picked ? 'picked' : '', function () {
           if (self._sellMode) {
             if (self._sellSel[idx]) delete self._sellSel[idx];
             else self._sellSel[idx] = true;
             self.show('equip');
             return;
           }
+          o.save.seeItem(item);
+          clearDot(icon);
           self._openItemModal(item, d.equipped[item.part], [
             { text: '판매 +' + eq.grades[item.grade].sellGem + '💎', cls: 'ui-danger', onClick: function () {
               var g = o.save.sell(idx);
@@ -330,7 +480,8 @@
               self.showToast(POF.Equipment.name(eq, item) + ' 장착');
             } }
           ]);
-        }));
+        });
+        grid.appendChild(withDot(icon, item.isNew));
       })(i);
     }
     L.appendChild(grid);
@@ -494,7 +645,7 @@
       tile.appendChild(p);
       tile.appendChild(el('div', 'ui-tile-name', c.name));
       tile.appendChild(el('div', 'ui-grade ui-tile-grade', stars(c.grade)));
-      tile.appendChild(el('div', 'ui-tile-badge' + (r.isNew ? ' new' : ''), r.isNew ? 'NEW' : '중복'));
+      tile.appendChild(el('div', 'ui-tile-badge' + (r.isNew ? ' new' : ''), r.isNew ? 'NEW' : r.refund ? '+' + r.refund + ' Gem' : '영혼석 +1'));
     } else {
       tile.appendChild(this._equipIcon(r.item, 'ui-summon-icon', function () {
         self._openItemModal(r.item, null, [{ text: '닫기', cls: '', onClick: function () {} }]);
@@ -533,6 +684,17 @@
     scroll.appendChild(el('div', 'ui-set-title', '주간 퀘스트 · 매주 월요일 초기화'));
     for (var w = 0; w < qc.weekly.length; w++) scroll.appendChild(this._questRow('weekly', q.weekly, qc.weekly[w]));
     L.appendChild(scroll);
+
+    var can = o.save.hasQuestReward();
+    var foot = el('div', 'ui-row ui-footer');
+    var all = button(can ? 'ui-primary' : '', '모두 받기', function () {
+      var g = o.save.claimAllQuests();
+      self.show('quests');
+      self.showToast(g + ' Gem을 받았습니다');
+    });
+    if (!can) all.disabled = true;
+    foot.appendChild(all);
+    L.appendChild(foot);
   };
 
   MenuUI.prototype._claimButton = function (claimed, can, onClaim) {
@@ -620,13 +782,16 @@
     r.gem.textContent = String(save.data.gem);
   };
 
-  // 화면 전환 (name: lobby / stages / party / codex / equip / summon / quests / settings / battle). 결과는 showResult
+  // 화면 전환 (name: name / lobby / stages / party / codex / equip / summon / quests / settings / battle). 결과는 showResult
   MenuUI.prototype.show = function (name) {
     if (name !== 'equip') {
       this._sellMode = false;
       this._sellSel = {};
     }
     if (name !== 'summon') this._lastSummon = null;
+    // 화면을 나가면 새로 얻은 것 알림을 지운다
+    if (this.screen === 'equip' && name !== 'equip') this.o.save.seeAllItems();
+    if (this.screen === 'codex' && name !== 'codex') this.o.save.seeAllPartners();
     this._res = null;
     this.o.save.refreshQuests();
     this.screen = name;
@@ -636,7 +801,8 @@
     var L = this.layer;
     L.textContent = '';
     L.className = 'ui-layer ui-' + name;
-    if (name === 'lobby') this._buildLobby(L);
+    if (name === 'name') this._buildName(L);
+    else if (name === 'lobby') this._buildLobby(L);
     else if (name === 'stages') this._buildStages(L);
     else if (name === 'party') this._buildParty(L);
     else if (name === 'codex') this._buildCodex(L);
@@ -645,6 +811,41 @@
     else if (name === 'quests') this._buildQuests(L);
     else if (name === 'settings') this._buildSettings(L);
     else if (name === 'battle') this._buildBattle(L);
+  };
+
+  // 처음 이름 정하기 (첫 실행·데이터 초기화 뒤 한 번). 주인공 이름이자 랭킹에 남을 이름 (2026-12-27 사용자 요청)
+  MenuUI.prototype._buildName = function (L) {
+    var self = this;
+    var save = this.o.save;
+    var box = el('div', 'ui-name-box');
+    box.appendChild(el('div', 'ui-name-title', '이름을 정해 주세요'));
+    box.appendChild(el('div', 'ui-hint', '주인공의 이름이며 랭킹에 표시됩니다. 나중에 설정에서 바꿀 수 있습니다.'));
+    var row = el('div', 'ui-row');
+    var input = el('input', 'ui-input ui-name-input');
+    input.type = 'text';
+    input.maxLength = POF.SaveData.NAME_MAX;
+    input.placeholder = '최대 ' + POF.SaveData.NAME_MAX + '글자';
+    function submit() {
+      if (input.value.trim().length === 0) {
+        self.showToast('이름을 입력해 주세요');
+        return;
+      }
+      save.setAccountName(input.value);
+      self.show('lobby');
+    }
+    input.addEventListener('keydown', function (e) {
+      // 한글 조합을 끝내는 Enter는 넘긴다
+      if (e.key === 'Enter' && !e.isComposing) submit();
+    });
+    row.appendChild(input);
+    row.appendChild(button('ui-primary', '시작', submit));
+    box.appendChild(row);
+    L.appendChild(box);
+    var hero = el('img', 'ui-lobby-hero');
+    hero.src = this.o.assets.heroCutin;
+    hero.alt = '';
+    hero.draggable = false;
+    L.appendChild(hero);
   };
 
   MenuUI.prototype._buildLobby = function (L) {
@@ -656,7 +857,10 @@
     top.appendChild(acct);
     var topRight = el('div', 'ui-lobby-right');
     topRight.appendChild(this._resBar());
-    topRight.appendChild(button('ui-small', '설정', function () { self.show('settings'); }));
+    var topBtns = el('div', 'ui-lobby-btns');
+    topBtns.appendChild(button('ui-small', '도움말', function () { self.openHelp(); }));
+    topBtns.appendChild(button('ui-small', '설정', function () { self.show('settings'); }));
+    topRight.appendChild(topBtns);
     top.appendChild(topRight);
     L.appendChild(top);
 
@@ -669,13 +873,23 @@
     var menu = el('div', 'ui-lobby-menu');
     var row1 = el('div', 'ui-row');
     row1.appendChild(button('ui-big ui-primary', '일반 전투', function () { self.show('stages'); }));
-    row1.appendChild(button('ui-big', '무한 전투', function () { self.showToast('무한 전투는 준비 중입니다'); }));
+    var best = this.o.save.endlessBest();
+    var endlessBtn = button('ui-big', '무한 전투', function () {
+      self.endless = true;
+      self.show('party');
+    });
+    if (best > 0) {
+      endlessBtn.classList.add('has-sub');
+      endlessBtn.appendChild(el('span', 'ui-btn-sub', '최고 기록 처치 ' + best));
+    }
+    row1.appendChild(endlessBtn);
     menu.appendChild(row1);
     var row2 = el('div', 'ui-row');
-    row2.appendChild(button('', '캐릭터', function () { self.show('codex'); }));
-    row2.appendChild(button('', '아티팩트', function () { self.show('equip'); }));
+    var save = this.o.save;
+    row2.appendChild(withDot(button('', '캐릭터', function () { self.show('codex'); }), save.data.newPartners.length > 0 || save.hasBreakable()));
+    row2.appendChild(withDot(button('', '아티팩트', function () { self.show('equip'); }), save.hasNewItem()));
     row2.appendChild(button('', '소환', function () { self.show('summon'); }));
-    row2.appendChild(button('', '퀘스트', function () { self.show('quests'); }));
+    row2.appendChild(withDot(button('', '퀘스트', function () { self.show('quests'); }), save.hasQuestReward()));
     menu.appendChild(row2);
     L.appendChild(menu);
   };
@@ -694,13 +908,14 @@
         // 카드 틀 안에 보이는 스테이지 하늘 (틀 이미지가 있을 때만 보인다)
         var sky = el('div', 'ui-stage-sky');
         sky.style.backgroundImage = 'linear-gradient(90deg, rgba(10,14,28,0.78), rgba(10,14,28,0.15)), url("' + o.uiSkin.stageSkyPrefix + st.stage + '_sky.png")';
+        if (o.uiSkin.stageSkyY[st.stage]) sky.style.backgroundPositionY = o.uiSkin.stageSkyY[st.stage];
         card.appendChild(sky);
         card.appendChild(el('div', 'ui-stage-no', 'STAGE ' + st.stage));
         card.appendChild(el('div', 'ui-stage-region', st.region));
         card.appendChild(el('div', 'ui-stage-boss', 'BOSS  ' + boss.title + ' ' + boss.name));
         var status;
         if (!open) status = '잠김 · 이전 스테이지를 클리어하세요';
-        else if (o.save.isCleared(idx)) status = '클리어 · 최고 기록 ' + formatTime(o.save.bestTime(idx));
+        else if (o.save.isCleared(idx)) status = o.save.bestTime(idx) >= 0 ? '클리어 · 최고 기록 ' + formatTime(o.save.bestTime(idx)) : '클리어';
         else status = '미클리어';
         card.appendChild(el('div', 'ui-stage-status', status));
         card.addEventListener('click', function () {
@@ -709,6 +924,7 @@
             return;
           }
           self.stageIndex = idx;
+          self.endless = false;
           self.show('party');
         });
         list.appendChild(card);
@@ -728,7 +944,14 @@
     var party = o.save.data.party;
     var st = o.stages[this.stageIndex];
     L.appendChild(this._header('편성'));
-    L.appendChild(el('div', 'ui-party-stage', 'STAGE ' + st.stage + '  ' + st.region));
+    if (this.endless) {
+      var head = el('div', 'ui-endless-head');
+      head.appendChild(this._topThree(0));
+      head.appendChild(button('ui-small', '기록 보기', function () { self.openRecords(); }));
+      L.appendChild(head);
+    } else {
+      L.appendChild(el('div', 'ui-party-stage', 'STAGE ' + st.stage + '  ' + st.region));
+    }
 
     // 슬롯 (선택한 슬롯에 아래 목록의 동료가 들어간다)
     var slots = el('div', 'ui-row ui-party-slots');
@@ -760,7 +983,8 @@
       })(s);
     }
     L.appendChild(slots);
-    L.appendChild(el('div', 'ui-hint', '슬롯을 고른 뒤 동료를 누르세요. 빈 슬롯으로 출전할 수 있습니다. 피로도는 클리어 시에만 소모됩니다.'));
+    L.appendChild(el('div', 'ui-hint', this.endless ? '슬롯을 고른 뒤 동료를 누르세요. 피로도와 보상 없이 기록에 도전합니다.'
+      : '슬롯을 고른 뒤 동료를 누르세요. 빈 슬롯으로 출전할 수 있습니다. 피로도는 클리어 시에만 소모됩니다.'));
 
     var grid = el('div', 'ui-scroll ui-grid');
     for (var i = 0; i < o.catalog.length; i++) {
@@ -799,49 +1023,146 @@
     L.appendChild(grid);
 
     var foot = el('div', 'ui-row ui-footer');
-    foot.appendChild(button('', '뒤로', function () { self.show('stages'); }));
-    foot.appendChild(button('ui-primary', '출전  ⚡' + o.outgame.stamina.clearCost, function () { self.h.onStartBattle(self.stageIndex); }));
+    foot.appendChild(button('', '뒤로', function () { self.show(self.endless ? 'lobby' : 'stages'); }));
+    if (this.endless) foot.appendChild(button('ui-primary', '출전', function () { self.h.onStartEndless(); }));
+    else foot.appendChild(button('ui-primary', '출전  ⚡' + o.outgame.stamina.clearCost, function () { self.h.onStartBattle(self.stageIndex); }));
     L.appendChild(foot);
+  };
+
+  // 돌파 단계 표시 (채워진 칸 = 돌파 단계). popIdx: 방금 채워진 칸 (-1: 없음)
+  function breakPips(level, max, color, popIdx) {
+    var row = el('div', 'ui-pips');
+    for (var i = 0; i < max; i++) {
+      var pip = el('span', 'ui-pip' + (i < level ? ' on' : '') + (i === popIdx ? ' pop' : ''));
+      pip.style.color = color;
+      if (i === popIdx) {
+        // 요정 가루가 모였다가 칸이 채워진다
+        for (var k = 0; k < 12; k++) {
+          var dust = el('i', 'ui-dust');
+          var a = k / 12 * Math.PI * 2;
+          dust.style.setProperty('--dx', (Math.cos(a) * 46).toFixed(1));
+          dust.style.setProperty('--dy', (Math.sin(a) * 46).toFixed(1));
+          pip.appendChild(dust);
+        }
+      }
+      row.appendChild(pip);
+    }
+    return row;
+  }
+
+  function stoneText(count, color) {
+    var e = el('div', 'ui-stone');
+    var icon = el('span', 'ui-stone-icon');
+    icon.style.background = color;
+    e.appendChild(icon);
+    e.appendChild(el('span', '', '영혼석 ' + count));
+    return e;
+  }
+
+  // 캐릭터 상세 아래: 돌파 단계, 영혼석, 돌파 버튼
+  MenuUI.prototype._breakArea = function (c) {
+    var self = this;
+    var save = this.o.save;
+    var area = el('div', 'ui-break-area');
+    area.appendChild(breakPips(save.breakLevel(c.id), POF.Partners.breakthrough.max, c.color, -1));
+    var row = el('div', 'ui-break-row');
+    row.appendChild(stoneText(save.stoneCount(c.id), c.color));
+    if (this.o.partnerList[c.id]) {
+      row.appendChild(withDot(button('ui-small', '돌파', function () { self._openBreak(c, false); }), save.canBreak(c.id)));
+    } else {
+      row.appendChild(el('span', 'ui-break-wait', '스킬 구현 후 돌파 가능'));
+    }
+    area.appendChild(row);
+    return area;
+  };
+
+  // 돌파 창 (기획서 2.4): 현재 → 다음 수치. played: 방금 돌파했는지 (연출은 저장이 끝난 뒤 보여 준다)
+  MenuUI.prototype._openBreak = function (c, played) {
+    var self = this;
+    var save = this.o.save;
+    var bc = POF.Partners.breakthrough;
+    var level = save.breakLevel(c.id);
+    var isMax = level >= bc.max;
+    var m = this.modal;
+    m.textContent = '';
+    var box = el('div', 'ui-modal-box ui-break-box');
+    box.appendChild(el('div', 'ui-modal-title', c.name + (isMax ? '  최대 돌파' : '  ' + level + '돌파')));
+    box.appendChild(breakPips(level, bc.max, c.color, played ? level - 1 : -1));
+    var rows = POF.Breakthrough.rows(this.o.partnerList[c.id], level);
+    var list = el('div', 'ui-break-list' + (played ? ' flash' : ''));
+    for (var i = 0; i < rows.length; i++) {
+      var r = el('div', 'ui-break-stat');
+      r.appendChild(el('span', 'ui-break-label', rows[i].label));
+      r.appendChild(el('span', 'ui-break-now', rows[i].now));
+      if (rows[i].next !== null) r.appendChild(el('span', 'ui-break-next', '→ ' + rows[i].next));
+      list.appendChild(r);
+    }
+    box.appendChild(list);
+    if (!isMax) box.appendChild(stoneText(save.stoneCount(c.id) + ' / ' + bc.cost, c.color));
+    var foot = el('div', 'ui-row');
+    foot.appendChild(button('', '닫기', function () { self.show('codex'); }));
+    if (!isMax) {
+      var go = button('ui-primary', '돌파', function () {
+        if (save.breakThrough(c.id)) self._openBreak(c, true);
+      });
+      go.disabled = !save.canBreak(c.id);
+      foot.appendChild(go);
+    }
+    box.appendChild(foot);
+    m.appendChild(box);
+    m.classList.remove('hidden');
   };
 
   MenuUI.prototype._buildCodex = function (L) {
     var self = this;
     var o = this.o;
     L.appendChild(this._header('캐릭터'));
-    var c = o.catalog[this.codexSel];
-    var owned = o.save.isOwned(c.id);
+    // 맨 앞은 주인공 (이름은 계정 이름, 2026-12-27 사용자 요청)
+    var list = [{ id: HERO_ID, name: o.save.data.accountName, color: HERO_COLOR }].concat(o.catalog);
+    var c = list[this.codexSel];
+    var isHero = c.id === HERO_ID;
+    var owned = isHero || o.save.isOwned(c.id);
 
     var detail = el('div', 'ui-codex-detail');
-    var p = this._portrait(c.id, 'ui-codex-portrait' + (owned ? '' : ' unowned'), 2.0);
+    // 전신 일러스트, 누르면 크게 보기 (2026-12-27 사용자 요청)
+    var p = this._fullArt(c.id, 'ui-codex-art' + (owned ? '' : ' unowned'));
     p.style.borderColor = c.color;
+    p.appendChild(el('div', 'ui-codex-zoom', '크게 보기'));
+    p.addEventListener('click', function () { self._openFullArt(c, owned); });
     detail.appendChild(p);
     var info = el('div', 'ui-codex-info');
     var nameRow = el('div', 'ui-codex-name', c.name);
     nameRow.style.color = c.color;
     info.appendChild(nameRow);
-    info.appendChild(el('div', 'ui-grade', stars(c.grade) + '  ' + c.element));
-    info.appendChild(el('div', 'ui-codex-own' + (owned ? ' owned' : ''), owned ? '보유' : '미보유'));
-    info.appendChild(el('div', 'ui-codex-skill-title', '액티브'));
-    info.appendChild(el('div', 'ui-codex-skill', c.active));
-    info.appendChild(el('div', 'ui-codex-skill-title', '패시브'));
-    info.appendChild(el('div', 'ui-codex-skill', c.passive));
-    if (!o.partnerList[c.id]) info.appendChild(el('div', 'ui-codex-note', '스킬 구현 준비 중 (편성 불가)'));
+    info.appendChild(el('div', 'ui-grade', gradeText(c)));
+    if (!isHero) {
+      info.appendChild(el('div', 'ui-codex-own' + (owned ? ' owned' : ''), owned ? '보유' : '미보유'));
+      info.appendChild(el('div', 'ui-codex-skill-title', '액티브'));
+      info.appendChild(el('div', 'ui-codex-skill', POF.Breakthrough.describe(c.active, o.partnerList[c.id], owned ? o.save.breakLevel(c.id) : 0)));
+      info.appendChild(el('div', 'ui-codex-skill-title', '패시브'));
+      info.appendChild(el('div', 'ui-codex-skill', c.passive));
+    }
+    if (!isHero && !o.partnerList[c.id]) info.appendChild(el('div', 'ui-codex-note', '스킬 구현 준비 중 (편성 불가)'));
+    if (!isHero && owned) info.appendChild(this._breakArea(c));
     detail.appendChild(info);
     L.appendChild(detail);
 
     var grid = el('div', 'ui-scroll ui-grid');
-    for (var i = 0; i < o.catalog.length; i++) {
+    for (var i = 0; i < list.length; i++) {
       (function (idx) {
-        var cc = o.catalog[idx];
-        var own = o.save.isOwned(cc.id);
+        var cc = list[idx];
+        var own = cc.id === HERO_ID || o.save.isOwned(cc.id);
         var tile = el('div', 'ui-tile' + (own ? '' : ' unowned') + (idx === self.codexSel ? ' selected' : ''));
         var pp = self._portrait(cc.id, 'ui-tile-portrait');
         pp.style.borderColor = cc.color;
         tile.appendChild(pp);
         tile.appendChild(el('div', 'ui-tile-name', cc.name));
-        tile.appendChild(el('div', 'ui-grade ui-tile-grade', stars(cc.grade)));
+        tile.appendChild(el('div', 'ui-grade ui-tile-grade', cc.id === HERO_ID ? '주인공' : stars(cc.grade)));
         if (!own) tile.appendChild(el('div', 'ui-tile-badge', '미보유'));
+        if (own && o.save.breakLevel(cc.id) > 0) tile.appendChild(el('div', 'ui-tile-badge', '돌파 ' + o.save.breakLevel(cc.id)));
+        withDot(tile, o.save.isNewPartner(cc.id) || o.save.canBreak(cc.id));
         tile.addEventListener('click', function () {
+          o.save.seePartner(cc.id);
           self.codexSel = idx;
           self.show('codex');
         });
@@ -883,26 +1204,41 @@
     }));
     box.appendChild(keyRow);
 
+    box.appendChild(el('div', 'ui-set-title', '도움말'));
+    box.appendChild(button('', '조작법 보기', function () { self.openHelp(); }));
+
     if (o.outgame.build === 'test') {
       box.appendChild(el('div', 'ui-set-title', '테스트'));
       box.appendChild(button('', '퀘스트 초기화 (일일·주간)', function () {
         o.save.resetQuests();
         self.showToast('퀘스트를 초기화했습니다');
       }));
+      box.appendChild(button('', '보유 동료 영혼석 +1', function () {
+        o.save.grantTestStones();
+        self.showToast('보유 동료에게 영혼석을 1개씩 지급했습니다');
+      }));
     }
 
     box.appendChild(el('div', 'ui-set-title', '데이터'));
     box.appendChild(button('ui-danger', '데이터 초기화', function () {
-      self._openModal('데이터 초기화', '계정 이름, 편성, 클리어 기록, Gem, 아티팩트, 퀘스트가 모두 지워집니다.', [
+      self._openModal('데이터 초기화', '계정 이름, 편성, 클리어 기록, Gem, 아티팩트, 동료 돌파, 퀘스트가 모두 지워집니다.', [
         { text: '취소', cls: '', onClick: function () {} },
         { text: '초기화', cls: 'ui-danger', onClick: function () {
           self.h.onReset();
-          self.show('settings');
+          self.show('name');
           self.showToast('데이터를 초기화했습니다');
         } }
       ]);
     }));
     L.appendChild(box);
+
+    // 확인: 고쳐 쓰고 저장을 누르지 않은 이름도 저장하고 로비로 돌아간다
+    var foot = el('div', 'ui-row ui-footer ui-footer-bottom');
+    foot.appendChild(button('ui-primary', '확인', function () {
+      if (input.value.trim().length > 0 && input.value !== o.save.data.accountName) o.save.setAccountName(input.value);
+      self.show('lobby');
+    }));
+    L.appendChild(foot);
   };
 
   // 전투 화면: 일시정지 버튼만 (HOME 없음)
@@ -911,7 +1247,7 @@
     L.appendChild(button('ui-pause', 'II', function () { self.h.onPause(); }));
   };
 
-  // 일시정지 창: 진행(5초 카운트 후 재개) / 포기
+  // 일시정지 창: 진행(카운트다운 후 재개) / 포기
   MenuUI.prototype.openPause = function () {
     var self = this;
     this._openModal('일시정지', '', [
@@ -949,7 +1285,12 @@
     var st = this.o.stages[r.stageIndex];
     var box = el('div', 'ui-result-box' + (r.cleared ? ' clear' : ' defeat'));
     box.appendChild(el('div', 'ui-result-stage', 'STAGE ' + st.stage + '  ' + st.region));
-    box.appendChild(el('div', 'ui-result-title', r.cleared ? 'STAGE CLEAR' : '패배'));
+    var title = el('div', 'ui-result-title', r.cleared ? '' : '패배');
+    if (r.cleared) {
+      title.appendChild(el('div', 'ui-clear-stage', 'STAGE'));
+      title.appendChild(el('div', 'ui-clear-word', 'CLEAR'));
+    }
+    box.appendChild(title);
     if (r.cleared) {
       box.appendChild(el('div', 'ui-result-time', '클리어 시간 ' + formatTime(r.timeSec) + (r.newBest ? '  (최고 기록!)' : '')));
       if (r.gem) box.appendChild(el('div', 'ui-result-reward', '💎 +' + r.gem + '    ⚡ -' + r.staminaCost));
@@ -972,8 +1313,104 @@
     }
     L.appendChild(box);
     var foot = el('div', 'ui-row ui-footer');
-    foot.appendChild(button('', '재시도', function () { self.h.onRetry(); }));
-    foot.appendChild(button('ui-primary', '확인', function () { self.show('party'); }));
+    foot.appendChild(button('', r.cleared ? '한 번 더' : '재시도', function () { self.h.onRetry(); }));
+    foot.appendChild(button('ui-primary', '확인', function () { self.show('stages'); }));
+    L.appendChild(foot);
+  };
+
+  // 등급별 처치 수 한 줄 (일반·중갑·강습·암살·보스)
+  function gradeRow(grades) {
+    var row = el('div', 'ui-kill-grades');
+    for (var i = 0; i < GRADE_ORDER.length; i++) {
+      var cell = el('div', 'ui-kill-grade');
+      cell.appendChild(el('span', 'ui-kill-label', GRADE_ORDER[i][1]));
+      cell.appendChild(el('span', 'ui-kill-num', String(grades[GRADE_ORDER[i][0]] || 0)));
+      row.appendChild(cell);
+    }
+    return row;
+  }
+
+  function pad2(n) {
+    return (n < 10 ? '0' : '') + n;
+  }
+
+  function formatDate(ms) {
+    var d = new Date(ms);
+    return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+
+  // 3위까지의 처치 수와 시간 (편성·결과 화면). mark: 강조할 순위 (0: 없음)
+  MenuUI.prototype._topThree = function (mark) {
+    var top = this.o.save.data.endlessTop;
+    var box = el('div', 'ui-top3');
+    if (top.length === 0) box.appendChild(el('div', 'ui-hint', '아직 기록이 없습니다'));
+    for (var i = 0; i < 3 && i < top.length; i++) {
+      var cell = el('div', 'ui-top3-cell' + (i + 1 === mark ? ' mark' : ''));
+      cell.appendChild(el('span', 'ui-top3-rank', (i + 1) + '위'));
+      cell.appendChild(el('span', 'ui-top3-kills', '처치 ' + top[i].kills));
+      cell.appendChild(el('span', 'ui-top3-time', formatLongTime(top[i].timeSec)));
+      box.appendChild(cell);
+    }
+    return box;
+  };
+
+  // 무한 전투 기록 Top 5 창 (기획서 6.6)
+  MenuUI.prototype.openRecords = function () {
+    var self = this;
+    var top = this.o.save.data.endlessTop;
+    var m = this.modal;
+    m.textContent = '';
+    var box = el('div', 'ui-modal-box ui-record-box');
+    box.appendChild(el('div', 'ui-modal-title', '무한 전투 기록'));
+    var list = el('div', 'ui-scroll ui-record-list');
+    if (top.length === 0) list.appendChild(el('div', 'ui-hint', '아직 기록이 없습니다.'));
+    for (var i = 0; i < top.length; i++) {
+      var r = top[i];
+      var row = el('div', 'ui-record-row' + (i === 0 ? ' first' : ''));
+      var head = el('div', 'ui-record-head');
+      head.appendChild(el('span', 'ui-record-rank', (i + 1) + '위'));
+      head.appendChild(el('span', 'ui-record-kills', '처치 ' + r.kills));
+      for (var p = 0; p < r.party.length; p++) {
+        if (r.party[p]) head.appendChild(this._portrait(r.party[p], 'ui-record-portrait'));
+      }
+      row.appendChild(head);
+      row.appendChild(gradeRow(r.grades));
+      row.appendChild(el('div', 'ui-record-info', r.name + '  ·  ' + formatLongTime(r.timeSec) + '  ·  ' + formatDate(r.date)));
+      list.appendChild(row);
+    }
+    box.appendChild(list);
+    var foot = el('div', 'ui-row');
+    foot.appendChild(button('ui-primary', '닫기', function () { self._closeModal(); }));
+    box.appendChild(foot);
+    m.appendChild(box);
+    m.classList.remove('hidden');
+  };
+
+  // 무한 전투 결과 (r: { kills, grades, timeSec, abandoned, rank })
+  MenuUI.prototype.showEndlessResult = function (r) {
+    var self = this;
+    this.screen = 'result';
+    if (this.h.onScreenChange) this.h.onScreenChange('result');
+    this._closeModal();
+    this.countdown.classList.add('hidden');
+    var L = this.layer;
+    L.textContent = '';
+    L.className = 'ui-layer ui-result';
+    L.appendChild(this._header('결과'));
+    var box = el('div', 'ui-result-box endless');
+    box.appendChild(el('div', 'ui-result-stage', '무한 전투'));
+    box.appendChild(el('div', 'ui-result-title', '처치 ' + r.kills));
+    if (r.rank === 1) box.appendChild(el('div', 'ui-result-record', '최고 기록!'));
+    else if (r.rank > 0) box.appendChild(el('div', 'ui-result-record', '역대 ' + r.rank + '위 기록'));
+    box.appendChild(gradeRow(r.grades));
+    box.appendChild(el('div', 'ui-result-time', '버틴 시간 ' + formatLongTime(r.timeSec)));
+    box.appendChild(this._topThree(r.rank));
+    box.appendChild(el('div', 'ui-result-msg', r.abandoned ? ENDLESS_ABANDON_LINE : ENDLESS_LINES[(Math.random() * ENDLESS_LINES.length) | 0]));
+    box.appendChild(button('ui-small', '기록 보기', function () { self.openRecords(); }));
+    L.appendChild(box);
+    var foot = el('div', 'ui-row ui-footer');
+    foot.appendChild(button('', '한 번 더', function () { self.h.onRetry(); }));
+    foot.appendChild(button('ui-primary', '확인', function () { self.show('lobby'); }));
     L.appendChild(foot);
   };
 

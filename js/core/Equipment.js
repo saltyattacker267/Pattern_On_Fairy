@@ -82,10 +82,23 @@
     return out;
   };
 
-  // 능력치 수치 표시 문자열 (+0.5 / +13%)
+  // from 대신 to를 장착할 때 달라지는 능력치 목록 [{ stat, from, to, delta }] (표시 순서, 같은 능력치는 뺀다)
+  Equipment.diff = function (cfg, from, to) {
+    var a = Equipment.sum(cfg, [from], {});
+    var b = Equipment.sum(cfg, [to], {});
+    var out = [];
+    for (var i = 0; i < cfg.statOrder.length; i++) {
+      var stat = cfg.statOrder[i];
+      var delta = round2(b[stat] - a[stat]);
+      if (delta !== 0) out.push({ stat: stat, from: a[stat], to: b[stat], delta: delta });
+    }
+    return out;
+  };
+
+  // 능력치 수치 표시 문자열 (+5 / +13%)
   Equipment.formatStat = function (cfg, stat, value) {
     if (cfg.stats[stat].pct) return '+' + Math.round(value * 100) + '%';
-    return '+' + value.toFixed(1);
+    return '+' + Math.round(value);
   };
 
   // 아티팩트 이름 (예: 고급 의장검)

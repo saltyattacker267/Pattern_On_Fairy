@@ -1,5 +1,5 @@
 // 초기화 및 모듈 연결
-// 화면 흐름 (2026-12-13): 로비(MenuUI) → 스테이지 선택 → 편성 → 전투(캔버스) → 결과 → 편성 / 재시도
+// 화면 흐름 (2026-12-13): 로비(MenuUI) → 스테이지 선택 → 편성 → 전투(캔버스) → 결과 → 스테이지 선택 / 한 번 더(패배 시 재시도)
 // 전투 중에만 전투 갱신·키보드 입력을 켜고, 일시정지 시 멈춘 뒤 진행을 누르면 카운트다운 후 재개한다.
 (function (POF) {
   'use strict';
@@ -32,11 +32,15 @@
   // 뷰 (이벤트 구독을 위해 전투 시작 전에 생성)
   var sprites = new POF.SpriteCache(B.assets);
   var hudSkin = new POF.HudSkin(B.uiSkin.prefix, B.uiSkin.ext, B.hudSkin);
+  var background = new POF.BattleBackground(V, combat, bus, B.battleBg);
   var fieldRenderer = new POF.FieldRenderer(V, combat, mirrorGrid, bus, B.stage.moveSec, {
     ropeWarnSec: B.combat.ropeWarnSec,
     formation: B.stage.formation,
     sprites: sprites,
+    fxView: B.fxView,
     skin: hudSkin,
+    background: background,
+    bossView: new POF.BossView(V, B.boss.view, sprites),
     path: path,
     strikeSec: B.combat.strikeSec,
     strikeDashRatio: B.combat.strikeDashRatio,
@@ -44,6 +48,8 @@
     boss: B.boss
   });
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
+  gridRenderer.sprites = sprites;
+  gridRenderer.ringSize = B.fxView.runeInput;
 
   // 계정 저장 데이터 (계정 이름, 편성, 클리어 기록, 보유 동료)
   var EQ = POF.EquipmentData;
@@ -67,8 +73,11 @@
     comboX: V.width / 2,
     comboY: V.comboY
   }, hudSkin);
-  // 동료 스킬 연출: 중단 필드 동료 백뷰·버프 오오라·즉사 참격·치명타 / 액티브 컷인 (기획서 4.4)
+  // 동료 스킬 연출: 중단 필드 동료 백뷰·버프 오오라·일섬·치명타 / 액티브 컷인 (기획서 4.4)
   var skillFx = new POF.SkillFx(V, combat, bus, sprites, party, B.skill, mirrorGrid);
+  // 번갈아 공격하는 연출: 돌진은 FieldRenderer, 동료 제자리 그림은 SkillFx가 그린다
+  fieldRenderer.partners = party;
+  skillFx.field = fieldRenderer;
   // 열정 게이지·피버 연출 (기획서 4.5)
   var feverFx = new POF.FeverFx(V, combat, bus, sprites, party, B.fever, mirrorGrid);
 
@@ -77,6 +86,7 @@
     for (var s = 0; s < party.length; s++) {
       var id = save.data.party[s];
       var def = id && save.isOwned(id) ? POF.Partners.list[id] || null : null;
+      if (def) def = POF.Breakthrough.apply(def, save.breakLevel(id));
       party[s] = def;
       combat.setPartner(s, def);
     }
@@ -126,8 +136,10 @@
   // 화면 상태: 'battle'(전투 진행) / 'result'(결과, 멈춘 전투 화면 위에 표시) / 그 밖의 메뉴 화면
   var screen = '';
   var currentStage = 0;
+  var endless = false;     // 무한 전투 중 (한 번 더·포기 처리용)
   var paused = false;      // 일시정지 창이 열려 있음
-  var countdown = 0;       // 재개 카운트다운 남은 초 (0이면 없음)
+  var loadWait = 0;        // 이미지를 기다릴 수 있는 남은 시간 (초)
+  var countdown = 0;       // 시작·재개 카운트다운 남은 초 (0이면 없음)
   var shownCount = 0;      // 화면에 표시 중인 카운트 숫자 (바뀔 때만 DOM 갱신)
   var keyboard = null;
 
@@ -140,6 +152,11 @@
       if (screen !== 'battle' || paused) return;
       if (countdown > 0) {
         countdown -= scaledDt;
+        // 이미지를 덜 불러왔으면 숫자 1에서 잠시 기다린다
+        if (countdown <= 0 && loadWait > 0 && sprites.loading()) {
+          loadWait -= scaledDt;
+          countdown = 0.01;
+        }
         var n = countdown > 0 ? Math.ceil(countdown) : 0;
         if (n !== shownCount) {
           shownCount = n;
@@ -147,6 +164,7 @@
         }
         if (countdown <= 0) {
           countdown = 0;
+          fieldRenderer.reveal();
           ui.setPauseVisible(true);
           keyboard.enabled = true;
         }
@@ -163,6 +181,7 @@
     function render(realDt) {
       if (screen !== 'battle' && screen !== 'result') return; // 메뉴 화면에서는 캔버스를 그리지 않는다
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+      background.frozen = !battleRunning();
       fieldRenderer.render(ctx, realDt);
       fieldRenderer.renderHero(ctx, realDt);
       skillFx.renderField(ctx, realDt);
@@ -210,54 +229,30 @@
   function endDrag() {
     drag.active = false;
     strokeLocked = false;
-    flickSlot = -1;
-    flickDone = false;
     combat.cancelHold();
     path.reset();
   }
 
-  // 동료 스킬 상향 플릭 (기획서 4.4): 7번(1번 동료)·9번(2번 동료) 노드에서 시작한 터치는 바로 판정하지 않고 보류한다.
-  // 위로 flickMinPx 이상 밀어 올리면 플릭(궤적 판정·Miss 없음), 옆·아래로 노드를 벗어나거나 그대로 떼면 일반 드로잉으로 처리한다.
-  var flickSlot = -1;      // 보류 중인 플릭의 동료 슬롯 (-1: 보류 없음)
-  var flickDone = false;   // 플릭 처리 후 릴리즈까지 입력 무시
-  var flickX = 0;
-  var flickY = 0;
+  // 동료 스킬 터치 (기획서 4.4, 2026-12-27 사용자 결정): 좌우 동료 패널과 게이지를 누르면 발동한다.
+  // 화면 가장자리부터 게이지 안쪽 끝까지 누를 수 있다. 빈 슬롯은 -1 (일반 드로잉)
+  var panelTouchW = panelPad + panelW + B.hudSkin.energy.gap + B.hudSkin.energy.w + B.hudSkin.energy.frameOut;
 
-  function flickSlotAt(x, y) {
-    var nodes = B.input.skillNodes;
-    var r = inputGrid.hitRadius;
-    for (var s = 0; s < nodes.length && s < party.length; s++) {
-      if (!party[s]) continue; // 빈 슬롯은 플릭 없음 (일반 드로잉)
-      var dx = x - inputGrid.x[nodes[s]];
-      var dy = y - inputGrid.y[nodes[s]];
-      if (dx * dx + dy * dy <= r * r) return s;
-    }
-    return -1;
-  }
-
-  // 보류 중 이동 판정: 플릭이면 true (스킬 발동 시도), 일반 드로잉으로 넘기면 보류 해제 후 시작점부터 궤적 반영
-  function updateFlick(x, y) {
-    var up = flickY - y;
-    var side = x - flickX;
-    if (side < 0) side = -side;
-    if (up >= B.skill.flickMinPx && up > side) {
-      combat.useSkill(flickSlot);
-      flickSlot = -1;
-      flickDone = true;
-      return;
-    }
-    var node = B.input.skillNodes[flickSlot];
-    var dx = x - inputGrid.x[node];
-    var dy = y - inputGrid.y[node];
-    var r = inputGrid.hitRadius;
-    // 위쪽(그리드 바깥)으로 아직 덜 밀어 올린 상태는 계속 보류
-    if (dx * dx + dy * dy > r * r && !(up > side)) {
-      flickSlot = -1;
-      feedSegment(flickX, flickY, x, y);
-    }
+  function skillSlotAt(x, y) {
+    if (y < botTop) return -1;
+    var slot = x <= panelTouchW ? 0 : (x >= V.width - panelTouchW ? 1 : -1);
+    return slot >= 0 && slot < party.length && party[slot] ? slot : -1;
   }
 
   var input = new POF.PointerInput(canvas, {
+    // 패널 누르기: 다른 손가락으로 그리거나 누르고 있는 중에도 받는다. 게이지가 덜 찼으면 아무 일도 없다 (Miss 아님)
+    onTap: function (x, y) {
+      if (!battleRunning() || combat.isFever()) return false;
+      var slot = skillSlotAt(x, y);
+      if (slot < 0) return false;
+      // 키보드로 입력하던 궤적은 비운다 (터치 드로잉 중이면 궤적 유지)
+      if (combat.useSkill(slot) && !drag.active) endDrag();
+      return true;
+    },
     onDown: function (x, y) {
       if (y < botTop) return false; // 컨트롤 존에서만 드로잉 시작
       // 피버 중: 컨트롤 존 탭은 난타 1회 (드래그를 시작하지 않으므로 여러 손가락 연타 가능)
@@ -265,32 +260,18 @@
         combat.feverTap();
         return false;
       }
-      if (path.length > 0) return false; // 키보드 입력 중에는 터치/마우스 무시
+      // 키보드로 입력하던 궤적이 있으면 버리고 새로 그린다 (키보드와 터치/마우스를 언제든 바꿔 쓸 수 있게, 페널티 없음)
       path.reset();
       strokeLocked = false;
       combat.cancelHold();
       drag.active = true;
       drag.x = x;
       drag.y = y;
-      flickDone = false;
-      flickSlot = flickSlotAt(x, y);
-      if (flickSlot >= 0) {
-        flickX = x;
-        flickY = y;
-      } else {
-        feedSegment(x, y, x, y);
-      }
+      feedSegment(x, y, x, y);
       return true;
     },
     onMove: function (x, y) {
       if (!drag.active) return;
-      if (flickDone) return;
-      if (flickSlot >= 0) {
-        updateFlick(x, y);
-        drag.x = x;
-        drag.y = y;
-        return;
-      }
       feedSegment(drag.x, drag.y, x, y);
       checkHoldLeave(x, y);
       drag.x = x;
@@ -298,17 +279,7 @@
     },
     onUp: function (x, y) {
       if (!drag.active) return;
-      if (flickDone) {
-        endDrag();
-        return;
-      }
-      if (flickSlot >= 0) {
-        // 플릭 없이 뗌: 시작점부터 일반 드로잉으로 처리
-        flickSlot = -1;
-        feedSegment(flickX, flickY, x, y);
-      } else {
-        feedSegment(drag.x, drag.y, x, y);
-      }
+      feedSegment(drag.x, drag.y, x, y);
       // 판정 전 릴리즈 = 중도 포기 (노드를 하나라도 거쳤으면 Miss)
       if (!strokeLocked) combat.releaseStroke(path.length);
       endDrag();
@@ -391,6 +362,18 @@
       ui.showToast('피로도가 부족합니다. + 버튼으로 회복하세요');
       return;
     }
+    endless = false;
+    enterBattle(stageIndex);
+  }
+
+  // 무한 전투 시작 (편성 화면 출전 / 결과 화면 한 번 더). 피로도를 쓰지 않는다 (기획서 6.6)
+  function startEndless() {
+    endless = true;
+    enterBattle(0);
+  }
+
+  // 전투 화면으로 들어가 카운트다운을 시작한다 (스테이지 / 무한 전투 공통)
+  function enterBattle(stageIndex) {
     endDrag();
     battleKills = 0;
     applyParty();
@@ -400,9 +383,33 @@
     countdown = 0;
     shownCount = 0;
     lastPattern = null;
-    combat.startStage(stageIndex);
+    combat.setMode(endless ? B.modes.endless : B.modes.stage);
+    if (endless) combat.startEndless();
+    else combat.startStage(stageIndex);
+    fieldRenderer.standby = true; // 카운트다운이 끝날 때까지 몬스터를 숨긴다 (2026-12-27 사용자 요청)
     ui.show('battle');
-    keyboard.enabled = true;
+    keyboard.enabled = false;
+    if (endless && !save.data.feverHelpSeen) {
+      // 무한 전투 첫 진입: 피버 도움말을 닫으면 카운트다운 시작 (2026-12-27 사용자 요청)
+      paused = true;
+      ui.setPauseVisible(false);
+      ui.openFeverHelp(function () {
+        save.markFeverHelpSeen();
+        paused = false;
+        startCountdown();
+      });
+      return;
+    }
+    startCountdown();
+  }
+
+  // 전투 시작·재개 전 카운트다운. 끝나면 전투와 키보드 입력이 시작된다 (update)
+  function startCountdown() {
+    countdown = B.ui.countdownSec;
+    loadWait = B.ui.loadWaitSec;
+    shownCount = countdown;
+    ui.setCountdown(shownCount);
+    ui.setPauseVisible(false);
   }
 
   function openPause() {
@@ -429,6 +436,13 @@
     uiSkin: B.uiSkin,
     equip: EQ,
     outgame: OG,
+    help: POF.Help,
+    helpOpts: {
+      labels: B.input.keyLabels,
+      vars: { hold: B.combat.holdRepeatSec, miss: B.combat.missRopeBurnSec, lock: B.input.keyMissLockMs / 1000,
+        feverSec: B.fever.tapSec, feverTaps: B.fever.healTaps, feverHeal: B.fever.healAmount }
+    },
+    heroCard: B.fever.heroCard,
     baseStats: { maxHp: B.combat.playerMaxHp, attack: B.combat.baseAttack, crit: B.combat.critChance, energyEff: B.combo.energyEfficiency },
     handlers: {
       onScreenChange: function (name) {
@@ -441,17 +455,23 @@
         }
       },
       onStartBattle: startBattle,
-      onRetry: function () { startBattle(currentStage); },
+      onStartEndless: startEndless,
+      onRetry: function () {
+        if (endless) startEndless();
+        else startBattle(currentStage);
+      },
       onPause: openPause,
       onResume: function () {
         paused = false;
-        countdown = B.ui.resumeCountdownSec;
-        shownCount = 0;
-        ui.setPauseVisible(false);
+        startCountdown();
       },
       onAbandon: function () {
         save.addQuestProgress('kill', battleKills);
         battleKills = 0;
+        if (endless) {
+          finishEndless(true);
+          return;
+        }
         ui.showResult({ stageIndex: currentStage, cleared: false, timeSec: combat.elapsed, newBest: false, abandoned: true });
       },
       getKeyLabelMode: function () { return keyLabelMode; },
@@ -497,6 +517,20 @@
       gem: gem, staminaCost: cleared ? OG.stamina.clearCost : 0 });
   });
 
+  // 무한 전투 결과: 보상·피로도 없이 처치 수만 퀘스트에 반영한다 (기획서 6.6)
+  bus.on(POF.Events.ENDLESS_RESULT, function (kills, timeSec) {
+    if (screen !== 'battle') return;
+    save.addQuestProgress('kill', battleKills);
+    battleKills = 0;
+    finishEndless(false);
+  });
+
+  // 기록을 저장하고 결과 화면을 연다 (포기해도 그때까지의 처치 수는 기록한다)
+  function finishEndless(abandoned) {
+    var rank = save.recordEndless(combat.kills, combat.killsByGrade, combat.elapsed, B.modes.endless.recordMax);
+    ui.showEndlessResult({ kills: combat.kills, grades: combat.killsByGrade, timeSec: combat.elapsed, abandoned: abandoned, rank: rank });
+  }
+
   // 전투 중 Esc = 일시정지, 앱 전환·화면 꺼짐 시 자동 일시정지
   window.addEventListener('keydown', function (e) {
     if (e.code === 'Escape' && screen === 'battle') openPause();
@@ -516,6 +550,6 @@
   debugBar.appendChild(bossBtn);
 
   resize();
-  ui.show('lobby');
+  ui.show(save.data.named ? 'lobby' : 'name');
   loop.start();
 })(window.POF = window.POF || {});

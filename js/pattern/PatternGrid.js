@@ -81,5 +81,10 @@
     return m;
   };
 
+  // 앞뒤 노드와 가로·세로·대각선 일직선인 가운데 노드인지 (1-4-7의 4). 시작·끝 노드와 꺾이는 노드는 아니다
+  PatternGrid.isPassNode = function (nodes, i, n) {
+    return i > 0 && i < n - 1 && PatternGrid.middleOf(nodes[i - 1], nodes[i + 1]) === nodes[i];
+  };
+
   POF.PatternGrid = PatternGrid;
 })(window.POF = window.POF || {});

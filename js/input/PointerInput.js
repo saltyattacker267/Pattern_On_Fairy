@@ -41,12 +41,13 @@
 
   PointerInput.prototype._onDown = function (e) {
     e.preventDefault();
-    if (this.activeId !== -1) return;              // 멀티터치 차단
     if (e.button > 0) return;                      // 마우스 보조 버튼 무시
-    if (e.timeStamp - this.lastUpTime < this.guardMs) return; // 고스트 터치 차단
 
     var x = (e.clientX - this.offsetX) * this.scaleX;
     var y = (e.clientY - this.offsetY) * this.scaleY;
+    if (this.handler.onTap && this.handler.onTap(x, y)) return; // 누르는 즉시 끝나는 입력 (동료 스킬). 드래그 중 다른 손가락도 허용
+    if (this.activeId !== -1) return;              // 멀티터치 차단
+    if (e.timeStamp - this.lastUpTime < this.guardMs) return; // 고스트 터치 차단
     if (!this.handler.onDown(x, y)) return;
 
     this.activeId = e.pointerId;

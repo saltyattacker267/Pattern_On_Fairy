@@ -2,10 +2,11 @@
 // - 열정 게이지: 중단 플레이어 필드 하단, 플레이어 HP 막대 바로 아래 금색 가로 막대 (가득 차면 맥동)
 // - 피버 1부(진입 연출): 하단 컨트롤 존 어둡게, 주인공·편성 동료 얼굴 크롭 컷인 띠가 좌우 교차로 지나가고 금색 FEVER! 로고 바운스
 // - 피버 2부(탭 난타): 컨트롤 존 중앙 TOUCH! 점멸 + 남은 시간 막대 + 탭 수, 탭마다 사수(주인공·동료 번갈아)에서 몬스터로 빛의 투사체
-// - 피버 중 상단 몬스터 필드에 방사형 속도선 (전진 비행 3배속 체감, 배경 스크롤은 아직 없음)
+// - 피버 중 상단 몬스터 필드에 방사형 속도선 (전진 비행 3배속 체감, 배경 스크롤 배속은 BattleBackground)
 // - 회복 보너스: 피버 종료 시 주인공 위 +HP 상승 텍스트
 // - 피버 중 화면 테두리 금색 맥동 + 가장자리 광채, 상단 몬스터 필드에 FEVER 배지·남은 시간 (2026-12-13 실기기 피드백: 상단에서 피버 상태가 안 보임)
-// - 열정 게이지는 피버가 진행되는 동안 줄어들고, 피버를 쓴 스테이지에서는 빈 상태로 표시한다
+// - 열정 게이지는 피버가 진행되는 동안 줄어들고, 끝나면 0부터 다시 찬다
+// - 피버 3부(종료 연출): 컨트롤 존 가림막이 걷히며 "피버 종료"와 탭 수를 보여 준다. 그동안의 연타는 버려진다
 // 전투 모델(StageCombat)은 읽기 전용으로만 참조한다. 투사체는 고정 크기 풀을 쓴다.
 (function (POF) {
   'use strict';
@@ -56,6 +57,8 @@
 
     this._tapTexts = [];
     for (var i = 0; i < MAX_TAP_TEXT; i++) this._tapTexts.push(i + ' HIT');
+    this._secTexts = []; // 남은 시간 0.1초 단위
+    for (i = 0; i <= Math.ceil(this.cfg.tapSec * 10); i++) this._secTexts.push((i / 10).toFixed(1) + '초');
 
     var self = this;
     bus.on(E.FEVER_BOLT, function (shooter) {
@@ -64,7 +67,7 @@
     bus.on(E.FEVER_END, function (healed) {
       if (healed > 0) {
         self._healT = 0;
-        self._healText = '+' + healed.toFixed(1) + ' HP';
+        self._healText = '+' + Math.round(healed) + ' HP';
       }
     });
     bus.on(E.STAGE_STARTED, function () {
@@ -128,7 +131,7 @@
   // 열정 게이지 + 속도선 + 투사체 + 회복 텍스트 (FieldRenderer·SkillFx 다음, 그리드 이전에 그린다)
   FeverFx.prototype.renderField = function (ctx, realDt) {
     this._time += realDt;
-    if (this.combat.isFever()) this._drawSpeedLines(ctx);
+    if (this.combat.isFeverActive()) this._drawSpeedLines(ctx);
     this._drawPassion(ctx, realDt);
     this._drawBolts(ctx, realDt);
     if (this._healT >= 0) {
@@ -144,6 +147,10 @@
     if (!combat.isFever()) return;
     var v = this.view;
     var fc = this.cfg;
+    if (combat.feverPhase === 3) {
+      this._drawOutro(ctx, clamp01(combat.feverTimer / fc.outroSec));
+      return;
+    }
     var intro = combat.feverPhase === 1;
     var p = intro ? clamp01(combat.feverTimer / fc.introSec) : 1;
 
@@ -159,9 +166,48 @@
       this._drawLogo(ctx, p);
     } else {
       var tp = clamp01(combat.feverTimer / fc.tapSec);
+      if (combat.isFeverPaused()) {
+        this._drawPaused(ctx, tp);
+        return;
+      }
       this._drawBadge(ctx, tp);
       this._drawTouch(ctx, tp);
     }
+  };
+
+  // 종료 연출 (p: 진행률 0~1): 테두리와 가림막이 걷히며 그리드가 다시 드러난다
+  FeverFx.prototype._drawOutro = function (ctx, p) {
+    var v = this.view;
+    var fade = 1 - p;
+    ctx.globalAlpha = 0.72 * fade;
+    ctx.fillStyle = '#05050F';
+    ctx.fillRect(0, this.botTop, v.width, v.height - this.botTop);
+    ctx.globalAlpha = 1;
+    this._drawFrame(ctx, fade);
+
+    var cx = v.width / 2;
+    var cy = this.botTop + (v.height - this.botTop) * 0.42;
+    var k = clamp01(p / 0.2);
+    var scale = 1.4 - 0.4 * k * (2 - k);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = p < 0.75 ? k : (1 - p) / 0.25;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = 8;
+    ctx.strokeStyle = '#1A1430';
+    ctx.font = 'bold 54px sans-serif';
+    ctx.strokeText('피버 종료', 0, 0);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('피버 종료', 0, 0);
+    ctx.font = 'bold 28px sans-serif';
+    var text = this._tapTexts[this.combat.feverTaps < MAX_TAP_TEXT ? this.combat.feverTaps : MAX_TAP_TEXT - 1];
+    ctx.strokeText(text, 0, 54);
+    ctx.fillStyle = GOLD;
+    ctx.fillText(text, 0, 54);
+    ctx.restore();
+    ctx.globalAlpha = 1;
   };
 
   // 피버 중 화면 테두리: 금색 맥동 테두리 + 가장자리 안쪽 광채 (fade: 진입 페이드 0~1)
@@ -185,12 +231,6 @@
     ctx.shadowBlur = 18 + 14 * pulse;
     ctx.lineWidth = 5 + 3 * pulse;
     ctx.strokeRect(3, 3, w - 6, h - 6);
-    // 상단 몬스터 필드와 중단 경계선도 금색으로 강조
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(0, this.topH);
-    ctx.lineTo(w, this.topH);
-    ctx.stroke();
     ctx.shadowBlur = 0;
     ctx.globalAlpha = 1;
   };
@@ -230,7 +270,7 @@
     var v = this.view;
     var combat = this.combat;
     var ratio = combat.passionRatio();
-    // 피버를 쓴 스테이지: 진입 연출 중 가득, 탭 난타 동안 남은 시간만큼 줄어들고 끝나면 빈 게이지
+    // 진입 연출 중 가득, 탭 난타 동안 남은 시간만큼 줄어들고 끝나면 빈 게이지
     if (combat.feverUsed) {
       if (combat.feverPhase === 1) ratio = 1;
       else if (combat.feverPhase === 2) ratio = 1 - clamp01(combat.feverTimer / this.cfg.tapSec);
@@ -486,9 +526,10 @@
     ctx.globalAlpha = 1;
 
     // 남은 시간
+    this._drawSec(ctx, cx, cy + 54, p);
     var bw = 260;
     var bx = cx - bw / 2;
-    var by = cy + 52;
+    var by = cy + 74;
     ctx.fillStyle = 'rgba(255,255,255,0.15)';
     ctx.fillRect(bx, by, bw, 8);
     ctx.fillStyle = GOLD;
@@ -501,6 +542,36 @@
     ctx.font = 'bold 24px sans-serif';
     ctx.fillStyle = taps >= this.cfg.healTaps ? '#4CFF8A' : '#FFFFFF';
     ctx.fillText(this._tapTexts[taps < MAX_TAP_TEXT ? taps : MAX_TAP_TEXT - 1], cx, by + 36);
+  };
+
+  // 막대 위 남은 시간 (0.1초 단위로 올림)
+  FeverFx.prototype._drawSec = function (ctx, cx, y, p) {
+    var i = Math.ceil(this.cfg.tapSec * (1 - p) * 10 - 1e-6);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.fillStyle = GOLD;
+    ctx.fillText(this._secTexts[i < 0 ? 0 : i], cx, y);
+  };
+
+  // 보스 등장·지역 이동 연출 중: 남은 시간을 멈춘 채 곧 이어진다고 알린다
+  FeverFx.prototype._drawPaused = function (ctx, p) {
+    var v = this.view;
+    var cx = v.width / 2;
+    var cy = this.botTop + (v.height - this.botTop) * 0.42;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 34px sans-serif';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('피버 유지 중', cx, cy);
+    this._drawSec(ctx, cx, cy + 54, p);
+    var bw = 260;
+    ctx.fillStyle = 'rgba(255,255,255,0.15)';
+    ctx.fillRect(cx - bw / 2, cy + 74, bw, 8);
+    ctx.fillStyle = GOLD;
+    ctx.globalAlpha = 0.6;
+    ctx.fillRect(cx - bw / 2, cy + 74, bw * (1 - p), 8);
+    ctx.globalAlpha = 1;
   };
 
   // 회복 보너스: 주인공 위로 떠오르는 초록 +HP

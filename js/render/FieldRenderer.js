@@ -1,17 +1,18 @@
 // 상단 몬스터 필드 / 중단 플레이어 필드 렌더링 (에셋 없이 Canvas 벡터 드로잉)
 // - 진행 헤더 (STAGE / TARGET / TYPE), 3x3 룬 프레임, 몬스터 HP 바, 밧줄 공격 타이머 (기획서 1.2)
 // - 일반/중갑/암살/강습: 노드별 소형 몬스터 무리 (SwarmView). 정답 궤적 순서는 표시하지 않는다.
-// - 보스: 페이즈 일러스트 + 끝점 맥동 / 닫힌 궤적 이중 회전 링 마커.
-//   일러스트 파일이 없으면 [임시] 반투명 무지개 궤적 선으로 대체한다.
+// - 보스: 궤적 모양으로 조립한 구조물 + 끝점 맥동 / 닫힌 궤적 이중 회전 링 마커, 흐린 보스가 뒤에서 튕겨 다닌다 (BossView, 기획서 4.6)
+//   구조물 파일이 없으면 [임시] 반투명 무지개 궤적 선으로 대체한다.
 // - 스프라이트 파일이 없으면 [임시] 벡터 그림으로 대체한다 (SpriteCache)
 // - 정타 시 요정 섬광 돌진: 주인공이 작아지며 몬스터 프레임의 시작 노드로 직접 날아가 별빛 폭발 + 검기 호,
 //   이후 원위치 점멸 복귀 (기획서 4.3)
+//   타격마다 주인공 → 1번 동료 → 2번 동료 순으로 번갈아 돌진한다 (연출만, 2026-12-27 사용자 결정). 빈 슬롯은 건너뛴다.
 // - 필드 그리드 위치에 따라 미러 그리드(mirrorGrid) 레이아웃을 갱신하고, 위치 변경은 미끄러지듯 보간한다
 // - 플레이어 HP, 경과 시간, 주인공 플레이스홀더, 피격/정타 플래시
 // - 보스 등장 연출 (기획서 3.5): ① 경보(Dim, 룬 문양 띠, WARNING 점멸, 미세 진동) ② 확대 등장 + 이름 카드 슬라이드 인
 //   ③ 이름 카드 퇴장, 3x3 룬 프레임 조립, 밧줄 점화. 페이즈 전환 연출: 섬광 + PHASE N. 사운드는 미구현.
 // - 보스 형태 변환 기믹 (기획서 6.3): 예고 중 몬스터 필드를 가림막으로 덮고 순환 아이콘 회전 (입력 잠금, 밧줄 정지 표시),
-//   좌우 반전 적용 시 보스 이미지가 가로로 뒤집힌다 (페이즈당 이미지 1장 유지, Canvas 변환)
+//   막이 걷히면 변환된 노드 모양으로 구조물이 다시 조립된다
 // - 측면 강습: 보스는 화면 밖으로 빠졌다가 반대쪽에서 진입, 무리는 반대편으로 돌진(프레임 잔상).
 //   발톱 방어 중에는 방어 대각선을 따라 붉은 세 줄 발톱 자국(Canvas 효과), 막기 성공 시 방패 섬광 + BLOCK!
 //   방어 중에는 "발톱대로 그어야 한다"는 것만 보이도록 보스 그림·궤적 마커를 숨기고 무리는 옅게 표시한다.
@@ -26,6 +27,7 @@
   var NO_DASH = [];
   var ROPE_DASH = [3, 4];
   var STRIKE_COLOR = '#FFF3A0';
+  var HERO = -1; // 공격 캐릭터 번호: 주인공 (0 이상은 동료 슬롯)
   var HUE_STEPS = 36;
   var MAX_TIME_TEXT = 1000;
   var FORM_LETTERS = 'ABCDEFGHI';
@@ -63,7 +65,10 @@
     this.moveSec = moveSec;
     this.ropeWarnSec = opts.ropeWarnSec;
     this.sprites = opts.sprites;
+    this.fxView = opts.fxView; // 기믹 효과 그림 크기 (Balance.fxView)
     this.skin = opts.skin;     // HUD 부품 이미지 (HudSkin)
+    this.background = opts.background || null; // 전투 배경 (BattleBackground, 없으면 단색)
+    this.bossView = opts.bossView; // 보스 모습·구조물 (BossView)
     this.path = opts.path;
     this.swarm = new POF.SwarmView(opts.formation);
     this.formationCfg = opts.formation;
@@ -76,6 +81,14 @@
     this._fgHead = 0;
     this._assaultFromCol = 0;   // 보스 측면 강습 이탈 시작 위치
     this._guardT = 0;           // 발톱 방어 경과 시간
+    this._dualA = null;         // 쌍두 공격 두 궤적 (막은 뒤 흩어지는 연출까지 기억)
+    this._dualB = null;
+    this._dualBurstA = 0;       // 막은 궤적이 흩어지는 진행도 (0~1)
+    this._dualBurstB = 0;
+    this._groggyT = 0;          // 그로기 표시 경과 시간
+    this._groggyFade = 0;       // 그로기 종료 후 선명한 보스가 흐려지며 남은 정도 (1 -> 0)
+    this._groggyFromX = 0;      // 그로기 시작 때 흐린 보스가 있던 위치
+    this._groggyFromY = 0;
     this._blockT = -1;          // 방어 성공 연출 경과 시간 (-1: 없음)
     this._blockNode = 5;
     this._swarmPattern = null; // 무리가 현재 서 있는 대형 (대형 변경 감지용)
@@ -101,6 +114,10 @@
     this._heroH = 0;
     this._strikeT = -1;        // 섬광 돌진 경과 시간 (-1: 없음)
     this._strikeNode = 0;      // 타격 시작 노드
+    this.partners = null;      // 편성 동료 (슬롯 순서, 빈 슬롯 null). main.js가 연결한다
+    this._strikeWho = HERO;    // 지금 돌진하는 캐릭터 (HERO 또는 동료 슬롯)
+    this._nextWho = HERO;      // 다음 타격 차례
+    this._forcedWho = HERO;    // 확정 치명타 패시브를 가진 동료가 차례와 상관없이 공격 (HERO: 없음)
     this._cell = 0;            // 이번 프레임 필드 칸 크기 (render에서 계산, renderFront에서 사용)
     this._heroX = view.width / 2;
     this._heroY = this.topH + this.midH / 2;
@@ -120,6 +137,7 @@
     }
     this._time = 0;
 
+    this.standby = false;   // 전투 시작 카운트다운: 몬스터 쪽은 배경만 보인다 (main.js)
     this.stageText = '';
     this.targetText = '';
     this.warningText = '';
@@ -129,6 +147,7 @@
     this.playerHpText = '';
     this.resultText = '';
     this.resultSubText = '';
+    this._clearT = -1;  // 클리어 글자 연출 경과 시간 (-1: 클리어 아님)
     this.hpRatio = 1;
     this.playerHpRatio = 1;
     this.patternColor = GRADE_COLORS.normal;
@@ -145,16 +164,26 @@
     this.flashTimer = 0;
     this.flashDuration = 0.15;
     this.flashColor = '#FFFFFF';
+    this._flashFills = {}; // 플래시 색 -> 세로 그라데이션
 
     var self = this;
     bus.on(E.STAGE_STARTED, function (index) {
       var stage = combat.stages[index];
-      self.stageText = 'STAGE ' + stage.stage + '  ' + stage.region;
+      self.stageText = (combat.endless ? '무한 ' : 'STAGE ' + stage.stage) + '  ' + stage.region;
       self.resultText = '';
       self.resultSubText = '';
     });
     bus.on(E.STAGE_STARTED, function (index) {
       if (self.sprites) self.sprites.preloadStage(combat.stages[index], combat.bosses[index]);
+      if (self.sprites && combat.endless) self.sprites.preloadMonsters(combat.stages);
+    });
+    // 무한 전투: 다음 지역 보스 이미지를 미리 불러오고, 지역 이름과 처치 수를 바꾼다
+    bus.on(E.REGION_NEXT, function (index) {
+      if (self.sprites) self.sprites.preloadStage(combat.stages[index], combat.bosses[index]);
+    });
+    bus.on(E.REGION_CHANGED, function (index) {
+      self.stageText = '무한   ' + combat.stages[index].region;
+      self.warningText = '';
     });
     bus.on(E.MONSTER_SPAWNED, function (waveIndex) {
       self._ropeDisp = 1;
@@ -168,7 +197,8 @@
       }
       self._blockT = -1;
       for (var g = 0; g < FRAME_GHOSTS; g++) self._fgLife[g] = 0;
-      self.targetText = 'TARGET: [ ' + pad2(waveIndex + 1) + ' / ' + pad2(combat.waveCount) + ' ]';
+      self.targetText = combat.endless ? '처치 ' + combat.kills
+        : 'TARGET: [ ' + pad2(waveIndex + 1) + ' / ' + pad2(combat.waveCount) + ' ]';
       self.warningText = combat.isBoss() ? 'WARNING: BOSS' : '';
       if (combat.isBoss()) {
         self.bossNameText = combat.boss.name;
@@ -176,6 +206,8 @@
         self._flipDisp = 1;
         self._rotDisp = 0;
       }
+      self._dualA = self._dualB = null;
+      self._groggyFade = 0;
       self._teleFade = 1;
       self.patternColor = combat.isBoss() ? '' : GRADE_COLORS[combat.def.grade];
       // 등장 위치는 보간 없이 즉시 배치
@@ -203,18 +235,30 @@
       }
     });
     bus.on(E.MONSTER_HP, function (hp, maxHp) {
-      self.hpText = hp.toFixed(1) + ' / ' + maxHp.toFixed(1);
+      self.hpText = Math.round(hp) + ' / ' + Math.round(maxHp);
       self.hpRatio = maxHp > 0 ? hp / maxHp : 0;
     });
     bus.on(E.PLAYER_HP, function (hp, maxHp) {
-      self.playerHpText = 'HP ' + hp.toFixed(1) + ' / ' + maxHp.toFixed(1);
+      self.playerHpText = 'HP ' + Math.round(hp) + ' / ' + Math.round(maxHp);
       self.playerHpRatio = maxHp > 0 ? hp / maxHp : 0;
     });
     bus.on(E.PATTERN_HIT, function (dmg, node) {
       self._flash('#FFFFFF', 0.12);
       self._strikeT = 0;
       self._strikeNode = node;
+      self._pickAttacker();
       if (!combat.isBoss()) self.swarm.hit();
+    });
+    // 스킬 직후 확정 치명타 (바로 뒤에 PATTERN_HIT가 온다): 그 동료가 직접 공격한다
+    bus.on(E.PARTNER_PASSIVE, function (slot) {
+      var pd = self.partners ? self.partners[slot] : null;
+      if (pd && pd.passive.type === 'critAfterSkill') self._forcedWho = slot;
+    });
+    bus.on(E.STAGE_STARTED, function () {
+      self._strikeT = -1;
+      self._strikeWho = HERO;
+      self._nextWho = HERO;
+      self._forcedWho = HERO;
     });
     bus.on(E.SWARM_GIMMICK, function () {
       self._gimmickShift = true;
@@ -225,6 +269,21 @@
     bus.on(E.SIDE_ASSAULT, function () {
       if (combat.isBoss()) self._assaultFromCol = self._dispCol;
       else self._frameDash = true;
+      self._dualA = combat.dualA;
+      self._dualB = combat.dualB;
+      self._dualBurstA = self._dualBurstB = 0;
+    });
+    bus.on(E.GROGGY_START, function () {
+      self._snapFrame();
+      self._groggyT = 0;
+      self._groggyFromX = self.bossView.x;
+      self._groggyFromY = self.bossView.y;
+    });
+    bus.on(E.GROGGY_END, function (hit) {
+      // 보스는 있던 자리에서 흐려지며 다시 튕겨 다니고, 구조물은 새 위치에서 조립된다
+      self._snapFrame();
+      self._groggyFade = 1;
+      if (hit) self._flash('#FFE600', 0.3);
     });
     bus.on(E.GUARD_START, function () {
       // 보스는 진입 연출 동안 이미 발톱을 그리기 시작했으므로 이어서 진행 (무리만 새로 시작)
@@ -233,6 +292,11 @@
     bus.on(E.GUARD_BLOCK, function (node) {
       self._blockT = 0;
       self._blockNode = node;
+      // 마지막 궤적을 막으면 방어가 바로 끝나므로 여기서 흩어지기 시작한다
+      if (combat.isDual() && self._dualA) {
+        if (!combat.dualA && self._dualBurstA === 0) self._dualBurstA = 0.01;
+        if (!combat.dualB && self._dualBurstB === 0) self._dualBurstB = 0.01;
+      }
       self._flash(BLOCK_COLOR, 0.2);
     });
     // 타격 연출 종료 후 반응: 대형 변경이 없으면(MONSTER_PATTERN 미수신) 렌더 시 제자리 점프
@@ -241,6 +305,7 @@
     });
     bus.on(E.MONSTER_KILLED, function () {
       self._hitPending = false;
+      if (combat.endless) self.targetText = '처치 ' + combat.kills;
       if (!combat.isBoss()) self.swarm.kill();
     });
     bus.on(E.PATTERN_MISS, function () {
@@ -251,13 +316,32 @@
     });
     bus.on(E.STAGE_CLEARED, function (index, clearTimeSec) {
       self.resultText = 'CLEAR!';
+      self._clearT = 0;
       self.resultSubText = 'TIME ' + clearTimeSec.toFixed(1) + 's';
     });
     bus.on(E.PLAYER_DEAD, function () {
-      self.resultText = 'GAME OVER';
+      self.resultText = combat.endless ? '도전 종료' : 'GAME OVER';
+      self._clearT = -1;
       self.resultSubText = '';
     });
   }
+
+  // 카운트다운이 끝나면 첫 몬스터가 뛰어오르며 등장한다
+  FieldRenderer.prototype.reveal = function () {
+    if (!this.standby) return;
+    this.standby = false;
+    this.swarm.hopAll();
+  };
+
+  // 3x3 프레임을 미끄러짐 없이 현재 위치로 옮긴다
+  FieldRenderer.prototype._snapFrame = function () {
+    this._dispCol = this._fromCol = this._toCol = this.combat.posCol;
+    this._dispRow = this._fromRow = this._toRow = this.combat.posRow;
+    this._moveT = 1;
+    this._teleFade = 1;
+    this._flipDisp = 1;
+    this._rotDisp = 0;
+  };
 
   FieldRenderer.prototype._flash = function (color, duration) {
     this.flashColor = color;
@@ -265,10 +349,24 @@
     this.flashTimer = duration;
   };
 
+  // 아래로 갈수록 옅어지는 플래시 (기획서 3.4 경계 없는 연결). 색마다 처음 한 번만 만든다.
+  FieldRenderer.prototype._flashFill = function (ctx, color) {
+    var g = this._flashFills[color];
+    if (!g) {
+      g = ctx.createLinearGradient(0, 0, 0, this.topH + this.midH);
+      g.addColorStop(0, color);
+      g.addColorStop(0.5, color);
+      g.addColorStop(1, color + '00');
+      this._flashFills[color] = g;
+    }
+    return g;
+  };
+
   // 보스 위치 변경 감지 및 미끄러짐 보간
   FieldRenderer.prototype._updateMove = function (realDt) {
     var combat = this.combat;
-    if (combat.posCol !== this._toCol || combat.posRow !== this._toRow) {
+    // 측면 강습 연출 중에는 아래에서 위치를 직접 정한다 (여기서 이동을 다시 시작하면 도약 보스가 위로 밀린다)
+    if (combat.state !== StageCombat.STATE_ASSAULT && (combat.posCol !== this._toCol || combat.posRow !== this._toRow)) {
       this._fromCol = this._dispCol;
       this._fromRow = this._dispRow;
       this._toCol = combat.posCol;
@@ -312,16 +410,31 @@
       var dt = combat.directionTime();
       var exitLeft = combat.assaultDir < 0; // 왼쪽으로 진행 = 왼쪽으로 빠져 오른쪽에서 진입
       var p;
-      if (dt < sa.exitSec) {
-        p = dt / sa.exitSec;
+      var exitSec = combat.assaultExitSec();
+      if (combat.boss.assaultStyle === 'rift') {
+        // 공허 균열: 미끄러지지 않고 제자리에서 사라진 뒤 도착 위치에 균열이 열린다
+        var gone = dt >= exitSec;
+        this._dispCol = gone ? combat.assaultToCol : this._assaultFromCol;
+        this._teleFade = gone ? 1 : 1 - dt / exitSec;
+        if (gone) this._guardT = dt - exitSec;
+      } else if (combat.boss.assaultStyle === 'dive') {
+        // 급강하: 구조물도 보스와 함께 위로 솟구쳐 사라지고, 도착 위치에 대각선으로 내리꽂힌다
+        var risen = dt >= exitSec;
+        this._dispCol = risen ? combat.assaultToCol : this._assaultFromCol;
+        if (risen) this._guardT = dt - exitSec;
+      } else if (dt < exitSec) {
+        p = dt / exitSec;
         this._dispCol = this._assaultFromCol + (this._offCol(exitLeft) - this._assaultFromCol) * p * p;
       } else {
         // 진입 구간: 보스는 다시 나타나지 않고 도착 위치에 룬 프레임과 발톱 자국이 먼저 나타난다
         this._dispCol = combat.assaultToCol;
-        this._guardT = dt - sa.exitSec;
+        this._guardT = dt - exitSec;
       }
       // 진입 완료 시 posCol 변경으로 미끄러짐 보간이 다시 일어나지 않게 맞춰 둔다
       this._fromCol = this._toCol = combat.assaultToCol;
+      this._dispRow = this._fromRow = this._toRow = combat.posRow;
+      if (combat.boss.assaultStyle !== 'rift') this._teleFade = 1;
+      if (combat.boss.assaultStyle === 'dive' && dt < exitSec) this._dispRow -= (combat.posRow + 3.3) * (dt / exitSec) * (dt / exitSec);
       this._moveT = 1;
     }
   };
@@ -372,12 +485,22 @@
     this.swarm.update(realDt);
 
     // 배경 (상단·중단 구분 없이 한 화면, 2026-12-13 UI 개편)
-    ctx.fillStyle = '#0B0B1A';
-    ctx.fillRect(0, 0, w, h);
+    if (this.background) {
+      this.background.render(ctx, realDt);
+    } else {
+      ctx.fillStyle = '#0B0B1A';
+      ctx.fillRect(0, 0, w, h);
+    }
+
+    if (this.standby) {
+      this._cell = cell;
+      return;
+    }
 
     // 처치 타격 연출 / 페이즈 전환 연출 중에도 몬스터와 프레임을 표시한다
     var battle = combat.state === StageCombat.STATE_BATTLE || combat.state === StageCombat.STATE_FINISH ||
-      combat.state === StageCombat.STATE_PHASE || combat.state === StageCombat.STATE_ASSAULT;
+      combat.state === StageCombat.STATE_PHASE || combat.state === StageCombat.STATE_ASSAULT ||
+      combat.state === StageCombat.STATE_GROGGY;
     var intro = combat.state === StageCombat.STATE_INTRO;
     var dirT = combat.directionTime();
     var bc = this.bossCfg;
@@ -406,58 +529,113 @@
       else if (this._rotDisp > rotTarget) this._rotDisp = Math.max(rotTarget, this._rotDisp - fstep);
       if (warnT >= 0 && combat.gimmickType() !== 'conceal') {
         // 무게 중심을 반대쪽으로 옮기듯 기울며 점점 크게 흔들린다 (은폐 예고는 가릴 줄을 보여주므로 흔들지 않음)
-        var wk = clamp01(warnT / bc.gimmickWarnSec);
+        var wk = clamp01(warnT / combat.gimmickWarnSec());
         this._bossSwayX = cell * (Math.sin(this._time * 30) * 0.04 * (0.5 + wk) - flipTarget * 0.12 * wk);
       }
     }
 
     // 측면 강습 진입 구간 (보스 숨김, 발톱 선행 표시)
-    var assaultEnter = combat.state === StageCombat.STATE_ASSAULT && dirT >= bc.sideAssault.exitSec;
-    if (battle && combat.isBoss() && !assaultEnter) {
+    var assaultEnter = combat.state === StageCombat.STATE_ASSAULT && dirT >= combat.assaultExitSec();
+    // 구조물이 사라져 있는 동안에는 예고와 은폐 표시도 숨긴다
+    var structHidden = combat.state === StageCombat.STATE_ASSAULT || combat.isGuarding();
+    // 흐린 보스: 구조물 뒤에서 튕겨 다닌다. 측면 강습·발톱 방어 중에는 숨겨 발톱만 보이게 한다.
+    var bv = this.bossView;
+    if (battle && combat.isBoss()) {
+      var still = combat.isSkillCutin() || (this.background !== null && this.background.frozen);
+      if (combat.isGroggy()) {
+        this._drawGroggyBoss(ctx, cell, dirT, still ? 0 : realDt);
+      } else {
+        if (!still) {
+          if (this._groggyFade > 0) this._groggyFade = Math.max(0, this._groggyFade - realDt / bc.phaseShiftSec);
+          if (combat.state === StageCombat.STATE_ASSAULT && combat.boss.assaultStyle === 'dive') {
+            // 급강하 보스는 옅어지는 대신 위로 솟구쳐 화면을 벗어난다
+            if (dirT < combat.assaultExitSec()) bv.lift = (dirT / combat.assaultExitSec()) * (dirT / combat.assaultExitSec());
+            else bv.hideGhost();
+          } else {
+            bv.lift = 0;
+            bv.update(realDt, cell, combat.state !== StageCombat.STATE_ASSAULT && !combat.isGuarding());
+          }
+        }
+        bv.drawGhost(ctx, combat.boss.stage, cell, 1 - this._groggyFade);
+        if (this._groggyFade > 0) bv.drawGroggy(ctx, combat.boss.stage, bv.x, bv.y, cell, this._groggyFade, this._time);
+      }
+    }
+    if (battle && combat.isBoss() && !assaultEnter && !combat.isGroggy()) {
       // 발톱 방어 중에는 보스를 숨긴다 (발톱 자국만 남김)
       var sa = bc.sideAssault;
       var bodyAlpha = combat.isGuarding() ? 1 - clamp01(this._guardT / sa.guardHideSec) : 1;
       // 순간이동 중에는 공허로 빨려 들듯 작아지며 사라졌다가 새 위치에서 커지며 나타난다
       bodyAlpha *= this._teleFade;
-      if (bodyAlpha > 0) this._drawBossBody(ctx, cell, 0.6 + 0.4 * this._teleFade, bodyAlpha);
+      // 페이즈 전환: 새 궤적 모양으로 구조물이 다시 조립된다
+      var build = combat.state === StageCombat.STATE_PHASE ? clamp01(dirT / bc.phaseShiftSec) : 1;
+      if (bodyAlpha > 0) this._drawBossBody(ctx, cell, 0.6 + 0.4 * this._teleFade, bodyAlpha, build,
+        combat.state === StageCombat.STATE_GROGGY ? clamp01(dirT / bc.groggy.scatterSec) : 0);
       if (this._teleFade < 1) this._drawTeleportRing(ctx, cell);
     }
     if (intro && dirT >= bc.introAlertSec) {
       // ② 어둠 속에서 확대 상태로 나타나 원래 크기로 안착
       var ap = clamp01((dirT - bc.introAlertSec) / (bc.introAppearSec - bc.introAlertSec));
       var ae = ap * (2 - ap);
-      this._drawBossBody(ctx, cell, bc.introZoom - (bc.introZoom - 1) * ae, ap);
+      // ③ 보스가 흐려지며 물러나 튕김 비행을 시작하고, 구조물이 앞으로 나와 조립된다 (기획서 3.5)
+      var bk = clamp01((dirT - bc.introAppearSec) / (bc.introSec - bc.introAppearSec));
+      if (bk <= 0) {
+        bv.resetFlight(grid.cx, grid.cy);
+      } else {
+        bv.update(realDt, cell, true);
+        bv.drawGhost(ctx, combat.boss.stage, cell, bk);
+      }
+      if (bk < 1) bv.drawIdle(ctx, combat.boss.stage, bv.x, bv.y, cell, bc.introZoom - (bc.introZoom - 1) * ae, ap * (1 - bk));
+      if (bk > 0) this._drawBossBody(ctx, cell, 1, 1, bk, 0);
     }
     if (intro && dirT >= bc.introAppearSec) this._drawRuneFrameAssemble(ctx, cell, dirT);
 
     if (battle) {
       // 3x3 룬 프레임
       ctx.setLineDash(DASH);
-      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-      ctx.lineWidth = 2;
+      // 구조물 매듭이 놓인 노드에는 점선 원을 겹쳐 그리지 않는다
+      var structOn = combat.isBoss() && !combat.isGuarding() && combat.state !== StageCombat.STATE_ASSAULT && bv.structReady(combat.boss.stage);
+      var bossNodes = structOn || combat.isGroggy() ? combat.basePattern() : null;
+      var rune = this.sprites.fx('runeNode');
+      var rs = cell * this.fxView.runeField;
+      if (rune) ctx.globalAlpha = this.fxView.runeAlpha;
       for (var n = 1; n <= 9; n++) {
+        if (bossNodes !== null && bossNodes.indexOf(n) !== -1) continue;
+        if (combat.isDual() && ((combat.dualA && combat.dualA.indexOf(n) !== -1) || (combat.dualB && combat.dualB.indexOf(n) !== -1))) continue;
+        if (rune) {
+          ctx.drawImage(rune, grid.x[n] - rs / 2, grid.y[n] - rs / 2, rs, rs);
+          continue;
+        }
         ctx.beginPath();
         ctx.arc(grid.x[n], grid.y[n], cell * 0.2, 0, Math.PI * 2);
+        // 밝은 안개 배경에서도 보이게 어두운 선을 먼저 깐다
+        ctx.strokeStyle = 'rgba(12,12,32,0.55)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 2;
         ctx.stroke();
       }
+      ctx.globalAlpha = 1;
       ctx.setLineDash(NO_DASH);
 
       if (combat.isGuarding()) {
         this._guardT += realDt;
-      } else if (combat.isBoss() && combat.state !== StageCombat.STATE_ASSAULT) {
+      } else if (combat.isGroggy()) {
+        this._drawGroggyFront(ctx, cell, dirT);
+      } else if (combat.isBoss() && combat.state !== StageCombat.STATE_ASSAULT && combat.state !== StageCombat.STATE_GROGGY) {
         this._drawBossMarkers(ctx, cell);
       }
-      if (warnT >= 0 && combat.gimmickType() !== 'conceal') this._drawGimmickWarn(ctx, cell, warnT);
+      if (warnT >= 0 && !(combat.isBoss() && structHidden) && combat.gimmickType() !== 'conceal') this._drawGimmickWarn(ctx, cell, warnT);
     }
 
     // 무리 (처치 입자는 등장 대기 중에도 재생)
     this._drawSwarm(ctx, cell);
 
     // 마도서 은폐: 예고 중(보스) / 미리보기 중(무리)에는 가릴 줄 표시, 이후 줄을 통째로 덮는다
-    if (battle && combat.concealDisplayLine() >= 0) {
+    if (battle && combat.concealDisplayLine() >= 0 && !(combat.isBoss() && structHidden)) {
       if (combat.isConcealed()) this._concealT += realDt;
       if (warnT >= 0) {
-        this._drawConcealMark(ctx, cell, clamp01(warnT / bc.gimmickWarnSec));
+        this._drawConcealMark(ctx, cell, clamp01(warnT / combat.gimmickWarnSec()));
       } else if (combat.isConcealed() && this._concealT < 0) {
         this._drawConcealMark(ctx, cell, 1 + this._concealT / bc.conceal.swarmPreviewSec);
       } else if (combat.isConcealed()) {
@@ -466,7 +644,8 @@
     }
 
     // 발톱 방어 자국 / 방어 성공 연출 (무리 위에 표시)
-    if (battle && (combat.isGuarding() || assaultEnter)) this._drawClaws(ctx, cell);
+    if (battle && (combat.isGuarding() || assaultEnter) && !combat.isDual()) this._drawClaws(ctx, cell);
+    if (battle && this._dualA && (combat.isGuarding() || assaultEnter || this._dualBurstA > 0 || this._dualBurstB > 0)) this._drawDual(ctx, cell, realDt);
     if (this._blockT >= 0) this._drawBlock(ctx, cell, realDt);
 
     // 진행 헤더: 1줄 스테이지(왼쪽)·TARGET(오른쪽), 2줄 보스 경고(왼쪽)·경과 시간(오른쪽)
@@ -569,6 +748,33 @@
 
   // 주인공 백뷰 (캐릭터 중 가장 아래 레이어: 몬스터와 대치할 때 맨 앞에 선 주인공이므로 동료가 겹치면 동료가 위에 보인다).
   // 동료 백뷰(SkillFx.renderField)보다 먼저 그린다 (2026-12-13 사용자 결정). 컨트롤 존 경계(botTop)에서 잘린다.
+  // 이번 타격의 공격 캐릭터를 정한다. 확정 치명타 동료는 차례를 바꾸지 않고 끼어든다.
+  FieldRenderer.prototype._pickAttacker = function () {
+    if (this._forcedWho !== HERO) {
+      this._strikeWho = this._forcedWho;
+      this._forcedWho = HERO;
+      return;
+    }
+    var list = this.partners;
+    var n = list ? list.length : 0;
+    this._strikeWho = this._nextWho;
+    var next = this._nextWho + 1;
+    while (next < n && !list[next]) next++;
+    this._nextWho = next < n ? next : HERO;
+  };
+
+  // who가 돌진 중이라 제자리를 비웠는지
+  FieldRenderer.prototype.isAway = function (who) {
+    return this._strikeWho === who && this._strikeT >= 0 && this._strikeT < this.strikeSec;
+  };
+
+  // 제자리 그림의 투명도: 돌진 중에는 옅은 잔상, 복귀할 때는 점멸, 평소 1
+  FieldRenderer.prototype.homeAlpha = function (who) {
+    if (this._strikeWho !== who || this._strikeT < 0) return 1;
+    if (this._strikeT < this.strikeSec) return 0.12;
+    return ((this._strikeT * 40) | 0) % 2 === 0 ? 1 : 0.35;
+  };
+
   FieldRenderer.prototype.renderHero = function (ctx, realDt) {
     var combat = this.combat;
     if (!combat.stage) return;
@@ -582,10 +788,7 @@
       this._strikeT += realDt;
       if (this._strikeT >= this.strikeSec + this.strikeReturnSec) this._strikeT = -1;
     }
-    var striking = this._strikeT >= 0 && this._strikeT < this.strikeSec;
-    var heroAlpha = 1;
-    if (striking) heroAlpha = 0.12;
-    else if (this._strikeT >= 0) heroAlpha = ((this._strikeT * 40) | 0) % 2 === 0 ? 1 : 0.35;
+    var heroAlpha = this.homeAlpha(HERO);
 
     var heroImg = this.sprites ? this.sprites.hero() : null;
     var bob = Math.sin(this._time * 2) * 4;
@@ -612,20 +815,12 @@
     var combat = this.combat;
     if (!combat.stage) return;
     var w = this.view.width;
-    var h = this.view.height;
     var v = this.view;
     var cell = this._cell;
-    var botTop = this.topH + this.midH;
     var barX = 70;
     var barW = w - 140;
     var striking = this._strikeT >= 0 && this._strikeT < this.strikeSec;
     ctx.textAlign = 'center';
-
-    // 컨트롤 존 테두리 (잘린 캐릭터 백뷰와 터치 패드 경계)
-    var inset = v.controlFrameInset;
-    ctx.strokeStyle = 'rgba(255,255,255,0.55)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(inset, botTop + inset, w - inset * 2, h - botTop - inset * 2);
 
     if (striking) this._drawStrike(ctx, cell);
 
@@ -644,7 +839,10 @@
     ctx.textAlign = 'center';
 
     // 결과 텍스트
-    if (this.resultText.length > 0) {
+    if (this.resultText.length > 0 && this._clearT >= 0) {
+      this._clearT += realDt;
+      this._drawClearText(ctx, w);
+    } else if (this.resultText.length > 0) {
       var midY = (this.view.fieldTop + this.view.fieldBottom) / 2;
       ctx.font = 'bold 48px sans-serif';
       ctx.fillStyle = '#FFE600';
@@ -661,10 +859,55 @@
     // 정타/피격 플래시
     if (this.flashTimer > 0) {
       ctx.globalAlpha = 0.35 * (this.flashTimer / this.flashDuration);
-      ctx.fillStyle = this.flashColor;
-      ctx.fillRect(0, 0, w, this.topH);
+      ctx.fillStyle = this._flashFill(ctx, this.flashColor);
+      ctx.fillRect(0, 0, w, this.topH + this.midH);
       ctx.globalAlpha = 1;
     }
+  };
+
+  // 클리어 글자: 크게 날아와 도장처럼 찍히고, 찍히는 순간 붉은 고리가 퍼진다
+  FieldRenderer.prototype._drawClearText = function (ctx, w) {
+    var STAMP = 0.22;
+    var t = this._clearT;
+    var x = w / 2;
+    var y = (this.view.fieldTop + this.view.fieldBottom) / 2;
+    var p = clamp01(t / STAMP);
+    var after = t - STAMP;
+    var scale = p < 1 ? 3 - 2 * p * p : 1 + 0.12 * Math.exp(-after * 9) * Math.cos(after * 28);
+    ctx.globalAlpha = 0.5 * p;
+    ctx.fillStyle = '#12020A';
+    ctx.fillRect(0, y - 96, w, 200);
+    if (after > 0 && after < 0.5) {
+      var r = after / 0.5;
+      ctx.globalAlpha = 1 - r;
+      ctx.strokeStyle = '#FF3A3A';
+      ctx.lineWidth = 14 * (1 - r) + 2;
+      ctx.beginPath();
+      ctx.arc(x, y, 80 + 300 * r * (2 - r), 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+    ctx.globalAlpha = p;
+    ctx.font = '900 124px sans-serif';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = '#FF2020';
+    ctx.shadowBlur = 30;
+    ctx.strokeStyle = '#FFF3D6';
+    ctx.lineWidth = 14;
+    ctx.strokeText(this.resultText, 0, 0);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = '#F01E28';
+    ctx.fillText(this.resultText, 0, 0);
+    ctx.restore();
+    if (after > 0) {
+      ctx.globalAlpha = clamp01(after / 0.2);
+      ctx.font = 'bold 24px sans-serif';
+      ctx.fillStyle = '#FFE9B0';
+      ctx.fillText(this.resultSubText, x, y + 82);
+    }
+    ctx.globalAlpha = 1;
   };
 
   // 요정 섬광 돌진 + 시작 노드 타격 폭발 (strikeSec 동안)
@@ -677,7 +920,7 @@
       var hw = this._heroW * scale;
       var hh = this._heroH * scale;
       ctx.drawImage(img, cx - hw / 2, cy - hh / 2, hw, hh);
-    } else {
+    } else if (!this.sprites || !this.sprites.loading()) {
       ctx.fillStyle = '#7FE7FF';
       ctx.shadowColor = '#7FE7FF';
       ctx.shadowBlur = 16;
@@ -689,19 +932,46 @@
     ctx.globalAlpha = 1;
   };
 
+  // 돌진 중인 캐릭터 그리기 (중심 좌표, 크기 배율, 투명도). 동료 이미지가 없으면 상징색 원.
+  FieldRenderer.prototype._drawAttackerAt = function (ctx, cx, cy, scale, alpha) {
+    var who = this._strikeWho;
+    if (who === HERO) {
+      this._drawHeroAt(ctx, cx, cy, scale, alpha);
+      return;
+    }
+    var pd = this.partners[who];
+    var img = this.sprites ? this.sprites.partnerBack(pd.id, this.view.partnerBackFacing[who]) : null;
+    ctx.globalAlpha = alpha;
+    if (img) {
+      var hh = this.view.partnerBackHeight * scale;
+      var hw = hh * img.naturalWidth / img.naturalHeight;
+      ctx.drawImage(img, cx - hw / 2, cy - hh / 2, hw, hh);
+    } else {
+      ctx.fillStyle = pd.color;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 26 * scale, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
   FieldRenderer.prototype._drawStrike = function (ctx, cell) {
     var node = this._strikeNode;
     if (node < 1 || node > 9) return;
     var p = this._strikeT / this.strikeSec;
     var tx = this.grid.x[node];
     var ty = this.grid.y[node];
-    var sx = this._heroX;
-    var sy = this._heroY;
+    var who = this._strikeWho;
+    var pd = who === HERO ? null : this.partners[who];
+    if (who !== HERO && !pd) return;
+    var color = pd ? pd.color : STRIKE_COLOR; // 동료는 상징색
+    var sx = pd ? this.view.partnerBackX[who] : this._heroX;
+    var sy = pd ? this.view.charTop + this.view.partnerBackHeight / 2 : this._heroY;
     var DASH_PART = this.strikeDashRatio;
-    var SMALL = 0.45; // 도착 시 주인공 크기 배율
+    var SMALL = 0.45; // 도착 시 캐릭터 크기 배율
 
     ctx.lineCap = 'round';
-    ctx.shadowColor = STRIKE_COLOR;
+    ctx.shadowColor = color;
     ctx.shadowBlur = 22;
 
     if (p < DASH_PART) {
@@ -710,7 +980,7 @@
       var hx = sx + (tx - sx) * d;
       var hy = sy + (ty - sy) * d;
       var tail = d - 0.35 < 0 ? 0 : d - 0.35;
-      ctx.strokeStyle = STRIKE_COLOR;
+      ctx.strokeStyle = color;
       ctx.lineWidth = 10;
       ctx.globalAlpha = 0.9;
       ctx.beginPath();
@@ -718,18 +988,18 @@
       ctx.lineTo(hx, hy);
       ctx.stroke();
       ctx.shadowBlur = 0;
-      // 주인공 본체가 작아지며 날아간다
-      this._drawHeroAt(ctx, hx, hy, 1 - (1 - SMALL) * d, 1);
+      // 캐릭터 본체가 작아지며 날아간다
+      this._drawAttackerAt(ctx, hx, hy, 1 - (1 - SMALL) * d, 1);
     } else {
       var e = (p - DASH_PART) / (1 - DASH_PART);
       var fade = 1 - e;
-      // 시작 노드를 베고 지나간 자리에서 잠시 머무는 주인공
-      this._drawHeroAt(ctx, tx + cell * 0.45 * e, ty - cell * 0.35 * e, SMALL, 1 - e * 0.6);
-      ctx.shadowColor = STRIKE_COLOR;
+      // 시작 노드를 베고 지나간 자리에서 잠시 머무는 캐릭터
+      this._drawAttackerAt(ctx, tx + cell * 0.45 * e, ty - cell * 0.35 * e, SMALL, 1 - e * 0.6);
+      ctx.shadowColor = color;
       ctx.shadowBlur = 22;
       // 폭발 링
       ctx.globalAlpha = fade;
-      ctx.strokeStyle = STRIKE_COLOR;
+      ctx.strokeStyle = color;
       ctx.lineWidth = 4;
       ctx.beginPath();
       ctx.arc(tx, ty, cell * (0.2 + 0.55 * e), 0, Math.PI * 2);
@@ -742,7 +1012,7 @@
       ctx.arc(tx, ty, cell * 0.45, a0, a0 + Math.PI * 1.3 * (0.4 + 0.6 * e));
       ctx.stroke();
       // 별가루
-      ctx.fillStyle = STRIKE_COLOR;
+      ctx.fillStyle = color;
       ctx.beginPath();
       var r = cell * (0.25 + 0.6 * e);
       for (var i = 0; i < 8; i++) {
@@ -758,31 +1028,13 @@
     ctx.shadowBlur = 0;
   };
 
-  // 보스 페이즈 일러스트 (3x3 칸 크기). 파일이 없으면 [임시] 반투명 무지개 궤적 선.
-  // scale: 3x3 프레임 중심 기준 확대 배율, alpha: 투명도 (등장 연출용, 평소 1 / 1)
-  // 좌우 반전 기믹은 _flipDisp(가로 배율)로 이미지를 뒤집고, 90° 회전 기믹은 _rotDisp만큼 이미지 중심 기준으로 돌린다.
+  // 보스 궤적 구조물. 파일이 없으면 [임시] 반투명 무지개 궤적 선.
+  // scale: 3x3 프레임 중심 기준 확대 배율, alpha: 투명도, build: 조립 진행도, burst: 흩어지는 진행도 (평소 1 / 1 / 1 / 0)
   // 예고 중에는 _bossSwayX만큼 흔든다.
-  FieldRenderer.prototype._drawBossBody = function (ctx, cell, scale, alpha) {
+  FieldRenderer.prototype._drawBossBody = function (ctx, cell, scale, alpha, build, burst) {
     var combat = this.combat;
     var grid = this.grid;
-    var img = this.sprites ? this.sprites.boss(combat.boss.stage, combat.phaseIndex) : null;
-    if (img) {
-      var s = cell * this.view.bossSpriteRatio;
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      // 궤적 평행이동(와이번 등)만큼 보스 그림도 노드 간격 단위로 밀어 그린다 (페이즈당 이미지 1장 유지)
-      var shX = combat.bossShiftCol() * (grid.x[2] - grid.x[1]);
-      var shY = combat.bossShiftRow() * (grid.y[1] - grid.y[4]);
-      ctx.translate(grid.cx + this._bossSwayX + shX, grid.cy + shY);
-      // 회전된 궤적의 평행이동 오프셋은 회전된 원래 궤적 기준이므로, 밀어 그린 뒤 그림 중심에서 회전한다
-      if (this._rotDisp !== 0) ctx.rotate(this._rotDisp * Math.PI / 2);
-      ctx.scale(scale * this._flipDisp, scale);
-      ctx.drawImage(img, -s / 2, -s / 2, s, s);
-      ctx.restore();
-      ctx.globalAlpha = 1;
-      return;
-    }
-    // [임시] 궤적 선은 이미 변환된 노드로 그리므로 반전 시 가로 배율의 크기만 써서 뒤집히는 느낌만 준다
+    // 이미 변환된 노드로 그리므로 반전 시 가로 배율의 크기만 써서 뒤집히는 느낌만 준다
     // 회전도 남은 보간량(표시값 - 목표값)만큼만 돌려, 연출이 끝나면 변환된 노드 위치와 일치한다
     var sx = scale * Math.abs(this._flipDisp);
     var xname = combat.bossXformName();
@@ -797,8 +1049,13 @@
       ctx.translate(-grid.cx, -grid.cy);
     }
     var pattern = combat.basePattern();
+    if (this.bossView.structReady(combat.boss.stage)) {
+      this.bossView.drawStruct(ctx, grid, pattern, combat.boss.stage, cell, build, burst, alpha, combat.phaseIndex, this._time);
+      if (scaled) ctx.restore();
+      return;
+    }
     var color = this._hues[((this._time * 12) | 0) % HUE_STEPS];
-    ctx.globalAlpha = 0.45 * alpha;
+    ctx.globalAlpha = 0.45 * alpha * build * (1 - burst);
     ctx.strokeStyle = color;
     ctx.shadowColor = color;
     ctx.shadowBlur = 18;
@@ -816,6 +1073,70 @@
     if (scaled) ctx.restore();
   };
 
+  // 그로기 보스: 흐린 보스가 새 위치로 옮겨 오며 선명해진다. 맞으면 흔들린다.
+  FieldRenderer.prototype._drawGroggyBoss = function (ctx, cell, dirT, dt) {
+    var combat = this.combat;
+    var bv = this.bossView;
+    var gc = this.bossCfg.groggy;
+    var p = dirT >= 0 ? clamp01((dirT - gc.scatterSec) / gc.appearSec) : 1;
+    var e = p * (2 - p);
+    var x = this.grid.cx + combat.groggyOffsetCol() * cell;
+    var y = this.grid.cy + combat.groggyOffsetRow() * cell;
+    this._groggyT += dt;
+    bv.x = this._groggyFromX + (x - this._groggyFromX) * e;
+    bv.y = this._groggyFromY + (y - this._groggyFromY) * e;
+    if (p < 1) bv.drawGhost(ctx, combat.boss.stage, cell, 1 - p);
+    var shake = combat.strikeTimer > 0 ? Math.sin(this._time * 70) * cell * 0.05 : 0;
+    bv.drawGroggy(ctx, combat.boss.stage, bv.x + shake, bv.y, cell, p, this._time);
+  };
+
+  // 그로기 약점 표시 + GROGGY! 글자
+  FieldRenderer.prototype._drawGroggyFront = function (ctx, cell, dirT) {
+    var gc = this.bossCfg.groggy;
+    var p = dirT >= 0 ? clamp01((dirT - gc.scatterSec) / gc.appearSec) : 1;
+    this.bossView.drawWeakPoints(ctx, this.grid, this.combat.basePattern(), cell, p, this._time);
+    var t = this._groggyT / this.bossCfg.view.groggy.textSec;
+    if (t >= 1) return;
+    var v = this.view;
+    var pop = t < 0.15 ? 1.5 - t / 0.3 : 1;
+    ctx.globalAlpha = t > 0.7 ? (1 - t) / 0.3 : 1;
+    ctx.save();
+    ctx.translate(v.width / 2, v.fieldTop + 34);
+    ctx.scale(pop, pop);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 40px sans-serif';
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = '#2A0A48';
+    ctx.strokeText('GROGGY!', 0, 0);
+    ctx.fillStyle = '#FFE600';
+    ctx.fillText('GROGGY!', 0, 0);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  };
+
+  // 쌍두 공격: 사슬 궤적과 뱀 궤적이 겹쳐 조립된다. 막은 쪽은 흩어지며 사라진다.
+  FieldRenderer.prototype._drawDual = function (ctx, cell, realDt) {
+    var combat = this.combat;
+    var bv = this.bossView;
+    var no = combat.boss.stage;
+    var step = realDt / this.bossCfg.dualAssault.burstSec;
+    var on = combat.isDual();
+    var build = on ? clamp01(this._guardT / 0.35) : 1;
+    if (this._dualBurstA > 0 || (on && !combat.dualA)) this._dualBurstA = Math.min(1, this._dualBurstA + step);
+    if (this._dualBurstB > 0 || (on && !combat.dualB)) this._dualBurstB = Math.min(1, this._dualBurstB + step);
+    if (on ? this._dualBurstA < 1 : this._dualBurstA > 0 && this._dualBurstA < 1) {
+      bv.drawDual(ctx, this.grid, this._dualA, no, false, cell, build, this._dualBurstA, this._time);
+    }
+    if (on ? this._dualBurstB < 1 : this._dualBurstB > 0 && this._dualBurstB < 1) {
+      bv.drawDual(ctx, this.grid, this._dualB, no, true, cell, build, this._dualBurstB, this._time);
+    }
+    if (!on && (this._dualBurstA === 0 || this._dualBurstA === 1) && (this._dualBurstB === 0 || this._dualBurstB === 1)) {
+      this._dualA = this._dualB = null;
+      this._dualBurstA = this._dualBurstB = 0;
+    }
+  };
+
   // 발톱 방어: 방어 대각선을 따라 세 줄 할퀸 자국이 빠르게 그어진 뒤 맥동한다 (Canvas 효과)
   FieldRenderer.prototype._drawClaws = function (ctx, cell) {
     var nodes = this.combat.guardNodes;
@@ -830,14 +1151,21 @@
     var len = Math.sqrt(dx * dx + dy * dy);
     var nx = -dy / len;
     var ny = dx / len;
-    var draw = clamp01(this._guardT / 0.15);          // 그어지는 진행도
+    var dive = this.combat.isBoss() && this.combat.boss.assaultStyle === 'dive';
+    var draw = clamp01(this._guardT / (dive ? this.bossCfg.sideAssault.diveSec : 0.15)); // 그어지는 진행도
+    if (this.combat.isBoss() && this.combat.boss.assaultStyle === 'rift') {
+      this._drawRift(ctx, cell, x0, y0, x1, y1, draw);
+      return;
+    }
     var pulse = 0.75 + 0.25 * Math.sin(this._time * 14);
     var ext = 0.25;                                   // 양 끝 노드 바깥으로 연장
+    var claw = this.sprites.fx('claw');
+    if (claw) this._drawSlash(ctx, claw, x0, y0, x1, y1, len * this.fxView.clawLength, this.fxView.clawSquash, this.fxView.clawTilt, draw, 0.75 + 0.25 * pulse);
     ctx.lineCap = 'round';
     ctx.strokeStyle = CLAW_COLOR;
     ctx.shadowColor = CLAW_COLOR;
     ctx.shadowBlur = 20;
-    for (var k = -1; k <= 1; k++) {
+    for (var k = claw ? 2 : -1; k <= 1; k++) { // 그림이 있으면 선은 그리지 않는다
       var off = k * cell * 0.2;
       var shrink = k === 0 ? 0 : 0.12;                // 바깥 두 줄은 조금 짧게
       var a = -ext + shrink;
@@ -850,6 +1178,89 @@
       ctx.stroke();
     }
     ctx.shadowBlur = 0;
+    ctx.globalAlpha = 1;
+    // 급강하하는 보스: 화면 위에서 대각선을 따라 내리꽂히며 발톱 자국을 앞서간다
+    if (dive && draw < 1) {
+      var dp = -0.9 + 2.3 * draw;
+      this.bossView.drawIdle(ctx, this.combat.boss.stage, x0 + dx * dp, y0 + dy * dp, cell, 1.15, draw > 0.7 ? (1 - draw) / 0.3 : 1);
+    }
+  };
+
+  // 가로로 그려진 자국 그림을 방어 대각선에 맞춰 돌려 그린다. draw: 시작 노드 쪽부터 드러난 정도 (0~1)
+  FieldRenderer.prototype._drawSlash = function (ctx, img, x0, y0, x1, y1, length, squash, tilt, draw, alpha) {
+    if (draw <= 0) return;
+    var h = length * img.height / img.width;
+    ctx.save();
+    ctx.translate((x0 + x1) / 2, (y0 + y1) / 2);
+    ctx.rotate(Math.atan2(y1 - y0, x1 - x0));
+    ctx.scale(1, squash);
+    ctx.rotate(tilt);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, 0, 0, img.width * draw, img.height, -length / 2, -h / 2, length * draw, h);
+    ctx.restore();
+  };
+
+  // 공허 균열 (오버로드): 대각선으로 공간이 찢어지며 안쪽의 어두운 공허가 드러나고, 가장자리에서 조각이 떠오른다
+  FieldRenderer.prototype._drawRift = function (ctx, cell, x0, y0, x1, y1, draw) {
+    var STEPS = 10;
+    var dx = x1 - x0;
+    var dy = y1 - y0;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    var nx = -dy / len;
+    var ny = dx / len;
+    var i, k, t, w;
+    var img = this.sprites.fx('rift');
+    if (img) {
+      // 틈이 벌어지듯 두께가 늘어난 뒤 살짝 숨 쉰다
+      this._drawSlash(ctx, img, x0, y0, x1, y1, len * this.fxView.riftLength,
+        this.fxView.riftSquash * draw * (1 + 0.07 * Math.sin(this._time * 9)), 0, 1, draw);
+      this._drawRiftSparks(ctx, cell, x0, y0, dx, dy, nx, ny, draw);
+      return;
+    }
+    ctx.beginPath();
+    for (k = 0; k < 2; k++) {
+      for (i = 0; i <= STEPS; i++) {
+        var s = k === 0 ? i : STEPS - i;
+        t = s / STEPS;
+        // 가운데가 넓고 양 끝이 뾰족한 톱니 모양. 살짝 숨 쉬듯 벌어진다
+        w = Math.sin(Math.PI * t) * cell * (0.24 + 0.03 * Math.sin(this._time * 9)) * (s % 2 === 0 ? 1 : 0.62) * (k === 0 ? 1 : -1) * draw;
+        t = -0.22 + 1.44 * t;
+        var px = x0 + dx * t + nx * w;
+        var py = y0 + dy * t + ny * w;
+        if (k === 0 && i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+    }
+    ctx.closePath();
+    ctx.globalAlpha = draw;
+    ctx.fillStyle = '#0D0420';
+    ctx.fill();
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = VOID_COLOR;
+    ctx.shadowColor = VOID_COLOR;
+    ctx.shadowBlur = 24;
+    ctx.lineWidth = 6;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#F0DCFF';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    this._drawRiftSparks(ctx, cell, x0, y0, dx, dy, nx, ny, draw);
+  };
+
+  // 균열 가장자리에서 떠오르는 조각
+  FieldRenderer.prototype._drawRiftSparks = function (ctx, cell, x0, y0, dx, dy, nx, ny, draw) {
+    ctx.fillStyle = '#C79BFF';
+    for (var i = 0; i < 8; i++) {
+      var t = (i + 0.5) / 8;
+      var rise = (this._time * 0.9 + i * 0.37) % 1;
+      var side = i % 2 === 0 ? 1 : -1;
+      var sx = x0 + dx * t + nx * side * cell * (0.2 + 0.4 * rise);
+      var sy = y0 + dy * t + ny * side * cell * (0.2 + 0.4 * rise);
+      var r = cell * 0.05 * (1 - rise);
+      ctx.globalAlpha = draw * (1 - rise);
+      ctx.fillRect(sx - r, sy - r, r * 2, r * 2);
+    }
     ctx.globalAlpha = 1;
   };
 
@@ -864,14 +1275,23 @@
     var p = this._blockT / dur;
     var x = this.grid.x[this._blockNode];
     var y = this.grid.y[this._blockNode];
+    var img = this.sprites.fx('guardBlock');
     ctx.globalAlpha = 1 - p;
+    if (img) {
+      // 방패가 커지며 나타났다가 옅어진다
+      var bs = cell * (0.9 + 1.1 * p * (2 - p));
+      ctx.globalAlpha = 1 - p * p;
+      ctx.drawImage(img, x - bs / 2, y - bs / 2, bs, bs);
+    }
     ctx.strokeStyle = BLOCK_COLOR;
     ctx.shadowColor = BLOCK_COLOR;
     ctx.shadowBlur = 22;
-    ctx.lineWidth = 6 * (1 - p) + 2;
-    ctx.beginPath();
-    ctx.arc(x, y, cell * (0.3 + 0.9 * p), 0, Math.PI * 2);
-    ctx.stroke();
+    if (!img) {
+      ctx.lineWidth = 6 * (1 - p) + 2;
+      ctx.beginPath();
+      ctx.arc(x, y, cell * (0.3 + 0.9 * p), 0, Math.PI * 2);
+      ctx.stroke();
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 34px sans-serif';
@@ -900,10 +1320,30 @@
     }
   };
 
+  // 가릴 줄에 맞춰 가로 그림(페이지·안개)을 그린다. 세로줄이면 90° 돌린다. k: 긴 쪽으로 펼쳐진 정도 (0~1)
+  FieldRenderer.prototype._drawLineImage = function (ctx, img, cell, k, alpha) {
+    var pad = cell * (this.combat.isBoss() ? this.fxView.coverPad : this.fxView.mistPad);
+    var tall = this._lineH > this._lineW;
+    var len = (tall ? this._lineH : this._lineW) + pad * 2;
+    var thick = (tall ? this._lineW : this._lineH) + pad * 2;
+    ctx.save();
+    ctx.translate(this._lineX + this._lineW / 2, this._lineY + this._lineH / 2);
+    if (tall) ctx.rotate(Math.PI / 2);
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(img, -len * k / 2, -thick / 2, len * k, thick);
+    ctx.restore();
+  };
+
   // 가릴 줄 표시 (보스 은폐 예고 / 무리 미리보기). k: 진행도 0~1, 끝으로 갈수록 빠르게 깜빡인다.
   FieldRenderer.prototype._drawConcealMark = function (ctx, cell, k) {
     this._concealRect(this.combat.concealDisplayLine());
     var blink = ((this._time * (6 + 12 * k)) | 0) % 2 === 0;
+    var img = this.sprites.fx(this.combat.isBoss() ? 'page' : 'mist');
+    if (img) {
+      // 덮일 그림이 비쳐 보이며 깜빡인다 (아래 궤적은 계속 보인다)
+      this._drawLineImage(ctx, img, cell, 1, this.fxView.markAlpha * (blink ? 1 : 0.55));
+      return;
+    }
     ctx.globalAlpha = blink ? 0.35 : 0.15;
     ctx.fillStyle = VOID_COLOR;
     ctx.fillRect(this._lineX, this._lineY, this._lineW, this._lineH);
@@ -927,6 +1367,11 @@
     var w = this._lineW;
     var h = this._lineH;
     var boss = this.combat.isBoss();
+    var img = this.sprites.fx(boss ? 'page' : 'mist');
+    if (img) {
+      if (k > 0) this._drawLineImage(ctx, img, cell, k, 1);
+      return;
+    }
     ctx.save();
     // 줄 가운데에서 펼쳐지듯 덮인다
     var cx = x + w / 2;
@@ -982,6 +1427,17 @@
   FieldRenderer.prototype._drawTeleportRing = function (ctx, cell) {
     var grid = this.grid;
     var f = this._teleFade;
+    var img = this.sprites.fx('portal');
+    if (img) {
+      var ps = cell * (0.6 + 2.4 * f);
+      ctx.save();
+      ctx.translate(grid.cx, grid.cy);
+      ctx.rotate(this._time * 5);
+      ctx.globalAlpha = 1 - f;
+      ctx.drawImage(img, -ps / 2, -ps / 2, ps, ps);
+      ctx.restore();
+      return;
+    }
     ctx.globalAlpha = 1 - f;
     ctx.strokeStyle = VOID_COLOR;
     ctx.shadowColor = VOID_COLOR;
@@ -998,7 +1454,7 @@
   // (화살표 3개가 원을 따라 회전, 점점 빨라짐). 막이 걷히면 변환된 보스가 드러난다.
   FieldRenderer.prototype._drawGimmickWarn = function (ctx, cell, t) {
     var v = this.view;
-    var k = clamp01(t / this.bossCfg.gimmickWarnSec);
+    var k = clamp01(t / this.combat.gimmickWarnSec());
     var cover = clamp01(t / 0.15); // 빠르게 덮기
     var cx = v.width / 2;
     var cy = (v.fieldTop + v.fieldBottom) / 2;
@@ -1010,7 +1466,8 @@
     var color = ((t * (6 + 10 * k)) | 0) % 2 === 0 ? '#FF2A6A' : '#B36BFF';
 
     // 몬스터 필드 가림막 (헤더와 HP 바·밧줄은 보이게 둔다)
-    ctx.globalAlpha = 0.93 * cover;
+    // 예고 중에도 입력을 받는 보스(오버로드)는 궤적이 비쳐 보이게 덮는다
+    ctx.globalAlpha = (this.combat.isWarnLocked() ? 0.93 : 0.5) * cover;
     ctx.fillStyle = '#0A0618';
     ctx.fillRect(0, v.fieldTop - 6, v.width, v.fieldBottom - v.fieldTop + 12);
     ctx.globalAlpha = 0.6 * cover;
@@ -1022,6 +1479,12 @@
     ctx.moveTo(0, v.fieldBottom + 6);
     ctx.lineTo(v.width, v.fieldBottom + 6);
     ctx.stroke();
+
+    var turn = this.sprites.fx('turn');
+    if (turn) {
+      this._drawWarnImages(ctx, turn, cx, cy, base, k, cover);
+      return;
+    }
 
     ctx.globalAlpha = cover;
     ctx.strokeStyle = color;
@@ -1054,6 +1517,26 @@
     ctx.globalAlpha = 1;
   };
 
+  // 예고 그림: 순환 화살표 바퀴가 돈다. 오버로드는 펼친 마도서 한가운데에서 작은 바퀴가 돈다
+  FieldRenderer.prototype._drawWarnImages = function (ctx, turn, cx, cy, angle, k, cover) {
+    var fv = this.fxView;
+    var book = this.combat.isBoss() && this.combat.boss.openWarn ? this.sprites.fx('grimoire') : null;
+    var pop = (0.7 + 0.3 * cover) * (1 + 0.05 * Math.sin(this._time * (10 + 14 * k)));
+    var size = (book ? fv.grimoireTurn : fv.turnSize) * pop;
+    ctx.globalAlpha = cover;
+    if (book) {
+      var bw = fv.grimoireWidth * (0.7 + 0.3 * cover);
+      var bh = bw * book.height / book.width;
+      ctx.drawImage(book, cx - bw / 2, cy - bh / 2, bw, bh);
+    }
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(angle);
+    ctx.drawImage(turn, -size / 2, -size / 2, size, size);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  };
+
   // 보스 등장 연출 배경: 몬스터 필드 Dim + 상하단 룬 문양 띠 (① 경보에 나타나 ②에서 사라짐, Dim은 ③에서 걷힘)
   FieldRenderer.prototype._drawIntroBack = function (ctx, t) {
     var v = this.view;
@@ -1062,7 +1545,7 @@
     var dim = t < bc.introAppearSec ? 0.7 : 0.7 * (1 - clamp01((t - bc.introAppearSec) / (bc.introSec - bc.introAppearSec)));
     ctx.globalAlpha = dim;
     ctx.fillStyle = '#000000';
-    ctx.fillRect(0, 0, w, this.topH);
+    ctx.fillRect(-this.bossCfg.introShakePx, 0, w + this.bossCfg.introShakePx * 2, this.topH); // 진동 중 가장자리가 비치지 않게
 
     var bandA = t < bc.introAlertSec ? clamp01(t / 0.15)
       : 1 - clamp01((t - bc.introAlertSec) / (bc.introAppearSec - bc.introAlertSec));
@@ -1104,6 +1587,7 @@
     var bc = this.bossCfg;
     var grid = this.grid;
     var p = clamp01((t - bc.introAppearSec) / (bc.introSec - bc.introAppearSec));
+    var rune = this.sprites.fx('runeNode');
     ctx.setLineDash(DASH);
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.lineWidth = 2;
@@ -1112,6 +1596,12 @@
       if (k <= 0) continue;
       var e = k * (2 - k);
       ctx.globalAlpha = k;
+      if (rune) {
+        var rs = cell * this.fxView.runeField * (0.3 + 0.7 * e);
+        ctx.globalAlpha = k * this.fxView.runeAlpha;
+        ctx.drawImage(rune, grid.x[n] - rs / 2, grid.y[n] - rs / 2, rs, rs);
+        continue;
+      }
       ctx.beginPath();
       ctx.arc(grid.x[n], grid.y[n], cell * 0.2 * (0.3 + 0.7 * e), 0, Math.PI * 2);
       ctx.stroke();
@@ -1179,8 +1669,8 @@
     var v = this.view;
     var p = clamp01(t / this.bossCfg.phaseShiftSec);
     ctx.globalAlpha = 0.6 * (1 - p) * (1 - p);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillRect(0, 0, v.width, this.topH);
+    ctx.fillStyle = this._flashFill(ctx, '#FFFFFF');
+    ctx.fillRect(0, 0, v.width, this.topH + this.midH);
 
     var idx = this.combat.phaseIndex;
     if (idx >= PHASE_TEXTS.length) idx = PHASE_TEXTS.length - 1;
@@ -1218,6 +1708,20 @@
       ctx.fillStyle = color;
       ctx.shadowBlur = 20;
       ctx.globalAlpha = (0.75 + 0.25 * Math.sin(t * 6)) * this._teleFade;
+      if (this.bossView.structReady(this.combat.boss.stage)) {
+        // 매듭 그림을 가리지 않게 가운데는 작은 점, 둘레는 고리로 표시한다
+        var ring = cell * 0.33 * pulse;
+        var first = pattern[0];
+        var last = pattern[len - 1];
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(grid.x[first], grid.y[first], ring, 0, Math.PI * 2);
+        ctx.moveTo(grid.x[last] + ring, grid.y[last]);
+        ctx.arc(grid.x[last], grid.y[last], ring, 0, Math.PI * 2);
+        ctx.stroke();
+        r = base * 0.45 * pulse;
+      }
       ctx.beginPath();
       ctx.arc(grid.x[pattern[0]], grid.y[pattern[0]], r, 0, Math.PI * 2);
       ctx.arc(grid.x[pattern[len - 1]], grid.y[pattern[len - 1]], r, 0, Math.PI * 2);
@@ -1254,8 +1758,9 @@
     var oy = grid.cy - cell;
     var i;
 
-    if (swarm.visible && this.combat.def && !this.combat.isBoss()) {
-      var img = this.sprites ? this.sprites.monster(this.combat.def.id) : null;
+    var img = this.sprites && this.combat.def ? this.sprites.monster(this.combat.def.id) : null;
+    var waiting = !img && this.sprites && this.sprites.loading(); // 이미지를 불러오는 중이면 임시 그림을 보이지 않는다
+    if (swarm.visible && this.combat.def && !this.combat.isBoss() && !waiting) {
       var s = cell * this.view.swarmSpriteRatio;
       var color = this.patternColor;
       // 기믹 대형 변환 잔상 (본체보다 먼저 그림, 남은 수명만큼 옅어짐)
@@ -1350,8 +1855,9 @@
     } else {
       this._ropeDisp = target;
     }
-    var warn = combat.ringTimer <= this.ropeWarnSec;
-    var paused = combat.gimmickWarnTime() >= 0; // 기믹 예고 중 밧줄 정지
+    var groggy = combat.isGroggy(); // 그로기 전용 밧줄: 공격이 아니라 남은 기회이므로 보라색, 임박 경고 없음
+    var warn = !groggy && combat.ringTimer <= this.ropeWarnSec;
+    var paused = combat.isWarnLocked() || combat.state === StageCombat.STATE_GROGGY; // 기믹 예고 중 밧줄 정지
     var len = width * this._ropeDisp * grow;
     var endX = x0 + len;
 
@@ -1365,7 +1871,7 @@
     ctx.stroke();
 
     // 남은 도화선 (꼬인 줄 무늬)
-    var ropeColor = warn ? '#FF2A2A' : '#E8B860';
+    var ropeColor = warn ? '#FF2A2A' : (groggy ? '#C77BFF' : '#E8B860');
     ctx.strokeStyle = ropeColor;
     ctx.lineWidth = 5;
     ctx.beginPath();
