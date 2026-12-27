@@ -175,7 +175,7 @@ Palette: storm slate grey, deep navy-blue feathers, dark charcoal-tawny fur, bur
 Pose: facing directly forward toward the viewer in a solid, symmetrical planted front stance, compact muscular body and arched wings filling the 1:1 square evenly, clear bold silhouette even when scaled down small.
 ```
 
-## 3스테이지: 독안개 늪 숲
+## 3스테이지: 독안개 늪
 
 | 등급 | 아이디 | 몬스터 | 컨셉 |
 |---|---|---|---|

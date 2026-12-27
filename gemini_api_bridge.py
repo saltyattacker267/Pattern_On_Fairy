@@ -135,14 +135,31 @@ JOBS = {
 }
 
 
-def generate(client, prompt, attach_path):
+# ---- bosses.md 스파이더 퀸 그로기 (2026-12-27, 정면 일러스트에 맞춰 새로 생성) ----
+B3_IDENTITY_GROGGY = ("A terrifying giant swamp spider queen: colossal dark charcoal-plum and mossy toxic-green armored arachnid carapace "
+                      "crowned with jagged chitin horns, a cluster of glossy orange spider eyes now dimmed and unfocused, huge dripping dark "
+                      "venomous fangs tipped in toxic chartreuse-green, eight long segmented razor-barbed chitin legs banded with swamp moss "
+                      "and toxic olive, and a swollen ornate dark plum abdomen patterned with deep violet void egg-sacs.")
+B3_POSE_GROGGY = ("Pose: staggered and off-balance inside the 1:1 square, still seen from the front with the head in the lower middle and the "
+                  "abdomen behind and above it, the legs on one side buckled so the body tilts heavily toward that side, the legs on the other "
+                  "side splayed out unevenly, the fangs hanging slack and parted, the forelegs drooping in disarray.")
+B3_PALETTE = "Palette: dark charcoal plum, mossy swamp green, toxic chartreuse-lime venom accents, deep violet egg-sacs."
+JOBS["boss_3_groggy"] = {
+    "prompt": [GROGGY_DIRECTIVE_V2, LAYER_SPRITE_HEAD_SQUARE_V2, VIEW_MONSTER_V2, B3_IDENTITY_GROGGY, B3_POSE_GROGGY, B3_PALETTE,
+               STYLE_BASE, LAYER_SPRITE_TAIL],
+    "attach": "assets/bosses/boss_3_idle.png",
+    "target": "assets/bosses/boss_3_groggy.png",
+}
+
+
+def generate(client, prompt, attach_path, aspect="1:1"):
     contents = []
     if attach_path:
         contents.append(Image.open(attach_path))
     contents.append(prompt)
     config = types.GenerateContentConfig(
         response_modalities=["IMAGE"],
-        image_config=types.ImageConfig(aspect_ratio="1:1"),
+        image_config=types.ImageConfig(aspect_ratio=aspect),
     )
     last_err = None
     for model in MODELS:
@@ -152,16 +169,19 @@ def generate(client, prompt, attach_path):
             print(f"[API] {model} 실패: {e}")
             last_err = e
             continue
-        for part in resp.candidates[0].content.parts:
+        cand = resp.candidates[0] if resp.candidates else None
+        for part in (cand.content.parts if cand and cand.content and cand.content.parts else []):
             if part.inline_data is not None and part.inline_data.data:
                 return model, Image.open(io.BytesIO(part.inline_data.data))
-        last_err = RuntimeError(f"{model}: 응답에 이미지 없음")
+        last_err = RuntimeError(f"{model}: 응답에 이미지 없음 (사유: {cand.finish_reason if cand else resp.prompt_feedback})")
         print(f"[API] {last_err}")
         break  # 이미지 없이 응답한 경우 같은 작업을 다른 모델로 재호출하지 않음
     raise last_err
 
 
 def main():
+    from gemini_api_batch import load_key
+    load_key()  # 환경 변수가 없으면 .env에서 읽는다
     if not os.environ.get("GEMINI_API_KEY"):
         sys.exit("[ERROR] 환경 변수 GEMINI_API_KEY가 없습니다.")
     names = sys.argv[1:] or list(JOBS)
