@@ -58,7 +58,8 @@
     this._tapTexts = [];
     for (var i = 0; i < MAX_TAP_TEXT; i++) this._tapTexts.push(i + ' HIT');
     this._secTexts = []; // 남은 시간 0.1초 단위
-    for (i = 0; i <= Math.ceil(this.cfg.tapSec * 10); i++) this._secTexts.push((i / 10).toFixed(1) + '초');
+    var maxSec = this.cfg.tapSec + 2; // 셰헤라자드 연장분까지
+    for (i = 0; i <= Math.ceil(maxSec * 10); i++) this._secTexts.push((i / 10).toFixed(1) + '초');
 
     var self = this;
     bus.on(E.FEVER_BOLT, function (shooter) {
@@ -165,7 +166,7 @@
       this._drawCutins(ctx, p);
       this._drawLogo(ctx, p);
     } else {
-      var tp = clamp01(combat.feverTimer / fc.tapSec);
+      var tp = clamp01(combat.feverTimer / combat.feverTapSec());
       if (combat.isFeverPaused()) {
         this._drawPaused(ctx, tp);
         return;
@@ -273,7 +274,7 @@
     // 진입 연출 중 가득, 탭 난타 동안 남은 시간만큼 줄어들고 끝나면 빈 게이지
     if (combat.feverUsed) {
       if (combat.feverPhase === 1) ratio = 1;
-      else if (combat.feverPhase === 2) ratio = 1 - clamp01(combat.feverTimer / this.cfg.tapSec);
+      else if (combat.feverPhase === 2) ratio = 1 - clamp01(combat.feverTimer / combat.feverTapSec());
       else ratio = 0;
     }
     // 표시값은 부드럽게 따라간다 (줄어들 때는 즉시)
@@ -546,7 +547,7 @@
 
   // 막대 위 남은 시간 (0.1초 단위로 올림)
   FeverFx.prototype._drawSec = function (ctx, cx, y, p) {
-    var i = Math.ceil(this.cfg.tapSec * (1 - p) * 10 - 1e-6);
+    var i = Math.ceil(this.combat.feverTapSec() * (1 - p) * 10 - 1e-6);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 28px sans-serif';

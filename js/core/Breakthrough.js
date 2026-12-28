@@ -20,14 +20,18 @@
     return Math.round((cfg().energyBase + cfg().energyPerLevel * level) * 100) / 100;
   };
 
-  // 비율은 1%, 시간은 0.1초 단위로 반올림
-  function scaled(base, fmt, level) {
-    var unit = fmt === 'pct' ? 100 : 10;
-    return Math.round(base * Breakthrough.mult(level) * unit) / unit;
+  // 비율은 1%, 시간·배수는 0.1, 회복량 같은 정수는 1 단위로 반올림
+  function scaled(base, fmt, level, inv) {
+    var m = inv ? 1 / Breakthrough.mult(level) : Breakthrough.mult(level); // 주기는 배율로 나눠 짧아진다
+    var unit = fmt === 'pct' ? 100 : (fmt === 'int' ? 1 : 10);
+    // 1.5 x 1.3 x 10이 19.4999...가 되어 내려가지 않게 소수 오차를 먼저 정리한다
+    return Math.round(Math.round(base * m * unit * 1e6) / 1e6) / unit;
   }
 
   function format(v, fmt) {
-    return fmt === 'pct' ? Math.round(v * 100) + '%' : v.toFixed(1) + '초';
+    if (fmt === 'pct') return Math.round(v * 100) + '%';
+    if (fmt === 'int') return String(v);
+    return v.toFixed(1) + (fmt === 'times' ? '배' : '초');
   }
 
   function copy(o) {
@@ -43,7 +47,7 @@
     d.passive = copy(def.passive);
     for (var i = 0; i < def.growth.length; i++) {
       var g = def.growth[i];
-      d[g.skill][g.key] = scaled(def[g.skill][g.key], g.fmt, level);
+      d[g.skill][g.key] = scaled(def[g.skill][g.key], g.fmt, level, g.inv);
     }
     d.energyEff = Breakthrough.energyEff(level);
     return d;
@@ -58,8 +62,8 @@
       var base = def[g.skill][g.key];
       rows.push({
         label: g.label,
-        now: format(scaled(base, g.fmt, level), g.fmt),
-        next: max ? null : format(scaled(base, g.fmt, level + 1), g.fmt)
+        now: format(scaled(base, g.fmt, level, g.inv), g.fmt),
+        next: max ? null : format(scaled(base, g.fmt, level + 1, g.inv), g.fmt)
       });
     }
     rows.push({
@@ -75,7 +79,7 @@
     if (!def) return text;
     for (var i = 0; i < def.growth.length; i++) {
       var g = def.growth[i];
-      text = text.replace('{' + g.key + '}', format(scaled(def[g.skill][g.key], g.fmt, level), g.fmt));
+      text = text.split('{' + g.key + '}').join(format(scaled(def[g.skill][g.key], g.fmt, level, g.inv), g.fmt));
     }
     return text;
   };

@@ -124,6 +124,7 @@
     this.partners = null;      // 편성 동료 (슬롯 순서, 빈 슬롯 null). main.js가 연결한다
     this._strikeWho = HERO;    // 지금 돌진하는 캐릭터 (HERO 또는 동료 슬롯)
     this._nextWho = HERO;      // 다음 타격 차례
+    this.strikeFx = null;      // 결빙 얼음 그림 (main.js가 연결)
     this._forcedWho = HERO;    // 확정 치명타 패시브를 가진 동료가 차례와 상관없이 공격 (HERO: 없음)
     this._cell = 0;            // 이번 프레임 필드 칸 크기 (render에서 계산, renderFront에서 사용)
     this._heroX = view.width / 2;
@@ -598,7 +599,8 @@
     // 흐린 보스: 구조물 뒤에서 튕겨 다닌다. 측면 강습·발톱 방어 중에는 숨겨 발톱만 보이게 한다.
     var bv = this.bossView;
     if (battle && combat.isBoss()) {
-      var still = combat.isSkillCutin() || (this.background !== null && this.background.frozen);
+      var still = combat.isSkillCutin() || (this.background !== null && this.background.frozen) ||
+        combat.isRopeStopped(); // 결빙·기절 중에는 보스도 멈춘다
       if (combat.isGroggy()) {
         this._drawGroggyBoss(ctx, cell, dirT, still ? 0 : realDt);
       } else {
@@ -616,6 +618,7 @@
         bv.drawGhost(ctx, combat.boss.stage, cell, 1 - this._groggyFade);
         if (this._groggyFade > 0) bv.drawGroggy(ctx, combat.boss.stage, bv.x, bv.y, cell, this._groggyFade, this._time);
       }
+      if (this.strikeFx && !structHidden) this.strikeFx.drawIce(ctx, bv.x, bv.y + cell * 0.95, cell * 1.9, 0);
     }
     if (battle && combat.isBoss() && !assaultEnter && !combat.isGroggy()) {
       // 발톱 방어 중에는 보스를 숨긴다 (발톱 자국만 남김)
@@ -1001,7 +1004,7 @@
     var img = this.sprites ? this.sprites.partnerBack(pd.id, this.view.partnerBackFacing[who]) : null;
     ctx.globalAlpha = alpha;
     if (img) {
-      var hh = this.view.partnerBackHeight * scale;
+      var hh = POF.PartnerPose.height(this.view, pd, who) * scale;
       var hw = hh * img.naturalWidth / img.naturalHeight;
       ctx.drawImage(img, cx - hw / 2, cy - hh / 2, hw, hh);
     } else {
@@ -1024,7 +1027,7 @@
     if (who !== HERO && !pd) return;
     var color = pd ? pd.color : STRIKE_COLOR; // 동료는 상징색
     var sx = pd ? this.view.partnerBackX[who] : this._heroX;
-    var sy = pd ? this.view.charTop + this.view.partnerBackHeight / 2 : this._heroY;
+    var sy = pd ? POF.PartnerPose.centerY(this.view, pd, who) : this._heroY;
     var DASH_PART = this.strikeDashRatio;
     var SMALL = 0.45; // 도착 시 캐릭터 크기 배율
 
@@ -1863,6 +1866,8 @@
         var y = oy + (swarm.y[i] - swarm.lift[i]) * cell;
         if (img) {
           ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
+          if (this.strikeFx) this.strikeFx.drawIce(ctx, x, y + s * 0.5, s * 1.25, i);
+          ctx.globalAlpha = memberAlpha;
           continue;
         }
         var r = s * 0.32;
@@ -1914,8 +1919,10 @@
       this._ropeDisp = target;
     }
     var groggy = combat.isGroggy(); // 그로기 전용 밧줄: 공격이 아니라 남은 기회이므로 보라색, 임박 경고 없음
-    var warn = !groggy && combat.ringTimer <= this.ropeWarnSec;
-    var paused = combat.isWarnLocked() || combat.state === StageCombat.STATE_GROGGY; // 기믹 예고 중 밧줄 정지
+    var frozen = combat.freezeTimer > 0;                 // 결빙: 도화선이 얼어붙는다 (기획서 1.2)
+    var stopped = combat.isRopeStopped();
+    var warn = !groggy && !stopped && combat.ringTimer <= this.ropeWarnSec;
+    var paused = stopped || combat.isWarnLocked() || combat.state === StageCombat.STATE_GROGGY; // 기믹 예고 중 밧줄 정지
     var len = width * this._ropeDisp * grow;
     var endX = x0 + len;
 
@@ -1929,7 +1936,7 @@
     ctx.stroke();
 
     // 남은 도화선 (꼬인 줄 무늬)
-    var ropeColor = warn ? '#FF2A2A' : (groggy ? '#C77BFF' : '#E8B860');
+    var ropeColor = frozen ? '#BFEFFF' : (warn ? '#FF2A2A' : (groggy ? '#C77BFF' : (combat.ropeSlow() > 1 ? '#8FD8FF' : '#E8B860')));
     ctx.strokeStyle = ropeColor;
     ctx.lineWidth = 5;
     ctx.beginPath();
@@ -1950,7 +1957,7 @@
     // 별빛 불꽃 (임박 시 빠르게 점멸)
     var freq = warn ? 40 : 16;
     var flick = paused ? 0.45 : 0.65 + 0.35 * Math.sin(this._time * freq); // 정지 중에는 불꽃이 흔들리지 않고 어둡게
-    var sparkColor = warn ? '#FF6A4A' : '#FFF3A0';
+    var sparkColor = frozen ? '#9EE6FF' : (warn ? '#FF6A4A' : '#FFF3A0');
     ctx.globalAlpha = flick;
     ctx.fillStyle = sparkColor;
     ctx.strokeStyle = sparkColor;

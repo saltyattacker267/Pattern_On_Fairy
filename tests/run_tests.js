@@ -41,7 +41,7 @@ if (syntaxFail > 0) failed = true;
 const testHtmlPath = path.join(ROOT, 'tests', 'pattern_test.html');
 try {
   const html = fs.readFileSync(testHtmlPath, 'utf8');
-  const ctx = { console: console };
+  const ctx = { console: console, atob: atob };
   ctx.window = ctx;
   vm.createContext(ctx);
 

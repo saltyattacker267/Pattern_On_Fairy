@@ -2,12 +2,23 @@
 // - 브라우저는 첫 터치·키 입력 전에 소리를 막으므로, 입력이 들어올 때 켠다 (unlock).
 // - 앱을 벗어나면 멈추고, 돌아오면 다시 켠다.
 // - 전투 로직은 이 모듈을 모른다. EventBus 이벤트를 받아 소리를 낸다 (bindCombat).
-// - 소리는 처음 한 번만 합성해 두고 재사용한다. 소리를 낼 때마다 재생 노드 1쌍만 새로 만든다 (Web Audio는 재생 노드를 다시 쓸 수 없다).
+// - 소리는 처음 한 번만 준비해 두고 재사용한다. 소리를 낼 때마다 재생 노드 1쌍만 새로 만든다 (Web Audio는 재생 노드를 다시 쓸 수 없다).
 (function (POF) {
   'use strict';
 
   var E = POF.Events;
   var RATE = 32000; // 합성 표본 수 (초당). 16kHz까지 담기며 44100보다 계산이 가볍다
+
+  // 녹음 (16비트 숫자를 글자로 바꾼 것) → 최대 크기가 vol인 파형
+  function decode(text, vol) {
+    var raw = window.atob(text);
+    var out = new Float32Array(raw.length >> 1);
+    for (var i = 0; i < out.length; i++) {
+      var v = raw.charCodeAt(i * 2) | raw.charCodeAt(i * 2 + 1) << 8;
+      out[i] = (v > 32767 ? v - 65536 : v) / 32767 * vol;
+    }
+    return out;
+  }
 
   // cfg: config/sound.js, env: { AudioContext, now() } (테스트에서 바꿔 끼운다)
   function SoundFx(cfg, env) {
@@ -19,8 +30,9 @@
     this.volume = cfg.volumeDefault;
     this.muted = false;
     this.hidden = false;
-    this._waves = {};    // 소리 이름 -> 합성한 파형
-    this._buffers = {};  // 소리 이름 -> AudioBuffer
+    this._waves = {};    // 소리 이름 -> 파형 목록 (녹음이 여러 개면 여러 개)
+    this._buffers = {};  // 소리 이름 -> AudioBuffer 목록
+    this._turn = {};     // 소리 이름 -> 다음에 낼 번호
     this._last = {};     // 소리 이름 -> 마지막 재생 시각 (ms)
     this._voices = [];   // 재생 중인 소리 { src, id }, 오래된 것부터
     this._ropeIdx = cfg.ropeTicks;
@@ -41,18 +53,28 @@
   };
 
   SoundFx.prototype._wave = function (id) {
-    if (!this._waves[id]) this._waves[id] = POF.SoundSynth.render(this.cfg.sounds[id], this.cfg.tones, RATE);
+    if (!this._waves[id]) {
+      var def = this.cfg.sounds[id];
+      this._waves[id] = def.files
+        ? def.files.map(function (name) { return decode(POF.SoundData[name], def.vol); })
+        : [POF.SoundSynth.render(def, this.cfg.tones, RATE)];
+    }
     return this._waves[id];
   };
 
   SoundFx.prototype._buffer = function (id) {
     if (!this._buffers[id]) {
-      var wave = this._wave(id);
-      var buf = this.ctx.createBuffer(1, wave.length, RATE);
-      buf.getChannelData(0).set(wave);
-      this._buffers[id] = buf;
+      var ctx = this.ctx;
+      this._buffers[id] = this._wave(id).map(function (wave) {
+        var buf = ctx.createBuffer(1, wave.length, RATE);
+        buf.getChannelData(0).set(wave);
+        return buf;
+      });
     }
-    return this._buffers[id];
+    var list = this._buffers[id];
+    var turn = this._turn[id] || 0;
+    this._turn[id] = (turn + 1) % list.length; // 같은 소리가 되풀이되지 않게 번갈아 낸다
+    return list[turn];
   };
 
   // 터치·키 입력 때마다 부른다. 이미 켜져 있으면 아무 일도 없다.
@@ -131,18 +153,9 @@
     }
   };
 
-  // 노드를 이었을 때 (count: 지금까지 이은 노드 수)
-  SoundFx.prototype.node = function (count) {
-    var s = this.cfg.nodeScale;
-    this.play('node', s[Math.min(count, s.length) - 1]);
-  };
-
-  // 피버 난타 (taps: 1부터)
-  SoundFx.prototype.feverBolt = function (taps) {
-    var s = this.cfg.feverScale;
-    var i = taps - 1;
-    if (i >= s.length) i = s.length - 1 - (i - s.length + 1) % 2;
-    this.play('feverBolt', s[i]);
+  // 노드를 이었을 때
+  SoundFx.prototype.node = function () {
+    this.play('node');
   };
 
   // 밧줄 경고음: 경고 구간을 ropeTicks칸으로 나눠, 남은 시간이 다음 칸으로 줄 때마다 한 번 낸다.
@@ -161,10 +174,10 @@
       bus.on(type, function () { self.play(id); });
     }
     on(E.PATTERN_HIT, 'dash');
-    on(E.PATTERN_MISS, 'miss');
     on(E.MONSTER_ATTACK, 'hurt');
     on(E.PARTNER_SKILL, 'cutin');
     on(E.GUARD_BLOCK, 'block');
+    on(E.ATTACK_BLOCKED, 'block');
     on(E.GROGGY_START, 'groggy');
     on(E.SIDE_ASSAULT, 'assault');
     on(E.BOSS_GIMMICK_WARN, 'gimmickWarn');
@@ -177,7 +190,7 @@
       if (combat.isBoss()) self.play('bossSiren');
     });
     bus.on(E.MONSTER_KILLED, function () { self.play(combat.isBoss() ? 'bossKill' : 'kill'); });
-    bus.on(E.FEVER_BOLT, function () { self.feverBolt(combat.feverTaps); });
+    on(E.FEVER_BOLT, 'hit');
     bus.on(E.SKILL_HIT, function () {
       self._skillHit = true;
       self.play('skillHit');

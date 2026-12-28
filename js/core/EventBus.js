@@ -34,6 +34,9 @@
     SKILL_APPLIED: 'skillApplied',   // (동료 슬롯) 컷인 종료, 스킬 효과 적용
     SKILL_HIT: 'skillHit',           // (동료 슬롯, 피해량) 스킬 피해 (모핑·이동 없음)
     PARTNER_PASSIVE: 'partnerPassive', // (동료 슬롯) 패시브 발동 (오입력 무효화, 확정 치명타 등)
+    SKILL_HEAL: 'skillHeal',         // (동료 슬롯, 회복량) 스킬로 체력 회복 (이미 가득이면 0)
+    ENERGY_GIVE: 'energyGive',       // (주는 슬롯, 받는 슬롯) 다른 동료에게 에너지 주입
+    ATTACK_BLOCKED: 'attackBlocked', // (동료 슬롯) 적 공격을 실드·무적으로 막음 (MONSTER_ATTACK 대신 나간다)
     PASSION: 'passion',              // (열정, 최대치) 열정 변경
     FEVER_START: 'feverStart',       // () 피버 1부 진입 연출 시작 (전투 정지, 입력 잠금)
     FEVER_TOUCH: 'feverTouch',       // () 피버 2부 탭 난타 시작

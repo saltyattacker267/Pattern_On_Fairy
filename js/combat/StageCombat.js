@@ -48,7 +48,7 @@
 //   피버 피해는 열정·에너지·콤보·기믹 횟수에 쌓이지 않는다. 무리를 처치하면 다음 웨이브가 대기 없이 바로 나오고,
 //   다음이 보스면 피버를 끝낸다(보스 등장 연출). 보스를 처치하면 피버를 끝내고 처치 처리.
 //   보스 페이즈 기준선을 넘는 피해는 그대로 들어가고, 페이즈 전환 연출은 피버가 끝난 뒤 재생한다 (2026-12-12 사용자 결정).
-//   2부에서 healTaps회 이상 탭하면 피버 종료 시 체력 healAmount 회복.
+//   2부에서 healTaps회 이상 탭하면 피버 종료 시 체력을 공격력 x healPct 회복.
 // 뷰 제어 없이 EventBus로만 상태를 전파한다.
 (function (POF) {
   'use strict';
@@ -347,15 +347,35 @@
     // 동료 스킬 (기획서 4.4, 5장). 2026-12-12 사용자 결정: 쿨타임 없음, 게이지가 차면 발동 가능
     this.party = [];          // 동료 슬롯별 동료 데이터 (partners.js 항목, setPartner로 지정, 미편성 null)
     this.missShield = [];     // 동료 슬롯별 남은 오입력 무효화 횟수 (카스미 패시브, 스테이지마다 충전)
+    this.surviveLeft = [];    // 동료 슬롯별 남은 생존 횟수 (아이아스 패시브)
+    this.attackShield = [];   // 동료 슬롯별 남은 피격 방어 횟수 (에이린 패시브)
     for (es = 0; es < this.comboCfg.partySlots; es++) {
       this.party.push(null);
       this.missShield.push(0);
+      this.surviveLeft.push(0);
+      this.attackShield.push(0);
     }
+    this.invulnTimer = 0;     // > 0: 무적 남은 시간 (아이아스 패시브)
+    this.invulnSlot = -1;     // 무적을 건 동료 슬롯
+    this.freezeTimer = 0;     // > 0: 적 결빙 남은 시간, 공격 타이머 정지 (알렉세이 액티브)
+    this.freezeSlot = -1;
+    this.stunTimer = 0;       // > 0: 적 기절 남은 시간, 공격 타이머 정지 (아이아스 액티브)
+    this.stunSlot = -1;
+    this.ropeMult = 1;        // 밧줄 시간 배수: 다음 타격까지 1/배수 속도로 탄다 (카탈리나 액티브)
+    this.ropeSlot = -1;
+    this.timeSlowTimer = 0;   // > 0: 시간 되감기 지속 중, 밧줄이 느리고 콤보가 끊기지 않음 (에이다 액티브)
+    this.timeSlowMult = 1;
+    this.timeSlowSlot = -1;
+    this.regenTimer = [];     // 동료 슬롯별 자동 회복까지 쌓인 시간 (카밀라 패시브)
+    for (es = 0; es < this.comboCfg.partySlots; es++) this.regenTimer.push(0);
+    this.comboKept = false;   // 콤보 유지 패시브 발동 후 아직 다음 타격이 없음 (서브 컷인 반복 방지)
     this.skillCutin = 0;      // > 0: 액티브 스킬 컷인 중 (전투 전체 정지, 끝나면 효과 적용)
     this.skillSlot = -1;      // 컷인 중인 동료 슬롯
     this.missImmune = 0;      // > 0: 스킬 직후 오입력 페널티 무시 구간
     this.slashBuffTimer = 0;  // > 0: 참격 추가 피해 버프 남은 시간 (비요른 액티브)
     this.slashBuffAdd = 0;    // 참격 추가 피해량
+    this.defBuffTimer = 0;    // > 0: 받는 피해 감소 버프 남은 시간 (아이아스 액티브)
+    this.defBuffPct = 0;
     this.critNext = false;    // 다음 참격 치명타 확정 (비요른 패시브)
     this.critSlot = -1;       // 치명타 확정을 건 동료 슬롯
     this.lastHitCrit = false; // 마지막 참격이 치명타였는지 (렌더러 표시용)
@@ -482,8 +502,18 @@
 
   // 현재 몬스터의 밧줄 시간. 무한 전투는 단계마다 짧아진다
   StageCombat.prototype._ropeSec = function () {
-    if (!this.endless) return this.grade.ringSec;
-    return this.grade.ringSec * Math.max(this.endlessCfg.ropeMinRatio, 1 - this.endlessCfg.ropeCutPerTier * this.tier);
+    if (!this.endless) return this.grade.ringSec + this._ropeBonus();
+    return this.grade.ringSec * Math.max(this.endlessCfg.ropeMinRatio, 1 - this.endlessCfg.ropeCutPerTier * this.tier) + this._ropeBonus();
+  };
+
+  // 편성 동료 패시브가 늘려 주는 밧줄 시간 (알렉세이)
+  StageCombat.prototype._ropeBonus = function () {
+    var add = 0;
+    for (var i = 0; i < this.party.length; i++) {
+      var pd = this.party[i];
+      if (pd && pd.passive.type === 'ropeAdd') add += pd.passive.addSec;
+    }
+    return add;
   };
 
   // 적 공격 1회 피해 (기획서 6.5, 무한 전투는 단계에 따라 오른다)
@@ -508,7 +538,7 @@
 
     this.bus.emit(E.STAGE_STARTED, index);
     this.bus.emit(E.PLAYER_HP, this.playerHp, this.playerMaxHp());
-    for (i = 0; i < this.energy.length; i++) this.bus.emit(E.ENERGY, i, 0);
+    for (i = 0; i < this.energy.length; i++) this.bus.emit(E.ENERGY, i, this.energy[i]);
     this._spawn(0);
   };
 
@@ -517,7 +547,7 @@
     if (this.endless && this.kind === KIND_BOSS) {
       this.tier++;
       this._setRegion(this.nextRegion);
-      this._chargeMissShield(); // 전투당 1회인 실수 무효는 보스를 잡을 때마다 다시 채운다 (2026-12-27 사용자 제안)
+      this._chargeOnce(); // 전투당 1회인 패시브는 보스를 잡을 때마다 다시 채운다 (2026-12-27 사용자 제안)
       this._buildWaves();
       this._spawn(0);
       return;
@@ -551,6 +581,8 @@
     this.kind = this.waveKinds[waveIndex];
     this.cancelHold();
     this.strikeTimer = 0;
+    this.freezeTimer = 0; // 결빙·기절은 걸린 적에게만 남는다
+    this.stunTimer = 0;
     // 무한 전투는 모든 스테이지의 몬스터가 섞여 나온다
     var src = this.endless && this.kind !== KIND_BOSS ? this.stages[(this.random() * this.stages.length) | 0] : this.stage;
 
@@ -571,6 +603,8 @@
     this.maxHp = this.endless && this.kind !== KIND_BOSS ? this._endlessHp(this.def.grade) : this.def.maxHp;
     this.hp = this.maxHp;
     this.ringMax = this._ropeSec();
+    var lateSlot = this.kind === KIND_ELITE || this.kind === KIND_BOSS ? this._passiveSlot('lateStart') : -1;
+    if (lateSlot >= 0) this.ringMax += this.party[lateSlot].passive.lateSec; // 첫 공격이 나가면 원래 길이로 돌아온다
     this.ringTimer = this.ringMax;
     this.formStreak = 0;
     this.swarmHits = 0;
@@ -599,6 +633,7 @@
 
     if (this.endless && this.kind === KIND_BOSS) this.bus.emit(E.REGION_NEXT, this.nextRegion);
     this.bus.emit(E.MONSTER_SPAWNED, waveIndex, this.kind);
+    if (lateSlot >= 0) this.bus.emit(E.PARTNER_PASSIVE, lateSlot);
     this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
     this.bus.emit(E.MONSTER_PATTERN, this.kind === KIND_BOSS ? this.phaseIndex : this.formIndex);
   };
@@ -892,7 +927,7 @@
       // 기믹 예고 중에는 스테이지·밧줄 공격 타이머 정지
       if (!this.isWarnLocked()) {
         this.elapsed += dt;
-        this.ringTimer -= dt;
+        if (!this.isRopeStopped()) this.ringTimer -= dt / this.ropeSlow();
         this._tickSkills(dt);
       }
       if (this.ringTimer <= 0 && this.groggy) {
@@ -900,10 +935,14 @@
         this.ringTimer = 0;
         if (this.strikeTimer <= 0) this._endGroggy(false);
       } else if (this.ringTimer <= 0) {
+        this.ringMax = this._ropeSec();
         this.ringTimer = this.ringMax;
         var atk = this.attackDamage();
-        this.bus.emit(E.MONSTER_ATTACK, atk);
-        this._damagePlayer(atk);
+        if (this.defBuffTimer > 0) atk = Math.max(1, Math.round(atk * (1 - this.defBuffPct)));
+        if (!this._blockAttack()) {
+          this.bus.emit(E.MONSTER_ATTACK, atk);
+          this._damagePlayer(atk);
+        }
         // 발톱 방어 실패: 공격을 맞고 본래 궤적으로 복귀
         if (this.guarding && this.state === STATE_BATTLE) this._endGuard();
       }
@@ -919,9 +958,9 @@
       }
       if (this.holding && this.state === STATE_BATTLE && !this.isWarnLocked()) this._updateHold(dt);
       // 콤보 타이머: 타격 연출(strikeTimer)·기믹 예고 중에는 정지 (기획서 4.2 유예)
-      if (this.combo > 0 && this.state === STATE_BATTLE && !comboPaused && !this.isWarnLocked() && this.strikeTimer <= 0) {
+      if (this.combo > 0 && this.timeSlowTimer <= 0 && this.state === STATE_BATTLE && !comboPaused && !this.isWarnLocked() && this.strikeTimer <= 0) {
         this.comboTimer -= dt;
-        if (this.comboTimer <= 0) this._resetCombo();
+        if (this.comboTimer <= 0) this._breakCombo();
       }
     } else if (this.state === STATE_INTRO) {
       // 연출 종료 시 남은 dt는 버린다 (전투 첫 프레임부터 공격 타이머 시작)
@@ -1068,6 +1107,7 @@
     this.bus.emit(E.PATTERN_HIT, dmg, this.strikeNode);
     this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
     this.strikeTimer = this.cfg.strikeSec;
+    this.ropeMult = 1; // 밧줄 늦추기는 다음 타격까지 (카탈리나)
     this._addCombo();
     this._addPassion(dmg);
 
@@ -1087,6 +1127,8 @@
   StageCombat.prototype._countKill = function () {
     this.kills++;
     this.killsByGrade[this.kind === KIND_BOSS ? 'boss' : this.def.grade]++;
+    var story = this.feverEnabled() ? -1 : this._passiveSlot('story');
+    if (story >= 0) this._giveEnergy(story, this.party[story].passive.killPct);
   };
 
   StageCombat.prototype._finishKill = function () {
@@ -1560,7 +1602,7 @@
     this.ringTimer -= burn;
     if (this.ringTimer < 0) this.ringTimer = 0;
     this.bus.emit(E.PATTERN_MISS, burn);
-    if (this.combo > 0) this._resetCombo(); // 오입력 시 콤보 리셋 (기획서 4.1)
+    if (this.combo > 0) this._breakCombo(); // 오입력 시 콤보 리셋 (기획서 4.1)
   };
 
   // 일반 참격 피해: 기본 공격력 (치명타 시 critMultiplier배) + 참격 추가 피해 버프
@@ -1573,12 +1615,28 @@
       this.bus.emit(E.PARTNER_PASSIVE, this.critSlot);
     } else {
       var critChance = this.cfg.critChance + this.equip.crit;
-      if (critChance > 0 && this.random() < critChance) crit = true;
+      var weakSlot = this._weakCritSlot();
+      var weakAdd = weakSlot >= 0 ? this.party[weakSlot].passive.critAdd : 0;
+      if (critChance + weakAdd > 0) {
+        var roll = this.random();
+        crit = roll < critChance + weakAdd;
+        // 패시브가 더해 준 확률 덕분에 치명타가 됐을 때만 발동 표시
+        if (crit && roll >= critChance) this.bus.emit(E.PARTNER_PASSIVE, weakSlot);
+      }
     }
     this.lastHitCrit = crit;
     var dmg = this.playerAttack() * (crit ? this.cfg.critMultiplier : 1);
     if (this.slashBuffTimer > 0) dmg += this.slashBuffAdd;
     return round2(dmg);
+  };
+
+  // 적 체력이 낮을 때 치명타 확률을 올리는 동료 슬롯 (록사나). 조건이 아니면 -1
+  StageCombat.prototype._weakCritSlot = function () {
+    for (var i = 0; i < this.party.length; i++) {
+      var pd = this.party[i];
+      if (pd && pd.passive.type === 'weakCrit' && this.hp <= this.maxHp * pd.passive.hpBelow) return i;
+    }
+    return -1;
   };
 
   StageCombat.prototype._resetSkills = function () {
@@ -1587,10 +1645,84 @@
     this.missImmune = 0;
     this.slashBuffTimer = 0;
     this.slashBuffAdd = 0;
+    this.defBuffTimer = 0;
     this.critNext = false;
     this.critSlot = -1;
     this.lastHitCrit = false;
+    this.invulnTimer = 0;
+    this.freezeTimer = 0;
+    this.stunTimer = 0;
+    this.ropeMult = 1;
+    this.timeSlowTimer = 0;
+    for (var r = 0; r < this.regenTimer.length; r++) this.regenTimer[r] = 0;
+    this.comboKept = false;
+    this._chargeOnce();
+  };
+
+  // 전투당 1회인 패시브를 가득 채운다: 실수 무효, 생존, 피격 방어는 남은 횟수에 더하지 않고, 시작 에너지는 지금 에너지에 더한다 (최대치까지)
+  StageCombat.prototype._chargeOnce = function () {
     this._chargeMissShield();
+    for (var i = 0; i < this.party.length; i++) {
+      var pd = this.party[i];
+      this.surviveLeft[i] = pd && pd.passive.type === 'survive' ? pd.passive.count : 0;
+      this.attackShield[i] = pd && pd.passive.type === 'attackShield' ? pd.passive.count : 0;
+      if (pd && pd.passive.type === 'startEnergy') this._giveEnergy(i, pd.passive.startPct);
+    }
+  };
+
+  // 슬롯 에너지를 게이지 최대치의 pct만큼 채운다 (최대치까지)
+  StageCombat.prototype._giveEnergy = function (slot, pct) {
+    var cap = this.energyCap[slot];
+    this.energy[slot] = Math.min(cap, round2(this.energy[slot] + cap * pct));
+    this.bus.emit(E.ENERGY, slot, this.energy[slot]);
+  };
+
+  // 적 공격을 무적·실드로 막는다. 막았으면 true. 무적 중에는 실드를 쓰지 않는다
+  StageCombat.prototype._blockAttack = function () {
+    if (this.invulnTimer > 0) {
+      this.bus.emit(E.ATTACK_BLOCKED, this.invulnSlot);
+      return true;
+    }
+    for (var i = 0; i < this.attackShield.length; i++) {
+      if (this.attackShield[i] > 0) {
+        this.attackShield[i]--;
+        this.bus.emit(E.ATTACK_BLOCKED, i);
+        this.bus.emit(E.PARTNER_PASSIVE, i);
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // 밧줄 시간 배수. 카탈리나와 에이다 효과가 겹치면 큰 쪽만 쓴다
+  StageCombat.prototype.ropeSlow = function () {
+    return this.timeSlowTimer > 0 ? Math.max(this.ropeMult, this.timeSlowMult) : this.ropeMult;
+  };
+
+  // 그 패시브를 가진 편성 동료 슬롯 (없으면 -1)
+  StageCombat.prototype._passiveSlot = function (type) {
+    for (var i = 0; i < this.party.length; i++) if (this.party[i] && this.party[i].passive.type === type) return i;
+    return -1;
+  };
+
+  // 플레이어 체력을 공격력 x pct만큼 회복 (정수, 최대 체력까지. 2026-12-28 사용자 결정: 고정값에서 변경)
+  StageCombat.prototype._heal = function (slot, pct) {
+    var before = this.playerHp;
+    var amount = Math.round(this.playerAttack() * pct);
+    this.playerHp = round2(Math.min(this.playerMaxHp(), this.playerHp + amount));
+    this.bus.emit(E.PLAYER_HP, this.playerHp, this.playerMaxHp());
+    this.bus.emit(E.SKILL_HEAL, slot, round2(this.playerHp - before));
+  };
+
+  // 피버 탭 시간: 기본 + 셰헤라자드 패시브
+  StageCombat.prototype.feverTapSec = function () {
+    var s = this._passiveSlot('story');
+    return this.feverCfg.tapSec + (s >= 0 ? this.party[s].passive.feverSec : 0);
+  };
+
+  // 결빙·기절로 밧줄이 멈춰 있는지
+  StageCombat.prototype.isRopeStopped = function () {
+    return this.freezeTimer > 0 || this.stunTimer > 0;
   };
 
   // 실수 무효 횟수를 가득 채운다 (남은 횟수에 더하지 않는다)
@@ -1610,6 +1742,20 @@
     if (this.slashBuffTimer > 0) {
       this.slashBuffTimer -= dt;
       if (this.slashBuffTimer < 0) this.slashBuffTimer = 0;
+    }
+    if (this.defBuffTimer > 0) this.defBuffTimer = Math.max(0, this.defBuffTimer - dt);
+    if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    if (this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
+    if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
+    if (this.timeSlowTimer > 0) this.timeSlowTimer = Math.max(0, this.timeSlowTimer - dt);
+    var rs = this._passiveSlot('regen');
+    if (rs >= 0) {
+      var pv = this.party[rs].passive;
+      this.regenTimer[rs] += dt;
+      if (this.regenTimer[rs] >= pv.everySec) {
+        this.regenTimer[rs] -= pv.everySec;
+        if (this.playerHp < this.playerMaxHp()) this._heal(rs, pv.healPct);
+      }
     }
   };
 
@@ -1651,19 +1797,45 @@
       var boss = this.kind === KIND_BOSS;
       var dmg = Math.round(this.playerAttack() * (boss ? act.bossPct : act.minPct));
       if (!boss) dmg = Math.max(dmg, Math.ceil(this.hp * act.hpPct));
-      if (dmg > this.hp) dmg = this.hp;
-      this._hurt(dmg);
-      this.bus.emit(E.SKILL_HIT, slot, dmg);
-      this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
-      this._addPassion(dmg);
-      if (this.hp <= 0) {
-        this.cancelHold();
-        this.strikeTimer = this.cfg.strikeSec;
-        this.state = STATE_FINISH;
-      }
+      this._skillDamage(slot, dmg);
     } else if (act.type === 'slashBuff') {
       this.slashBuffTimer = act.sec;
       this.slashBuffAdd = Math.round(this.playerAttack() * act.addPct);
+    } else if (act.type === 'strike') {
+      this._skillDamage(slot, Math.round(this.playerAttack() * act.atkPct));
+      if (act.ropeMult) {
+        this.ropeMult = act.ropeMult;
+        this.ropeSlot = slot;
+      }
+      if (act.stunSec && this.hp > 0) {
+        this.stunTimer = act.stunSec;
+        this.stunSlot = slot;
+      }
+      if (act.healPct) this._heal(slot, act.healPct);
+      if (act.defPct) {
+        this.defBuffTimer = act.defSec;
+        this.defBuffPct = act.defPct;
+      }
+      if (act.chargePct) {
+        if (this.feverEnabled()) this._gainPassion(this.feverCfg.passionMax * act.chargePct);
+        else this._giveEnergy(slot, act.chargePct);
+      }
+    } else if (act.type === 'heal') {
+      this._heal(slot, act.healPct);
+    } else if (act.type === 'rewind') {
+      this.ringTimer = this.ringMax;
+      this.timeSlowTimer = act.sec;
+      this.timeSlowMult = act.slowMult;
+      this.timeSlowSlot = slot;
+    } else if (act.type === 'freeze') {
+      this.freezeTimer = act.freezeSec * (this.kind === KIND_BOSS ? act.bossMult : 1);
+      this.freezeSlot = slot;
+    } else if (act.type === 'energyGive') {
+      for (var o = 0; o < this.party.length; o++) {
+        if (o === slot || !this.party[o]) continue;
+        this._giveEnergy(o, act.givePct);
+        this.bus.emit(E.ENERGY_GIVE, slot, o);
+      }
     }
     // 스킬 직후 첫 참격 치명타 확정 패시브 (비요른)
     if (pd.passive.type === 'critAfterSkill') {
@@ -1673,6 +1845,20 @@
     this.bus.emit(E.SKILL_APPLIED, slot);
     // 스킬 피해로 기준선에 닿으면 다음 타격을 기다리지 않고 바로 그로기로 넘어간다 (기획서 4.6)
     if (this.state === STATE_BATTLE && this._groggyDue()) this._startGroggy();
+  };
+
+  // 동료 스킬 피해: 남은 체력까지만 주고, 처치하면 일반 처치 흐름으로 넘어간다
+  StageCombat.prototype._skillDamage = function (slot, dmg) {
+    if (dmg > this.hp) dmg = this.hp;
+    this._hurt(dmg);
+    this.bus.emit(E.SKILL_HIT, slot, dmg);
+    this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
+    this._addPassion(dmg);
+    if (this.hp <= 0) {
+      this.cancelHold();
+      this.strikeTimer = this.cfg.strikeSec;
+      this.state = STATE_FINISH;
+    }
   };
 
   // 게임 모드 설정 (Balance.modes 항목). 다음 startStage부터 적용된다.
@@ -1698,10 +1884,14 @@
 
   // 몬스터에게 준 피해만큼 열정 획득: 피해 x passionPerDamage x (1 + 장비 열정 효율). 피버 중이거나 대기 중이면 쌓지 않는다.
   StageCombat.prototype._addPassion = function (dmg) {
+    this._gainPassion(dmg * this.feverCfg.passionPerDamage * (1 + this.feverCfg.passionEfficiency));
+  };
+
+  StageCombat.prototype._gainPassion = function (amount) {
     if (!this.modeCfg.fever) return; // 피버를 쓰지 않는 모드 (스테이지 모드, 피버는 무한 모드 전용)
     var fc = this.feverCfg;
-    if (this.feverUsed || this.feverPending || dmg <= 0) return;
-    var v = this.passion + dmg * fc.passionPerDamage * (1 + fc.passionEfficiency);
+    if (this.feverUsed || this.feverPending || amount <= 0) return;
+    var v = this.passion + amount;
     if (v >= fc.passionMax) {
       v = fc.passionMax;
       this.feverPending = true;
@@ -1762,7 +1952,7 @@
         this.bus.emit(E.FEVER_TOUCH);
       }
     } else if (this.feverPhase === 2) {
-      if (this.feverTimer >= fc.tapSec) this._endFever();
+      if (this.feverTimer >= this.feverTapSec()) this._endFever();
     } else if (this.feverTimer >= fc.outroSec) {
       this._finishFever();
     }
@@ -1812,7 +2002,7 @@
     var fc = this.feverCfg;
     var healed = 0;
     if (this.feverPhase === 2 && this.feverTaps >= fc.healTaps && this.playerHp > 0) {
-      var hp = this.playerHp + fc.healAmount;
+      var hp = this.playerHp + Math.round(this.playerAttack() * fc.healPct);
       if (hp > this.playerMaxHp()) hp = this.playerMaxHp();
       healed = round2(hp - this.playerHp);
       this.playerHp = round2(hp);
@@ -1840,10 +2030,30 @@
     this.bus.emit(E.COMBO, 0);
   };
 
+  // 콤보가 끊길 때: 콤보 유지 패시브(카탈리나)가 있으면 일부를 남기고 유지 시간을 다시 준다. 서브 컷인은 다음 타격 전까지 1회만
+  // 에이다의 시간 되감기 중에는 끊기지 않는다
+  StageCombat.prototype._breakCombo = function () {
+    if (this.timeSlowTimer > 0) return;
+    for (var i = 0; i < this.party.length; i++) {
+      var pd = this.party[i];
+      if (!pd || pd.passive.type !== 'comboKeep') continue;
+      var keep = Math.floor(this.combo * pd.passive.keepPct);
+      if (keep < 1) break;
+      this.combo = keep;
+      this.comboTimer = this.comboCfg.keepSec;
+      this.bus.emit(E.COMBO, keep);
+      if (!this.comboKept) this.bus.emit(E.PARTNER_PASSIVE, i);
+      this.comboKept = true;
+      return;
+    }
+    this._resetCombo();
+  };
+
   // 타격 1회: 콤보 +1, 유지 시간 갱신, 편성 동료 전원 에너지 획득 (기획서 4.2)
   StageCombat.prototype._addCombo = function () {
     var cc = this.comboCfg;
     this.combo++;
+    this.comboKept = false;
     this.comboTimer = cc.keepSec;
     this.bus.emit(E.COMBO, this.combo);
     for (var i = 0; i < this.energy.length; i++) {
@@ -1876,9 +2086,24 @@
     return this.combo > 0 ? this.comboTimer / this.comboCfg.keepSec : 0;
   };
 
+  // 쓰러질 피해를 받았을 때 생존 패시브(아이아스): 정해진 체력으로 버티고 잠시 무적
+  StageCombat.prototype._survive = function () {
+    for (var i = 0; i < this.surviveLeft.length; i++) {
+      if (this.surviveLeft[i] <= 0) continue;
+      var pv = this.party[i].passive;
+      this.surviveLeft[i]--;
+      this._heal(i, pv.healPct);
+      this.invulnTimer = pv.invulnSec;
+      this.invulnSlot = i;
+      this.bus.emit(E.PARTNER_PASSIVE, i);
+      return;
+    }
+  };
+
   StageCombat.prototype._damagePlayer = function (amount) {
     this.playerHp = round2(this.playerHp - amount);
     if (this.playerHp < 0) this.playerHp = 0;
+    if (this.playerHp === 0) this._survive();
     this.bus.emit(E.PLAYER_HP, this.playerHp, this.playerMaxHp());
 
     if (this.playerHp <= 0) {

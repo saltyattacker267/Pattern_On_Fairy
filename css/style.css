@@ -75,7 +75,8 @@ body {
   }
 }
 
-#debugBar button {
+#debugBar button,
+#debugBar select {
   padding: 4px 8px;
   font-size: 12px;
   color: #fff;
@@ -83,6 +84,10 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 4px;
   touch-action: manipulation;
+}
+
+#debugBar select option {
+  color: #000;
 }
 
 /* ===== 아웃게임 메뉴 (MenuUI). 1u = 게임 논리 해상도 1px (--u는 main.js resize에서 갱신) ===== */

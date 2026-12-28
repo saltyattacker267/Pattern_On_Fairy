@@ -1140,7 +1140,7 @@
       info.appendChild(el('div', 'ui-codex-skill-title', '액티브'));
       info.appendChild(el('div', 'ui-codex-skill', POF.Breakthrough.describe(c.active, o.partnerList[c.id], owned ? o.save.breakLevel(c.id) : 0)));
       info.appendChild(el('div', 'ui-codex-skill-title', '패시브'));
-      info.appendChild(el('div', 'ui-codex-skill', c.passive));
+      info.appendChild(el('div', 'ui-codex-skill', POF.Breakthrough.describe(c.passive, o.partnerList[c.id], owned ? o.save.breakLevel(c.id) : 0)));
     }
     if (!isHero && !o.partnerList[c.id]) info.appendChild(el('div', 'ui-codex-note', '스킬 구현 준비 중 (편성 불가)'));
     if (!isHero && owned) info.appendChild(this._breakArea(c));

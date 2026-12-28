@@ -32,6 +32,8 @@
       nodeHitRadius: 36,     // 노드 터치 판정 반경
       partyPanelPad: 12,     // 컨트롤 존 좌우 동료 패널 바깥 여백 (화면 가장자리 쪽)
       partnerBackHeight: 245, // [조정 대상] 동료 백뷰 이미지 높이 (주인공과 같은 크기)
+      partnerSlotScale: [1, 1.06], // [조정 중] 슬롯별 크기 보정: 오른쪽은 주인공과 떨어져 있어 같은 크기도 작아 보인다 (2026-12-28)
+      partnerHeadY: 22,      // charTop에서 동료 머리 윗선까지 (모든 동료 공통)
       partnerBackX: [78, 465], // [조정 중] 동료 백뷰 중심 x (1번 왼쪽 끝, 2번 오른쪽 끝, 화면 가장자리에서 일부 잘림. 2번은 몬스터를 보는 방향이 자연스럽게 439→465)
       // 슬롯별 백뷰 고개 방향: 화면 안쪽을 바라보게 왼쪽 슬롯은 오른쪽을 보는 _right, 오른쪽 슬롯은 _left (2026-12-13 사용자 결정)
       partnerBackFacing: ['right', 'left'],
@@ -102,6 +104,15 @@
       passiveBannerSec: 1.4   // [임시값] 패시브 발동 서브 컷인 표시 시간 (상단 몬스터 필드 구석, 전투 정지·화면 가림 없음)
     },
 
+    // 동료 스킬 화면 테두리 연출 (2026-12-28 사용자 요청, js/render/EdgeFx.js). [조정 중]
+    edgeFx: {
+      inSec: 0.2,             // 나타나는 시간
+      outSec: 0.4,            // 사라지는 시간
+      pulseSec: 0.9,          // 지속 시간이 없는 스킬(회복, 에너지 주입, 기절)의 표시 시간
+      glowW: 70,              // 테두리 빛 번짐 폭 (px)
+      glowAlpha: 0.6
+    },
+
     // 열정·피버 (기획서 4.5)
     // 게임 모드별 규칙. 전투(StageCombat)는 setMode로 받은 모드 설정을 따른다 (기본 stage).
     // fever: 열정·피버 사용 여부. 2026-12-13 사용자 결정: 피버는 무한 모드 전용
@@ -141,7 +152,7 @@
       tapSec: 5.0,            // [조정 중] 2부 탭 난타 시간 (기획 2.0초 → 2026-12-13 실기기 피드백 "손맛 부족"으로 5.0초)
       boltAtkPct: 1.0,        // 탭 1회 피해 = 공격력 x 이 비율 (주인공·동료가 번갈아 1발. 고정 5 → 공격력 비례, 2026-12-27 사용자 결정)
       healTaps: 5,            // 2부에서 이 횟수 이상 탭하면 종료 시 회복
-      healAmount: 10,         // 회복량
+      healPct: 2.0,           // 회복량 = 공격력 x 이 비율 (고정 10 → 공격력 비례, 2026-12-28 사용자 결정)
       outroSec: 0.8,          // [임시값] 종료 연출 (전투 정지, 연타하던 입력을 받지 않는다)
       outroImmuneSec: 0.6,    // [임시값] 종료 연출 뒤 오입력 페널티를 무시하는 시간
       boltSec: 0.16,          // 투사체 비행 시간 (연출)
@@ -384,7 +395,15 @@
         turn:       { path: 'assets/bosses/fx_gimmick_turn.png', box: [0, 0, 1024, 1024], bake: 420 },
         mist:       { path: 'assets/bosses/fx_void_mist.png', box: [28, 76, 1325, 602], bake: 900 },
         guardBlock: { path: 'assets/bosses/fx_guard_block.png', box: [0, 0, 1024, 1024], bake: 512 },
-        portal:     { path: 'assets/bosses/fx_void_portal.png', box: [80, 80, 864, 864], bake: 640 }
+        portal:     { path: 'assets/bosses/fx_void_portal.png', box: [80, 80, 864, 864], bake: 640 },
+        // 동료 스킬 (js/render/StrikeFx.js, 프롬프트 docs/art_prompts/batch_skill_fx.md)
+        ward:       { path: 'assets/effects/skill_eirin_ward.png', box: [0, 0, 1024, 1024], bake: 440 },
+        shield:     { path: 'assets/effects/skill_aias_shield.png', box: [12, 12, 1000, 1000], bake: 480 },
+        ice:        { path: 'assets/effects/skill_aleksei_ice.png', box: [42, 148, 944, 736], bake: 420 },
+        arrow:      { path: 'assets/effects/skill_roxana_arrow.png', box: [41, 361, 949, 301], bake: 480 },
+        clock:      { path: 'assets/effects/skill_ada_clock.png', box: [19, 18, 988, 988], bake: 480 },
+        book:       { path: 'assets/effects/skill_scheherazade_book.png', box: [86, 76, 854, 913], bake: 420 },
+        bat:        { path: 'assets/effects/skill_camilla_bat.png', box: [26, 279, 973, 465], bake: 300 }
       }
     },
 

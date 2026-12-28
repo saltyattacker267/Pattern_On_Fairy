@@ -218,6 +218,7 @@ Subtle canvas and aged paper grain texture.
 | `docs/art_prompts/monsters.md` | 스테이지 몬스터 15종 (폼별) | `assets/monsters/` |
 | `docs/art_prompts/bosses.md` | 스테이지 보스 5종 (아이들·그로기 일러스트, 구조물 조각) + 스테이지 배경 (하늘·바닥·장식) | `assets/bosses/`, `assets/backgrounds/` |
 | `docs/art_prompts/ui.md` | UI 아이콘, UI 부품 (패널, 버튼, 게이지 등) | `assets/ui/` |
+| `docs/art_prompts/batch_skill_fx.md` | 동료 스킬 효과 소품 (보호막, 방패, 얼음, 화살, 시계판, 책, 박쥐) | `assets/effects/` |
 | - | 테스트 생성물 | `assets/test/` |
 
 에셋을 확정하면 해당 시트의 체크리스트 상태를 갱신하고, 채택된 이미지를 만든 최종 프롬프트 전문을 기록한다.

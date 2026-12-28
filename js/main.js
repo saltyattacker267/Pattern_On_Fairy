@@ -98,20 +98,30 @@
   // 번갈아 공격하는 연출: 돌진은 FieldRenderer, 동료 제자리 그림은 SkillFx가 그린다
   fieldRenderer.partners = party;
   skillFx.field = fieldRenderer;
+  // 동료별 스킬 발동 연출과 화면 테두리 효과 (2026-12-28)
+  var strikeFx = new POF.StrikeFx(V, combat, bus, party, mirrorGrid, sprites);
+  fieldRenderer.strikeFx = strikeFx; // 얼음은 몬스터 바로 위에 그려야 해서 FieldRenderer가 부른다
+  var edgeFx = new POF.EdgeFx(V, combat, bus, party, B.edgeFx);
   // 열정 게이지·피버 연출 (기획서 4.5)
   var feverFx = new POF.FeverFx(V, combat, bus, sprites, party, B.fever, mirrorGrid);
 
   // 저장된 편성을 전투에 적용 (보유 + 스킬 구현된 동료만, 아니면 빈 슬롯)
+  var testParty = ['', '']; // 디버그 패널에서 고른 시험 편성 ('': 저장된 편성 사용)
   function applyParty() {
     for (var s = 0; s < party.length; s++) {
       var id = save.data.party[s];
       var def = id && save.isOwned(id) ? POF.Partners.list[id] || null : null;
-      if (def) def = POF.Breakthrough.apply(def, save.breakLevel(id));
+      if (testParty[s]) { // 디버그 편성 (보유하지 않아도 시험, 저장 안 함)
+        id = testParty[s];
+        def = POF.Partners.list[id];
+      }
+      if (def) def = POF.Breakthrough.apply(def, save.isOwned(id) ? save.breakLevel(id) : 2);
       party[s] = def;
       combat.setPartner(s, def);
     }
     partyHud.refresh();
     skillFx.refresh();
+    edgeFx.refresh();
   }
 
   // 키 표시 (기획서 4.1): 마지막에 누른 키 종류로 숫자/글자 전환, 로컬 저장. 기본값 숫자.
@@ -206,8 +216,10 @@
       fieldRenderer.render(ctx, realDt);
       fieldRenderer.renderHero(ctx, realDt);
       skillFx.renderField(ctx, realDt);
+      strikeFx.render(ctx, realDt);
       fieldRenderer.renderFront(ctx, realDt);
       feverFx.renderField(ctx, realDt);
+      edgeFx.render(ctx, realDt);
       gridRenderer.render(ctx);
       partyHud.render(ctx, realDt);
       skillFx.renderOverlay(ctx, realDt);
@@ -222,7 +234,7 @@
     if (!path.tryAdd(node)) return POF.StageCombat.STROKE_PROGRESS;
     var count = path.length;
     var result = combat.judgeStroke(path.nodes, count);
-    if (result === POF.StageCombat.STROKE_PROGRESS || result === POF.StageCombat.STROKE_HIT) sound.node(count);
+    if (result === POF.StageCombat.STROKE_PROGRESS || result === POF.StageCombat.STROKE_HIT) sound.node();
     if (result === POF.StageCombat.STROKE_PROGRESS) return result;
     strokeLocked = true;
     // 정타는 홀딩 중 궤적을 유지해 보여주고, 그 외에는 즉시 지운다
@@ -463,7 +475,7 @@
     helpOpts: {
       labels: B.input.keyLabels,
       vars: { hold: B.combat.holdRepeatSec, miss: B.combat.missRopeBurnSec, lock: B.input.keyMissLockMs / 1000,
-        feverSec: B.fever.tapSec, feverTaps: B.fever.healTaps, feverHeal: B.fever.healAmount }
+        feverSec: B.fever.tapSec, feverTaps: B.fever.healTaps, feverHeal: Math.round(B.fever.healPct * 100) + '%' }
     },
     heroCard: B.fever.heroCard,
     baseStats: { maxHp: B.combat.playerMaxHp, attack: B.combat.baseAttack, crit: B.combat.critChance, energyEff: B.combo.energyEfficiency },
@@ -515,12 +527,12 @@
   uiRoot.addEventListener('click', function (e) {
     if (e.target.closest(POF.Sound.clickSelector)) setTimeout(function () { sound.play('click'); }, 0);
   }, true);
-  ui.summonFx.onSound = function (step, tier) {
+  ui.summonFx.onSound = function (step) {
     if (step === 'gather') {
       sound.play('summonGather');
     } else {
       sound.stop('summonGather');
-      sound.play('summonReveal' + tier);
+      sound.play('summonReveal1');
     }
   };
 
@@ -586,6 +598,28 @@
     combat.debugSkipToBoss();
   });
   debugBar.appendChild(bossBtn);
+
+  // 디버그: 동료 시험 편성(다음 전투부터 적용, 저장하지 않음)과 게이지 채우기
+  function addPartySelect(slot) {
+    var sel = document.createElement('select');
+    sel.add(new Option((slot + 1) + '번: 내 편성', ''));
+    for (var id in POF.Partners.list) sel.add(new Option(POF.Partners.list[id].name, id));
+    sel.addEventListener('change', function () { testParty[slot] = sel.value; });
+    debugBar.appendChild(sel);
+  }
+  addPartySelect(0);
+  addPartySelect(1);
+  var fillBtn = document.createElement('button');
+  fillBtn.type = 'button';
+  fillBtn.textContent = '게이지';
+  fillBtn.addEventListener('click', function () {
+    if (!battleRunning()) return;
+    for (var s = 0; s < party.length; s++) {
+      combat.energy[s] = combat.energyCap[s];
+      bus.emit(POF.Events.ENERGY, s, combat.energy[s]);
+    }
+  });
+  debugBar.appendChild(fillBtn);
 
   resize();
   ui.show(save.data.named ? 'lobby' : 'name');

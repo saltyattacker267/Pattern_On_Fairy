@@ -28,6 +28,7 @@
   <script src="../js/core/Summon.js"></script>
   <script src="../js/core/Breakthrough.js"></script>
   <script src="../js/config/sound.js"></script>
+  <script src="../assets/sounds/sound_data.js"></script>
   <script src="../js/core/SaveData.js"></script>
   <script src="../js/core/EventBus.js"></script>
   <script src="../js/input/KeyboardInput.js"></script>
@@ -1461,6 +1462,332 @@
       return !c3.canUseSkill(0) && c3.party[0] === null;
     })());
 
+    // 7-0-9b. 동료 스킬 1차 6명 (2026-12-28): 록사나, 카탈리나, 아이아스, 에이린, 알렉세이, 다온
+    // 편성(a, b)으로 보스전을 시작한다. 컷인까지 끝낸 스킬 사용은 useNow
+    function sixCombat(a, b, bus, endlessRun) {
+      var c2 = new SC(POF.Balance, stages, bossesFlat, bus || new POF.EventBus());
+      c2.setPartner(0, a ? PL[a] : null);
+      c2.setPartner(1, b ? PL[b] : null);
+      if (endlessRun) {
+        c2.setMode(POF.Balance.modes.endless);
+        c2.startEndless();
+      } else c2.startStage(0);
+      c2.debugSkipToBoss();
+      c2.update(bcfg.introSec);
+      c2.maxHp = c2.hp = 1000;
+      return c2;
+    }
+    function useNow(c2, slot) {
+      c2.energy[slot] = c2.energyCap[slot];
+      var ok = c2.useSkill(slot);
+      c2.update(skcfg.cutinSec);
+      return ok;
+    }
+    function hitOnce(c2) {
+      c2.judgeStroke(c2.currentPattern(), c2.currentPattern().length);
+      c2.cancelHold();
+      c2.update(cfg.strikeSec);
+    }
+    function record(bus, type, out) {
+      bus.on(type, function (x, y) { out.push(y === undefined ? x : x + ':' + y); });
+      return out;
+    }
+    check('스킬: 열한 동료 모두 전투 데이터·도감 설명·연출 지정이 있음', POF.Partners.catalog.map(function (e) { return e.id; }).every(function (id) {
+      var cat = POF.Partners.catalog.filter(function (e) { return e.id === id; })[0];
+      var d = PL[id];
+      return d && d.id === id && d.name === cat.name && d.color === cat.color && d.gaugeCells > 0 && d.card && d.backHead && (d.fx || d.edge) &&
+        (POF.Breakthrough.describe(cat.active, d, 2) + POF.Breakthrough.describe(cat.passive, d, 2)).indexOf('{') < 0;
+    }));
+    check('스킬6: 0/2/5돌파 수치가 기획서 2.4 표와 같음', (function () {
+      function v(id, skill, key) {
+        return [0, 2, 5].map(function (n) { return POF.Breakthrough.apply(PL[id], n)[skill][key]; }).join('/');
+      }
+      return v('roxana', 'active', 'atkPct') === '1.6/2/2.6' && v('roxana', 'passive', 'critAdd') === '0.24/0.3/0.39' &&
+        v('catalina', 'active', 'atkPct') === '0.8/1/1.3' && v('catalina', 'active', 'ropeMult') === '1.6/2/2.6' && v('catalina', 'passive', 'keepPct') === '0.4/0.5/0.65' &&
+        v('aias', 'active', 'stunSec') === '1.2/1.5/2' && v('aias', 'passive', 'invulnSec') === '1.6/2/2.6' && v('aias', 'passive', 'healPct') === '4/5/6.5' &&
+        v('eirin', 'active', 'healPct') === '3.2/4/5.2' && v('aias', 'active', 'defPct') === '0.32/0.4/0.52' && v('aias', 'active', 'defSec') === '8/8/8' && v('eirin', 'passive', 'count') === '1/1/1' &&
+        v('aleksei', 'active', 'freezeSec') === '3.2/4/5.2' && v('aleksei', 'passive', 'addSec') === '0.2/0.3/0.4' &&
+        v('daon', 'active', 'givePct') === '0.32/0.4/0.52' && v('daon', 'passive', 'startPct') === '0.24/0.3/0.39';
+    })());
+    check('스킬6: 록사나 - 공격력 200% 피해, 위치·패턴은 그대로', (function () {
+      var c2 = sixCombat('roxana');
+      var pat = c2.currentPattern();
+      return useNow(c2, 0) && c2.hp === 990 && c2.currentPattern() === pat && c2.state === SC.STATE_BATTLE;
+    })());
+    check('스킬6: 록사나 패시브 - 체력 50% 이하에서만 치명타 +30%, 그 덕분일 때만 표시', (function () {
+      var b2 = new POF.EventBus();
+      var pv = record(b2, POF.Events.PARTNER_PASSIVE, []);
+      var c2 = sixCombat('roxana', null, b2);
+      c2.random = function () { return 0.29; };
+      c2._slashDamage();
+      var high = c2.lastHitCrit;
+      c2.hp = 500;
+      c2._slashDamage();
+      var low = c2.lastHitCrit;
+      c2.random = function () { return 0.31; };
+      c2._slashDamage();
+      var over = c2.lastHitCrit;
+      c2.equip.crit = 0.4;
+      c2._slashDamage(); // 장비 확률만으로 난 치명타
+      return !high && low && !over && c2.lastHitCrit && pv.join(',') === '0';
+    })());
+    check('스킬6: 카탈리나 - 공격력 100% 피해, 다음 타격까지 밧줄 절반 속도', (function () {
+      var c2 = sixCombat('catalina');
+      useNow(c2, 0);
+      var r0 = c2.ringTimer;
+      c2.update(0.4);
+      var slow = approx(r0 - c2.ringTimer, 0.2);
+      hitOnce(c2);
+      r0 = c2.ringTimer = 2;
+      c2.update(0.4);
+      return c2.hp === 990 && slow && c2.ropeMult === 1 && approx(r0 - c2.ringTimer, 0.4);
+    })());
+    check('스킬6: 카탈리나 패시브 - 시간 초과·오입력에 콤보 절반 유지, 1콤보는 끊김, 표시는 다음 타격 전까지 1회', (function () {
+      var b2 = new POF.EventBus();
+      var pv = record(b2, POF.Events.PARTNER_PASSIVE, []);
+      var c2 = sixCombat('catalina', null, b2);
+      c2.combo = 11;
+      c2.comboTimer = 0.01;
+      c2.update(0.02);
+      var a = c2.combo === 5 && approx(c2.comboTimer, ccfg.keepSec);
+      c2._miss();
+      var b = c2.combo === 2;
+      c2._miss();
+      c2._miss();
+      return a && b && c2.combo === 0 && pv.length === 1;
+    })());
+    check('스킬6: 아이아스 - 공격력 100% 피해 + 1.5초 밧줄 정지 (콤보 시간은 흐름)', (function () {
+      var c2 = sixCombat('aias');
+      c2.combo = 3;
+      c2.comboTimer = 2;
+      useNow(c2, 0);
+      var r0 = c2.ringTimer;
+      c2.update(1.5);
+      var stop = approx(c2.ringTimer, r0) && approx(c2.comboTimer, 0.5);
+      c2.update(0.1);
+      return c2.hp === 995 && stop && approx(c2.ringTimer, r0 - 0.1);
+    })());
+    check('스킬6: 아이아스 패시브 - 공격력의 500%로 버티고 2초 무적, 두 번째는 쓰러짐', (function () {
+      var b2 = new POF.EventBus();
+      var blocked = record(b2, POF.Events.ATTACK_BLOCKED, []);
+      var dead = record(b2, POF.Events.PLAYER_DEAD, []);
+      var c2 = sixCombat('aias', null, b2);
+      c2.playerHp = 1;
+      c2.ringTimer = 0.01;
+      c2.update(0.02);
+      var live = c2.playerHp === 25 && dead.length === 0 && c2.surviveLeft[0] === 0 && c2.invulnTimer > 1.9;
+      c2.ringTimer = 0.01;
+      c2.update(0.02);
+      var inv = c2.playerHp === 25 && blocked.join(',') === '0';
+      c2.ringTimer = 3;
+      c2.update(2);
+      c2.playerHp = 1;
+      c2.ringTimer = 0.01;
+      c2.update(0.02);
+      return live && inv && c2.playerHp === 0 && dead.length === 1 && c2.state === SC.STATE_DEAD;
+    })());
+    check('스킬6: 에이린 - 체력 20 회복 (최대 체력까지)', (function () {
+      var b2 = new POF.EventBus();
+      var heal = record(b2, POF.Events.SKILL_HEAL, []);
+      var c2 = sixCombat('eirin', null, b2);
+      c2.playerHp = 20;
+      useNow(c2, 0);
+      var a = c2.playerHp;
+      c2.playerHp = c2.playerMaxHp() - 3;
+      useNow(c2, 0);
+      return a === 40 && c2.playerHp === c2.playerMaxHp() && heal.join(',') === '0:20,0:3' && c2.hp === 1000;
+    })());
+    check('스킬6: 에이린 패시브 - 첫 공격만 막음', (function () {
+      var c2 = sixCombat('eirin');
+      var hp0 = c2.playerHp;
+      c2.ringTimer = 0.01;
+      c2.update(0.02);
+      var first = c2.playerHp === hp0 && c2.attackShield[0] === 0;
+      c2.ringTimer = 0.01;
+      c2.update(0.02);
+      return first && c2.playerHp < hp0;
+    })());
+    check('스킬6: 무적 중에는 실드를 쓰지 않음 (아이아스 + 에이린)', (function () {
+      var c2 = sixCombat('aias', 'eirin');
+      c2.invulnTimer = 1;
+      c2.invulnSlot = 0;
+      c2.ringTimer = 0.01;
+      c2.update(0.02);
+      return c2.attackShield[1] === 1;
+    })());
+    check('스킬6: 알렉세이 - 일반 적 4초, 보스 2초 정지, 다음 몬스터에는 남지 않음', (function () {
+      var c2 = sixCombat('aleksei');
+      useNow(c2, 0);
+      var boss = approx(c2.freezeTimer, 2);
+      var r0 = c2.ringTimer;
+      c2.update(1.9);
+      boss = boss && approx(c2.ringTimer, r0);
+      c2._spawn(0);
+      var cleared = c2.freezeTimer === 0;
+      c2.hp = c2.maxHp = 1000;
+      useNow(c2, 0);
+      return boss && cleared && approx(c2.freezeTimer, 4);
+    })());
+    check('스킬6: 알렉세이 패시브 - 밧줄 +0.3초 (다른 동료는 그대로)', (function () {
+      var a = sixCombat('kasumi', 'aleksei');
+      var b = sixCombat('kasumi', 'bjorn');
+      return approx(a.ringMax - b.ringMax, 0.3) && approx(b.ringMax, b.grade.ringSec);
+    })());
+    check('스킬6: 다온 - 다른 동료 게이지 40% 충전, 넘치지 않음, 혼자여도 발동됨', (function () {
+      var c2 = sixCombat('daon', 'kasumi');
+      c2.energy[1] = 0;
+      useNow(c2, 0);
+      var a = approx(c2.energy[1], 48) && c2.energy[0] === 0;
+      c2.energy[1] = 110;
+      useNow(c2, 0);
+      var solo = sixCombat('daon', null);
+      return a && c2.energy[1] === 120 && useNow(solo, 0) && solo.energy[0] === 0;
+    })());
+    check('스킬6: 다온 패시브 - 게이지 30%로 시작', (function () {
+      var c2 = new SC(POF.Balance, stages, bosses, new POF.EventBus());
+      c2.setPartner(0, PL.kasumi);
+      c2.setPartner(1, PL.daon);
+      c2.startStage(0);
+      return c2.energy[0] === 0 && approx(c2.energy[1], 24);
+    })());
+    check('스킬6: 무한 전투 - 1회성 패시브는 보스를 잡으면 다시 채움 (쌓이지 않음, 다온은 +30%)', (function () {
+      var c2 = sixCombat('aias', 'eirin', null, true);
+      c2.surviveLeft[0] = 0;
+      c2._spawnNext();
+      var a = c2.surviveLeft[0] === 1 && c2.attackShield[1] === 1;
+      var d2 = sixCombat('daon', null, null, true);
+      d2.energy[0] = 40;
+      d2._spawnNext();
+      var b = approx(d2.energy[0], 64);
+      d2.energy[0] = 75;
+      d2._spawn(d2.waveCount - 1);
+      d2._spawnNext();
+      return a && b && d2.energy[0] === 80;
+    })());
+    check('스킬6: 스테이지를 다시 시작하면 지속 효과가 모두 사라짐', (function () {
+      var c2 = sixCombat('catalina', 'aleksei');
+      useNow(c2, 0);
+      useNow(c2, 1);
+      c2.invulnTimer = 1;
+      c2.startStage(0);
+      return c2.ropeMult === 1 && c2.freezeTimer === 0 && c2.stunTimer === 0 && c2.invulnTimer === 0;
+    })());
+
+    var fv = POF.Balance.fever;
+    // 7-0-9c. 동료 스킬 2차 3명 (2026-12-28): 에이다, 셰헤라자드, 카밀라
+    check('스킬3: 0/2/5돌파 수치 (회복 주기는 나눠서 짧아짐)', (function () {
+      function v(id, skill, key) {
+        return [0, 2, 5].map(function (n) { return POF.Breakthrough.apply(PL[id], n)[skill][key]; }).join('/');
+      }
+      var rows = POF.Breakthrough.rows(PL.camilla, 0);
+      return v('ada', 'active', 'sec') === '4/5/6.5' && v('ada', 'passive', 'lateSec') === '1.6/2/2.6' && v('ada', 'active', 'slowMult') === '2/2/2' &&
+        v('scheherazade', 'active', 'chargePct') === '0.2/0.25/0.33' && v('scheherazade', 'passive', 'feverSec') === '0.8/1/1.3' &&
+        v('scheherazade', 'passive', 'killPct') === '0.08/0.1/0.13' &&
+        v('camilla', 'active', 'healPct') === '0.8/1/1.3' && v('camilla', 'passive', 'everySec') === '6.3/5/3.8' && v('camilla', 'passive', 'healPct') === '1/1/1' &&
+        rows[2].now === '6.3초' && rows[2].next === '5.6초';
+    })());
+    check('스킬3: 에이다 - 밧줄을 되감고 5초간 절반 속도 (타격해도 유지), 콤보는 시간 초과·오입력에도 유지', (function () {
+      var c2 = sixCombat('ada');
+      c2.ringTimer = 1;
+      c2.combo = 7;
+      c2.comboTimer = 0.1;
+      useNow(c2, 0);
+      var full = approx(c2.ringTimer, c2.ringMax);
+      c2.missImmune = 0;
+      c2._miss();
+      c2.ringTimer = 2;
+      c2.update(1);
+      var keep = c2.combo === 7 && approx(c2.ringTimer, 1.5);
+      hitOnce(c2);
+      c2.ringTimer = 2;
+      c2.update(1);
+      var still = approx(c2.ringTimer, 1.5) && c2.combo === 8;
+      c2.ringTimer = 3;
+      c2.update(4);
+      c2.ringTimer = 2;
+      c2.update(1);
+      return full && keep && still && c2.timeSlowTimer === 0 && approx(c2.ringTimer, 1);
+    })());
+    check('스킬3: 에이다와 카탈리나가 겹쳐도 절반 속도까지만', (function () {
+      var c2 = sixCombat('ada', 'catalina');
+      useNow(c2, 0);
+      useNow(c2, 1);
+      return c2.ropeSlow() === 2;
+    })());
+    check('스킬3: 에이다 패시브 - 엘리트·보스의 첫 공격만 2초 늦음', (function () {
+      var c2 = sixCombat('ada');
+      var base = c2.grade.ringSec;
+      var boss = approx(c2.ringMax, base + 2);
+      c2.ringTimer = 0.01;
+      c2.update(0.02);
+      boss = boss && approx(c2.ringMax, base) && approx(c2.ringTimer, base);
+      spawnKind(c2, SC.KIND_ELITE);
+      var elite = approx(c2.ringMax, c2.grade.ringSec + 2);
+      spawnKind(c2, SC.KIND_NORMAL);
+      return boss && elite && approx(c2.ringMax, c2.grade.ringSec);
+    })());
+    check('스킬3: 셰헤라자드 일반 전투 - 피해 + 자기 게이지 25%, 처치마다 10%', (function () {
+      var c2 = sixCombat('scheherazade');
+      useNow(c2, 0);
+      var a = c2.hp === 995 && approx(c2.energy[0], 25) && c2.passion === 0;
+      c2._countKill();
+      return a && approx(c2.energy[0], 35);
+    })());
+    check('스킬3: 셰헤라자드 무한 전투 - 피버 25% 충전 (게이지 환급·처치 충전 없음), 피버 +1초', (function () {
+      var c2 = sixCombat('scheherazade', null, null, true);
+      useNow(c2, 0);
+      c2._countKill();
+      return approx(c2.passion, fv.passionMax * 0.25 + 5) && c2.energy[0] === 0 && approx(c2.feverTapSec(), fv.tapSec + 1) &&
+        approx(sixCombat('kasumi').feverTapSec(), fv.tapSec);
+    })());
+    check('스킬3: 카밀라 - 피해 + 체력 5 회복, 5초마다 5 회복 (가득이면 없음)', (function () {
+      var b2 = new POF.EventBus();
+      var heal = record(b2, POF.Events.SKILL_HEAL, []);
+      var c2 = sixCombat('camilla', null, b2);
+      c2.playerHp = 20;
+      useNow(c2, 0);
+      var a = c2.hp === 995 && c2.playerHp === 25;
+      for (var i = 0; i < 10; i++) {
+        c2.ringTimer = 3;
+        c2.update(0.51);
+      }
+      var b = c2.playerHp === 30;
+      c2.playerHp = c2.playerMaxHp();
+      heal.length = 0;
+      for (i = 0; i < 10; i++) {
+        c2.ringTimer = 3;
+        c2.update(0.51);
+      }
+      return a && b && heal.length === 0;
+    })());
+
+    check('스킬: 회복은 공격력 비율 - 공격력 11이면 에이린 44, 카밀라 11', (function () {
+      function heal(id) {
+        var c2 = sixCombat(id);
+        c2.setEquipStats({ maxHp: 100, attack: 6, crit: 0, energyEff: 0 });
+        c2.playerHp = 20;
+        useNow(c2, 0);
+        return c2.playerHp - 20;
+      }
+      return heal('eirin') === 44 && heal('camilla') === 11;
+    })());
+    check('스킬: 아이아스 방어 강화 - 8초간 받는 피해 40% 감소, 끝나면 원래대로', (function () {
+      var c2 = sixCombat('aias');
+      function hurt() {
+        c2.playerHp = 50;
+        c2.stunTimer = 0;
+        c2.ringTimer = 0.01;
+        c2.update(0.02);
+        return 50 - c2.playerHp;
+      }
+      var base = hurt();
+      useNow(c2, 0);
+      var on = c2.defBuffTimer === 8 && hurt() === Math.round(base * 0.6);
+      c2.ringTimer = 99;
+      c2.update(8);
+      return base > 1 && on && c2.defBuffTimer === 0 && hurt() === base;
+    })());
+
     // 7-0-10. 열정·피버 (기획서 4.5): 피해량 기반 열정, 끝나면 재충전, 1부 진입 연출 + 2부 탭 난타 + 3부 종료 연출, 5탭 회복
     var fvcfg = POF.Balance.fever;
     var modes = POF.Balance.modes;
@@ -1484,7 +1811,7 @@
     }
     check('피버: 설정 - 열정 150, 피해 1당 1, 진입 0.5초 + 탭 5.0초, 탭 1회 공격력 100%, 5탭 이상 체력 10 회복',
       fvcfg.passionMax === 150 && fvcfg.passionPerDamage === 1 && fvcfg.introSec === 0.5 && fvcfg.tapSec === 5.0 &&
-      fvcfg.boltAtkPct === 1 && fvcfg.healTaps === 5 && fvcfg.healAmount === 10);
+      fvcfg.boltAtkPct === 1 && fvcfg.healTaps === 5 && fvcfg.healPct === 2);
     check('피버: 탭 피해가 아티팩트 공격력을 따라감', (function () {
       var c2 = feverCombat(new POF.EventBus());
       c2.setEquipStats({ maxHp: 0, attack: 4, crit: 0, energyEff: 0 });
@@ -2162,13 +2489,13 @@
       c4.setPartner(1, BT.apply(PL.bjorn, 0));
       return approx(c4.energyGain(1, 0), 23) && approx(c4.energyGain(1, 1), 18) && c4.energyGain(1) === 20;
     })());
-    check('돌파: 영혼석으로 5단계까지, 스킬 없는 동료·미보유·부족은 불가, 저장 유지', (function () {
+    check('돌파: 영혼석으로 5단계까지, 미보유·부족은 불가, 저장 유지', (function () {
       function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
       fakeStore = {};
       var sv = reload();
       if (sv.hasBreakable() || sv.breakThrough('kasumi')) return false;
       for (var i = 0; i < 7; i++) sv.grantTestStones();
-      if (sv.stoneCount('kasumi') !== 5 || sv.stoneCount('ada') !== 5 || sv.canBreak('ada') || sv.breakThrough('ada') || sv.canBreak('roxana')) return false;
+      if (sv.stoneCount('kasumi') !== 5 || sv.stoneCount('ada') !== 5 || !sv.canBreak('ada') || sv.canBreak('roxana') || sv.breakThrough('roxana')) return false;
       for (i = 0; i < 5; i++) if (!sv.breakThrough('kasumi')) return false;
       var back = reload();
       return !back.breakThrough('kasumi') && back.breakLevel('kasumi') === 5 && back.stoneCount('kasumi') === 0 && back.hasBreakable() && back.canBreak('bjorn');
@@ -2661,17 +2988,21 @@
     // 11-2. 효과음 (SoundSynth, SoundFx)
     var sdc = POF.Sound;
     var badWave = [];
-    for (var sid in sdc.sounds) {
-      var wave = POF.SoundSynth.render(sdc.sounds[sid], sdc.tones, 22050);
+    var waveFx = new POF.SoundFx(sdc, { AudioContext: null, now: function () { return 0; } });
+    var waveList = [];
+    for (var sid in sdc.sounds) waveFx._wave(sid).forEach(function (w) { waveList.push([sid, w]); });
+    for (var wl = 0; wl < waveList.length; wl++) {
+      sid = waveList[wl][0];
+      var wave = waveList[wl][1];
       var wPeak = 0, wSum = 0;
       for (var wi = 0; wi < wave.length; wi++) {
         wPeak = Math.max(wPeak, Math.abs(wave[wi]));
         wSum += wave[wi] * wave[wi];
       }
-      // 소리 있음, 계산 오류 없음, 정한 크기를 넘지 않음, 끝이 끊기지 않음, 2.2초 이내
-      if (!(wSum > 0) || Math.abs(wPeak - sdc.sounds[sid].vol) > 0.01 || Math.abs(wave[wave.length - 1]) > 0.001 || wave.length > 22050 * 2.2) badWave.push(sid);
+      // 소리 있음, 계산 오류 없음, 정한 크기를 넘지 않음, 끝이 끊기지 않음, 3초 이내
+      if (!(wSum > 0) || Math.abs(wPeak - sdc.sounds[sid].vol) > 0.01 || Math.abs(wave[wave.length - 1]) > 0.001 || wave.length > 32000 * 3) badWave.push(sid);
     }
-    check('효과음: 모든 소리가 정상 합성됨 ' + badWave.join(','), badWave.length === 0);
+    check('효과음: 모든 소리가 정상적으로 준비됨 ' + badWave.join(','), badWave.length === 0);
     var sNow = 0, sLog = [];
     function FakeAudio() { this.state = 'suspended'; this.destination = {}; }
     FakeAudio.prototype = {
@@ -2709,7 +3040,7 @@
     sLog = [];
     sfx._voices.length = 0;
     sfx.node(1); sfx.node(2); sfx.node(99);
-    check('효과음: 노드를 이을수록 음이 올라감', sLog[0].playbackRate.value === 1 && sLog[1].playbackRate.value > 1 && sLog[2].playbackRate.value > sLog[1].playbackRate.value);
+    check('효과음: 노드 소리를 번갈아 내고 음은 올리지 않음', sLog[0].buffer !== sLog[1].buffer && sLog[1].buffer !== sLog[2].buffer && sLog[2].playbackRate.value === 1);
     function ropeCount(from, to, groggy) {
       sLog = [];
       sfx._voices.length = 0;
@@ -2737,7 +3068,7 @@
     sBus.emit(POF.Events.MONSTER_KILLED, 9);
     check('효과음: 전투 이벤트 연결 (' + sPlayed.join(',') + ')', sPlayed.join(',') === 'skillHit,buff,bossSiren,bossKill');
     var usedOk = true;
-    ['click', 'node', 'rope', 'hit', 'crit', 'feverBolt', 'summonGather', 'summonReveal0', 'summonReveal1', 'summonReveal2'].forEach(function (id) {
+    ['click', 'node', 'rope', 'hit', 'crit', 'summonGather', 'summonReveal1'].forEach(function (id) {
       if (!sdc.sounds[id]) usedOk = false;
     });
     check('효과음: 코드에서 부르는 이름이 모두 있음', usedOk);

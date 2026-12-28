@@ -3,8 +3,8 @@
 //   게이지 완충 시 일러스트 테두리에서 상징색 열기가 피어오르는 오오라 + 상향 별빛 + 머리 위 ON! 표시 (2026-12-13 UI 개편)
 //   슬롯별로 화면 안쪽을 바라보는 백뷰(_left/_right)를 쓴다 (Balance.view.partnerBackFacing)
 // - 액티브 컷인 (전투 정지 구간): 화면 어둡게(dimAlpha) + 동료 쪽에서 미끄러져 들어오는 컷인 띠 (컷인 일러스트 크롭 + 이름 + 스킬명)
-// - 스킬 효과: 카스미 일섬(halve) 몬스터 높이에서 화면을 가로로 가르는 일섬 + 종이처럼 위아래로 갈라지는 연출 (2026-12-13 사용자 요청, 검 캐릭터라 대각 3줄 대신) / 참격 강화(slashBuff) 동안 주인공 머리 위 원형 버프 아이콘
-//   (버프 동료 얼굴 + 남은 시간 테두리, 종료 1초 전 점멸. 2026-12-13 사용자 요청: 주인공 일러스트 위 오오라 대신)
+// - 스킬 효과: 카스미 일섬(halve) 몬스터 높이에서 화면을 가로로 가르는 일섬 + 종이처럼 위아래로 갈라지는 연출 (2026-12-13 사용자 요청, 검 캐릭터라 대각 3줄 대신) / 버프 동안 주인공 머리 양옆 원형 아이콘 (오른쪽 칼: 공격력, 왼쪽 방패: 방어력)
+//   (칼·방패 그림 + 남은 시간 테두리, 종료 1초 전 점멸. 2026-12-13 사용자 요청: 주인공 일러스트 위 오오라 대신)
 // - 치명타 참격: 타격 노드 위 CRITICAL! 상승 텍스트
 // - 패시브 서브 컷인: 상단 몬스터 필드 진행 헤더 아래 구석(1번 동료 왼쪽, 2번 동료 오른쪽)에 얼굴 + 이름 + 패시브 이름을 잠깐 표시.
 //   플레이어 시선이 상단에 있으므로 상단에 둔다. 전투 정지·화면 어둡게 없음 (2026-12-12 사용자 결정)
@@ -30,8 +30,8 @@
   var HEAT_LAYERS = 4;      // 피어오르는 열기 실루엣 겹 수
   var HEAT_RISE = 0.10;     // 열기 한 겹이 사라질 때까지 올라가는 거리 (백뷰 높이 비율)
   var HEAT_SPEED = 1.1;     // 열기 상승 속도 (초당 주기)
-  var BUFF_ICON_R = 18;     // 버프 아이콘 반지름
-  var BUFF_ICON_DX = 48;    // 주인공 중심에서 버프 아이콘까지 가로 거리 (머리 오른쪽 위)
+  var BUFF_ICON_R = 20;     // 버프 아이콘 반지름
+  var BUFF_ICON_DX = 48;    // 주인공 중심에서 버프 아이콘까지 가로 거리 (칼은 오른쪽, 방패는 왼쪽)
   var BUFF_ICON_DY = 24;    // 캐릭터 백뷰 위쪽에서 버프 아이콘 중심까지 세로 거리
   var PASSIVE_W = 190;
   var PASSIVE_H = 46;
@@ -60,7 +60,9 @@
     this._applyT = -1;      // 스킬 적용 직후 동료 백뷰 섬광
     this._passiveT = [];    // 슬롯별 패시브 서브 컷인 경과 시간 (-1: 없음)
 
-    this._buffSlot = -1;    // 참격 강화(slashBuff) 스킬을 가진 동료 슬롯 (버프 아이콘 얼굴, refresh에서 계산)
+    this._buffSlot = -1;    // 참격 강화(slashBuff) 스킬을 가진 동료 슬롯 (버프 아이콘, refresh에서 계산)
+    this._defSlot = -1;     // 방어력 버프(defPct) 스킬을 가진 동료 슬롯
+    this._icons = POF.StatusIcons.create();
     this._silhouette = [];  // 슬롯별 상징색 실루엣 캔버스 (오오라용, 이미지 로드 후 1회 생성)
     this._silImg = [];      // 실루엣을 만든 원본 이미지 (바뀌면 다시 생성)
     // 일섬 찢어진 가장자리 들쭉날쭉 높이 (-1 ~ 1, 생성 시 1회)
@@ -79,6 +81,7 @@
 
     var self = this;
     bus.on(E.SKILL_HIT, function (slot) {
+      if (!partners[slot] || partners[slot].fx !== 'tear') return; // 다른 피해 스킬 연출은 StrikeFx
       self._slashT = 0;
       self._slashSlot = slot;
     });
@@ -107,11 +110,13 @@
   // 편성이 바뀐 뒤 호출 (빈 슬롯은 null): 백뷰 미리 요청, 버프 동료 슬롯 다시 계산
   SkillFx.prototype.refresh = function () {
     this._buffSlot = -1;
+    this._defSlot = -1;
     for (var p = 0; p < this.partners.length; p++) {
       var pd = this.partners[p];
       if (!pd) continue;
       if (this.sprites) this.sprites.preloadPartnerBack(pd.id);
       if (pd.active.type === 'slashBuff') this._buffSlot = p;
+      if (pd.active.defPct) this._defSlot = p;
     }
   };
 
@@ -124,13 +129,12 @@
   SkillFx.prototype.renderField = function (ctx, realDt) {
     this._time += realDt;
     var v = this.view;
-    var footY = v.charTop + v.partnerBackHeight;
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, v.width, this.topH + this.midH);
     ctx.clip();
     for (var s = 0; s < this.partners.length; s++) {
-      if (this.partners[s]) this._drawPartnerBack(ctx, s, v.partnerBackX[s], footY);
+      if (this.partners[s]) this._drawPartnerBack(ctx, s, v.partnerBackX[s]);
     }
     ctx.restore();
     if (this._slashT >= 0) {
@@ -158,7 +162,12 @@
 
   // 버프 아이콘 + 패시브 서브 컷인 + 액티브 컷인 (모든 UI 위에 그린다)
   SkillFx.prototype.renderOverlay = function (ctx, realDt) {
-    if (this.combat.slashBuffTimer > 0 && this._buffSlot >= 0) this._drawBuffIcon(ctx);
+    if (this.combat.slashBuffTimer > 0 && this._buffSlot >= 0) {
+      this._drawBuffIcon(ctx, this._icons.sword, this.partners[this._buffSlot].color, this.combat.slashBuffTimer, this.partners[this._buffSlot].active.sec, 1);
+    }
+    if (this.combat.defBuffTimer > 0 && this._defSlot >= 0) {
+      this._drawBuffIcon(ctx, this._icons.shield, '#7FB4FF', this.combat.defBuffTimer, this.partners[this._defSlot].active.defSec, -1);
+    }
     for (var s = 0; s < this._passiveT.length; s++) {
       if (this._passiveT[s] < 0) continue;
       this._passiveT[s] += realDt;
@@ -297,13 +306,13 @@
     ctx.globalAlpha = 1;
   };
 
-  SkillFx.prototype._drawPartnerBack = function (ctx, slot, cx, footY) {
+  SkillFx.prototype._drawPartnerBack = function (ctx, slot, cx) {
     var pd = this.partners[slot];
     var combat = this.combat;
     var t = this._time;
-    var hh = this.view.partnerBackHeight;
+    var hh = POF.PartnerPose.height(this.view, pd, slot);
     var bob = Math.sin(t * 2 + slot * 1.7) * 3;
-    var cy = footY - hh / 2 + bob;
+    var cy = POF.PartnerPose.centerY(this.view, pd, slot) + bob;
     var away = this.field !== null && this.field.isAway(slot); // 돌진 중에는 완충 표시도 잠시 숨긴다
     var full = !away && combat.energy[slot] >= combat.energyCap[slot];
     var facing = this.view.partnerBackFacing[slot];
@@ -422,33 +431,23 @@
     ctx.globalAlpha = 1;
   };
 
-  // 참격 강화 버프 아이콘: 주인공 머리 오른쪽 위 원형 (버프 동료 얼굴 + 남은 시간 테두리, 종료 1초 전부터 점멸)
-  SkillFx.prototype._drawBuffIcon = function (ctx) {
+  // 참격 강화 버프 아이콘: 주인공 머리 오른쪽 위 원형 (칼·방패 그림 + 남은 시간 테두리, 종료 1초 전부터 점멸)
+  // side: 1 주인공 오른쪽, -1 왼쪽
+  SkillFx.prototype._drawBuffIcon = function (ctx, icon, color, left, total, side) {
     var t = this._time;
-    var left = this.combat.slashBuffTimer;
     if (left < 1 && ((t * 10) | 0) % 2 === 0) return;
     var v = this.view;
-    var pd = this.partners[this._buffSlot];
-    var x = v.heroX + BUFF_ICON_DX;
+    var x = v.heroX + BUFF_ICON_DX * side;
     var y = v.charTop + BUFF_ICON_DY + Math.sin(t * 2) * 4; // 주인공과 같이 떠다닌다
-    var r = BUFF_ICON_R;
-    var ratio = clamp01(left / pd.active.sec);
+    var ratio = clamp01(left / total);
+    var born = clamp01((total - left) / 0.25);
+    var r = BUFF_ICON_R * (1 + 0.6 * (1 - born)); // 걸리는 순간 크게 나타났다 줄어든다
 
-    // 얼굴 (컷인 일러스트 얼굴 크롭)
-    var img = this.sprites ? this.sprites.partner(pd.id) : null;
-    ctx.save();
+    ctx.fillStyle = 'rgba(11,11,26,0.9)';
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = 'rgba(11,11,26,0.9)';
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    if (img) {
-      var c = pd.card;
-      var size = img.naturalWidth * 0.3;
-      ctx.drawImage(img, img.naturalWidth * c.cx - size / 2, img.naturalHeight * c.faceY - size / 2, size, size,
-        x - r, y - r, r * 2, r * 2);
-    }
-    ctx.restore();
+    ctx.fill();
+    if (icon) ctx.drawImage(icon, x - r, y - r, r * 2, r * 2);
 
     // 남은 시간 테두리 (12시부터 시계 방향으로 줄어든다)
     ctx.lineWidth = 2;
@@ -457,8 +456,8 @@
     ctx.arc(x, y, r + 2, 0, Math.PI * 2);
     ctx.stroke();
     ctx.lineWidth = 4;
-    ctx.strokeStyle = pd.color;
-    ctx.shadowColor = pd.color;
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
     ctx.shadowBlur = 10;
     ctx.beginPath();
     ctx.arc(x, y, r + 2, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * ratio);
