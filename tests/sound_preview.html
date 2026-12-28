@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>효과음 미리 듣기 - Pattern on Fairy</title>
+  <style>
+    body { margin: 0 auto; max-width: 720px; padding: 16px; background: #14122A; color: #EDE8FF; font: 16px/1.5 sans-serif; }
+    h1 { font-size: 22px; } h2 { font-size: 16px; color: #B9A8FF; margin: 24px 0 8px; }
+    .g { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+    button { font: inherit; color: inherit; background: #2B2752; border: 1px solid #5A5390; border-radius: 8px; padding: 12px 8px; }
+    button:active { background: #4A4390; }
+    small { display: block; color: #A79FD0; font-size: 12px; }
+    input { width: 100%; }
+  </style>
+</head>
+<body>
+  <h1>효과음 미리 듣기</h1>
+  <p>버튼을 눌러 들어 보세요. 고치고 싶은 소리는 버튼 아래의 영문 이름으로 알려 주시면 됩니다. 실제로 쓸 휴대폰 스피커로도 들어 보세요.</p>
+  <label>음량 <span id="volText"></span><input id="vol" type="range" min="0" max="100"></label>
+  <h2>이어서 듣기 (실제 게임처럼)</h2>
+  <div class="g" id="seq"></div>
+  <h2>하나씩 듣기</h2>
+  <div class="g" id="one"></div>
+
+  <script src="../js/config/balance.js"></script>
+  <script src="../js/config/sound.js"></script>
+  <script src="../js/core/EventBus.js"></script>
+  <script src="../js/audio/SoundSynth.js"></script>
+  <script src="../js/audio/SoundFx.js"></script>
+  <script>
+  (function (POF) {
+    'use strict';
+    var cfg = POF.Sound;
+    var C = POF.Balance.combat;
+    var fx = new POF.SoundFx(cfg, { AudioContext: window.AudioContext || window.webkitAudioContext, now: function () { return performance.now(); } });
+    ['pointerdown', 'pointerup', 'keydown'].forEach(function (t) { window.addEventListener(t, function () { fx.unlock(); }, true); });
+    fx.warmUp(function (fn) { setTimeout(fn, 0); });
+
+    var vol = document.getElementById('vol');
+    function setVol() {
+      fx.setVolume(vol.value / 100, false);
+      document.getElementById('volText').textContent = vol.value + '%';
+    }
+    vol.value = cfg.volumeDefault * 100;
+    vol.addEventListener('input', setVol);
+    setVol();
+
+    function add(box, name, sub, fn) {
+      var b = document.createElement('button');
+      b.textContent = name;
+      var s = document.createElement('small');
+      s.textContent = sub;
+      b.appendChild(s);
+      // 첫 클릭에서는 소리가 켜질 때까지 잠깐 기다린다
+      b.addEventListener('click', function () { setTimeout(fn, fx.ctx && fx.ctx.state === 'running' ? 0 : 150); });
+      document.getElementById(box).appendChild(b);
+    }
+    function later(sec, fn) { setTimeout(fn, sec * 1000); }
+    function stroke(at, nodes, crit) {
+      for (var i = 1; i <= nodes; i++) (function (n) { later(at + n * 0.09, function () { fx.node(n); }); })(i);
+      var hit = at + nodes * 0.09;
+      later(hit, function () { fx.play('dash'); });
+      later(hit + C.strikeSec * C.strikeDashRatio, function () { fx.impact(crit); });
+      return hit + C.strikeSec;
+    }
+    add('seq', '일반 공격', '3칸 잇기 → 타격', function () { stroke(0, 3, false); });
+    add('seq', '치명타로 처치', '4칸 → 치명타 → 처치', function () { later(stroke(0, 4, true), function () { fx.play('kill'); }); });
+    add('seq', '빠른 연속 공격', '5번 연속', function () { for (var i = 0, t = 0; i < 5; i++) t = stroke(t, 3, i === 3); });
+    add('seq', '밧줄이 다 타서 피격', '경고음 → 피격', function () {
+      for (var i = 0; i < cfg.ropeTicks; i++) later(i * C.ropeWarnSec / cfg.ropeTicks, function () { fx.play('rope'); });
+      later(C.ropeWarnSec, function () { fx.play('hurt'); });
+    });
+    add('seq', '피버', '시작 → 난타 20번 → 종료', function () {
+      fx.play('feverStart');
+      for (var i = 1; i <= 20; i++) (function (n) { later(0.8 + n * 0.12, function () { fx.feverBolt(n); }); })(i);
+      later(3.6, function () { fx.play('feverEnd'); });
+    });
+    add('seq', '보스 처치와 클리어', '치명타 → 처치 → 클리어', function () {
+      fx.impact(true);
+      later(0.25, function () { fx.play('bossKill'); fx.play('clear'); });
+    });
+    [0, 1, 2].forEach(function (tier) {
+      add('seq', '소환 ' + ['일반', '고급', '5성'][tier], '모임 → 결과', function () {
+        fx.play('summonGather');
+        later(1.1, function () { fx.play('summonReveal' + tier); });
+      });
+    });
+    Object.keys(cfg.sounds).forEach(function (id) { add('one', cfg.sounds[id].label, id, function () { fx.play(id); }); });
+  })(window.POF);
+  </script>
+</body>
+</html>

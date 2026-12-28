@@ -27,6 +27,7 @@
   <script src="../js/core/Quests.js"></script>
   <script src="../js/core/Summon.js"></script>
   <script src="../js/core/Breakthrough.js"></script>
+  <script src="../js/config/sound.js"></script>
   <script src="../js/core/SaveData.js"></script>
   <script src="../js/core/EventBus.js"></script>
   <script src="../js/input/KeyboardInput.js"></script>
@@ -37,6 +38,8 @@
   <script src="../js/combat/StageCombat.js"></script>
   <script src="../js/render/SwarmView.js"></script>
   <script src="../js/render/HitFx.js"></script>
+  <script src="../js/audio/SoundSynth.js"></script>
+  <script src="../js/audio/SoundFx.js"></script>
   <script id="testScript">
   (function (POF) {
     'use strict';
@@ -2106,6 +2109,16 @@
       fakeStore.pof_save_v2 = JSON.stringify({ accountName: '요정 기사' });
       return !reload().data.named;
     })());
+    check('효과음 설정: 저장·복원되고 데이터 초기화에도 남음', (function () {
+      var sv = newSave();
+      if (sv.data.sound.volume !== POF.Sound.volumeDefault || sv.data.sound.muted) return false;
+      sv.setSound(0.30000000000000004, true);
+      sv.reset();
+      var re = new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; });
+      if (re.data.sound.volume !== 0.3 || !re.data.sound.muted) return false;
+      re.setSound(1.1, false);
+      return re.data.sound.volume === 1;
+    })());
     check('알림: 새 아티팩트·동료는 볼 때까지 표시, 기본 장비와 장착한 것은 표시 없음', (function () {
       function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
       fakeStore = {};
@@ -2644,6 +2657,90 @@
     hLive = 0;
     for (hn = 0; hn < hfx.max; hn++) if (hfx.age[hn] >= 0) hLive++;
     check('피해 숫자: numberSec 후 소멸', hLive === 0);
+
+    // 11-2. 효과음 (SoundSynth, SoundFx)
+    var sdc = POF.Sound;
+    var badWave = [];
+    for (var sid in sdc.sounds) {
+      var wave = POF.SoundSynth.render(sdc.sounds[sid], sdc.tones, 22050);
+      var wPeak = 0, wSum = 0;
+      for (var wi = 0; wi < wave.length; wi++) {
+        wPeak = Math.max(wPeak, Math.abs(wave[wi]));
+        wSum += wave[wi] * wave[wi];
+      }
+      // 소리 있음, 계산 오류 없음, 정한 크기를 넘지 않음, 끝이 끊기지 않음, 2.2초 이내
+      if (!(wSum > 0) || Math.abs(wPeak - sdc.sounds[sid].vol) > 0.01 || Math.abs(wave[wave.length - 1]) > 0.001 || wave.length > 22050 * 2.2) badWave.push(sid);
+    }
+    check('효과음: 모든 소리가 정상 합성됨 ' + badWave.join(','), badWave.length === 0);
+    var sNow = 0, sLog = [];
+    function FakeAudio() { this.state = 'suspended'; this.destination = {}; }
+    FakeAudio.prototype = {
+      resume: function () { this.state = 'running'; },
+      suspend: function () { this.state = 'suspended'; },
+      createGain: function () { return { gain: { value: 1 }, connect: function () {} }; },
+      createDynamicsCompressor: function () { return { connect: function () {} }; },
+      createBuffer: function (c, n) { var d = new Float32Array(n); return { getChannelData: function () { return d; } }; },
+      createBufferSource: function () {
+        var s = { playbackRate: { value: 1 }, connect: function () {}, disconnect: function () {}, start: function () { sLog.push(s); }, stop: function () { s.stopped = true; } };
+        return s;
+      }
+    };
+    var sfx = new POF.SoundFx(sdc, { AudioContext: FakeAudio, now: function () { return sNow; } });
+    check('효과음: 첫 입력 전에는 소리 없음', sfx.play('hit') === false && sfx.ctx === null);
+    sfx.unlock();
+    check('효과음: 첫 입력 후 재생', sfx.play('hit') === true);
+    check('효과음: 같은 소리는 최소 간격 안에 겹치지 않음', sfx.play('hit') === false);
+    sNow += sdc.sounds.hit.gapMs;
+    check('효과음: 간격이 지나면 다시 재생', sfx.play('hit') === true);
+    sfx.setVolume(0.5, true);
+    sNow += 1000;
+    check('효과음: 음소거', sfx.play('hit') === false && sfx.master.gain.value === 0);
+    sfx.setVolume(0.5, false);
+    sfx.setHidden(true);
+    sfx.unlock();
+    check('효과음: 앱을 벗어나면 멈춤', sfx.play('hit') === false);
+    sfx.setHidden(false);
+    check('효과음: 돌아오면 다시 재생', sfx.play('hit') === true);
+    sLog = [];
+    sfx._voices.length = 0;
+    for (var sv0 = 0; sv0 < sdc.maxVoices + 3; sv0++) sfx.node(1);
+    check('효과음: 동시 재생 수 제한', sLog.length === sdc.maxVoices);
+    check('효과음: 중요한 소리는 가장 오래된 소리를 끊고 재생', sfx.play('hurt') === true && sLog[0].stopped === true && sfx._voices.length === sdc.maxVoices);
+    sLog = [];
+    sfx._voices.length = 0;
+    sfx.node(1); sfx.node(2); sfx.node(99);
+    check('효과음: 노드를 이을수록 음이 올라감', sLog[0].playbackRate.value === 1 && sLog[1].playbackRate.value > 1 && sLog[2].playbackRate.value > sLog[1].playbackRate.value);
+    function ropeCount(from, to, groggy) {
+      sLog = [];
+      sfx._voices.length = 0;
+      var fake = { ringTimer: 3, isGroggy: function () { return groggy; } };
+      sfx.watchRope(fake, 1);
+      for (var rt = from; rt >= to; rt -= 0.01) {
+        fake.ringTimer = rt;
+        sNow += 10;
+        sfx.watchRope(fake, 1);
+        sfx.watchRope(fake, 1); // 시간이 멈춘 프레임
+      }
+      return sLog.length;
+    }
+    check('효과음: 밧줄 경고는 마지막 구간에서만 정한 횟수', ropeCount(3, 1.02, false) === 0 && ropeCount(3, 0.01, false) === sdc.ropeTicks);
+    check('효과음: 그로기 밧줄은 경고 없음', ropeCount(3, 0.01, true) === 0);
+    var sBus = new POF.EventBus();
+    var sPlayed = [];
+    var sfx2 = new POF.SoundFx(sdc, { AudioContext: null, now: function () { return 0; } });
+    sfx2.play = function (id) { sPlayed.push(id); };
+    sfx2.bindCombat(sBus, { isBoss: function () { return true; }, feverTaps: 1 });
+    sBus.emit(POF.Events.SKILL_HIT, 0, 10);
+    sBus.emit(POF.Events.SKILL_APPLIED, 0);
+    sBus.emit(POF.Events.SKILL_APPLIED, 0);
+    sBus.emit(POF.Events.MONSTER_SPAWNED, 9);
+    sBus.emit(POF.Events.MONSTER_KILLED, 9);
+    check('효과음: 전투 이벤트 연결 (' + sPlayed.join(',') + ')', sPlayed.join(',') === 'skillHit,buff,bossSiren,bossKill');
+    var usedOk = true;
+    ['click', 'node', 'rope', 'hit', 'crit', 'feverBolt', 'summonGather', 'summonReveal0', 'summonReveal1', 'summonReveal2'].forEach(function (id) {
+      if (!sdc.sounds[id]) usedOk = false;
+    });
+    check('효과음: 코드에서 부르는 이름이 모두 있음', usedOk);
 
     // 12. 무리 대형 이동 연출 (SwarmView)
     var fcfg = scfg.formation;

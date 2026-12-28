@@ -49,6 +49,7 @@
       accountName: DEFAULT_NAME,
       named: false,  // 처음 이름을 정했는지 (아니면 첫 화면에서 묻는다)
       feverHelpSeen: false, // 무한 전투 첫 진입 때 피버 도움말을 봤는지
+      sound: { volume: POF.Sound.volumeDefault, muted: false }, // 효과음 음량 (0 ~ 1), 음소거
       party: party,
       cleared: {},   // 스테이지 인덱스 -> true
       best: {},      // 스테이지 인덱스 -> 최고 클리어 시간 (초)
@@ -78,6 +79,9 @@
         // 이 항목이 생기기 전 저장은 기본 이름이 아니면 이미 정한 것으로 본다
         d.named = saved.named === true || d.accountName !== DEFAULT_NAME;
         d.feverHelpSeen = saved.feverHelpSeen === true;
+        if (saved.sound && saved.sound.volume >= 0 && saved.sound.volume <= 1) {
+          d.sound = { volume: saved.sound.volume, muted: saved.sound.muted === true };
+        }
         if (saved.party && saved.party.length) {
           for (var i = 0; i < this.partySlots; i++) d.party[i] = saved.party[i] || null;
         }
@@ -132,9 +136,17 @@
     } catch (e) { /* 저장 실패는 무시 (메모리 값으로 계속) */ }
   };
 
-  // 데이터 초기화 (설정 화면)
+  // 데이터 초기화 (설정 화면). 소리 설정은 게임 진행이 아니므로 그대로 둔다
   SaveData.prototype.reset = function () {
+    var sound = this.data.sound;
     this.data = this._defaults();
+    this.data.sound = sound;
+    this.save();
+  };
+
+  SaveData.prototype.setSound = function (volume, muted) {
+    this.data.sound.volume = Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
+    this.data.sound.muted = muted;
     this.save();
   };
 

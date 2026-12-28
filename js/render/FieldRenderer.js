@@ -65,6 +65,7 @@
     this.moveSec = moveSec;
     this.ropeWarnSec = opts.ropeWarnSec;
     this.sprites = opts.sprites;
+    this.onImpact = null; // (치명타 여부) 돌진이 노드에 닿은 순간. main.js가 타격음을 연결한다
     this.hitFx = new POF.HitFx(opts.hitFx); // 피해 숫자·화면 흔들림·히트스톱
     this.fxView = opts.fxView; // 기믹 효과 그림 크기 (Balance.fxView)
     this.skin = opts.skin;     // HUD 부품 이미지 (HudSkin)
@@ -389,6 +390,7 @@
       this._showHp(this._heldHp, this._heldMaxHp);
       this._heldHp = -1;
     }
+    if (this.onImpact) this.onImpact(this._strikeCrit);
   };
 
   FieldRenderer.prototype._flash = function (color, duration) {

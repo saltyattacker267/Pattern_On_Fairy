@@ -59,6 +59,7 @@
     this.tier = 0;
     this.burstSet = false;
     this.onDone = null;
+    this.onSound = null; // ('gather' / 'reveal', tier) 소리 연결용 (main.js)
     this._last = 0;
     this._scale = 1;
 
@@ -88,6 +89,7 @@
     this._resize();
     this.playing = true;
     this._last = performance.now();
+    if (this.onSound) this.onSound('gather', this.tier);
     requestAnimationFrame(this._frame);
   };
 
@@ -103,6 +105,7 @@
   SummonFx.prototype._finish = function () {
     if (!this.playing) return;
     this.playing = false;
+    if (!this.burstSet && this.onSound) this.onSound('reveal', this.tier); // 터지기 전에 건너뜀
     this.box.classList.add('hidden');
     var cb = this.onDone;
     this.onDone = null;
@@ -128,6 +131,7 @@
   // 터지는 순간: 모인 입자를 중심에서 사방으로 날린다
   SummonFx.prototype._setBurst = function () {
     this.burstSet = true;
+    if (this.onSound) this.onSound('reveal', this.tier);
     var power = this.tier === 2 ? 1.35 : 1;
     for (var i = 0; i < N; i++) {
       var a = Math.random() * Math.PI * 2;

@@ -417,6 +417,7 @@ body {
 /* 설정 */
 .ui-settings { display: flex; flex-direction: column; gap: calc(var(--u) * 10); }
 .ui-set-title { font-size: calc(var(--u) * 14); color: #B9A8FF; margin-top: calc(var(--u) * 8); }
+.ui-set-volume { align-self: center; width: calc(var(--u) * 64); text-align: center; font-size: calc(var(--u) * 18); font-weight: bold; }
 .ui-input {
   font: inherit;
   color: #EDE8FF;

@@ -56,6 +56,25 @@
   var EQ = POF.EquipmentData;
   var OG = POF.Outgame;
   var save = new POF.SaveData(B.combo.partySlots, POF.Partners.party, POF.Partners.ownedDefault, EQ, OG);
+
+  // 효과음: 첫 입력 때 켜고, 앱을 벗어나면 멈춘다
+  var sound = new POF.SoundFx(POF.Sound, {
+    AudioContext: window.AudioContext || window.webkitAudioContext,
+    now: function () { return performance.now(); }
+  });
+  function applySound() {
+    sound.setVolume(save.data.sound.volume, save.data.sound.muted);
+  }
+  function unlockSound() { sound.unlock(); }
+  applySound();
+  sound.bindCombat(bus, combat);
+  fieldRenderer.onImpact = function (crit) { sound.impact(crit); };
+  window.addEventListener('pointerdown', unlockSound, true);
+  window.addEventListener('pointerup', unlockSound, true);
+  window.addEventListener('keydown', unlockSound, true);
+  document.addEventListener('visibilitychange', function () { sound.setHidden(document.hidden); });
+  sound.warmUp(function (fn) { setTimeout(fn, 0); });
+
   var battleKills = 0; // 이번 전투 처치 수 (퀘스트 진행도, 결과·포기 때 반영)
   var equipStats = {}; // 장착 아티팩트 능력치 합계 (전투 시작 때 계산)
 
@@ -172,6 +191,7 @@
         return;
       }
       combat.update(scaledDt);
+      sound.watchRope(combat, B.combat.ropeWarnSec);
       // 판정 기준 궤적이 바뀌었으면 입력 중이던 궤적을 비운다 (참조 비교, 할당 없음)
       var cur = combat.currentPattern();
       if (cur !== lastPattern) {
@@ -200,7 +220,9 @@
   function feedNode(node) {
     path.allowClose = combat.allowsClose(); // 닫힌 궤적은 보스 전용 (기획서 4.1)
     if (!path.tryAdd(node)) return POF.StageCombat.STROKE_PROGRESS;
-    var result = combat.judgeStroke(path.nodes, path.length);
+    var count = path.length;
+    var result = combat.judgeStroke(path.nodes, count);
+    if (result === POF.StageCombat.STROKE_PROGRESS || result === POF.StageCombat.STROKE_HIT) sound.node(count);
     if (result === POF.StageCombat.STROKE_PROGRESS) return result;
     strokeLocked = true;
     // 정타는 홀딩 중 궤적을 유지해 보여주고, 그 외에는 즉시 지운다
@@ -483,9 +505,24 @@
           window.localStorage.setItem(B.input.keyLabelStorageKey, mode);
         } catch (e) { /* 저장 실패는 무시 */ }
       },
+      onSoundChange: applySound,
       onReset: function () { save.reset(); }
     }
   });
+
+  // 메뉴 버튼·카드 소리 (전투 캔버스는 #ui 밖이라 해당 없음)와 소환 소리.
+  // 버튼 동작이 끝난 뒤에 내야 설정에서 바꾼 음량으로 들린다
+  uiRoot.addEventListener('click', function (e) {
+    if (e.target.closest(POF.Sound.clickSelector)) setTimeout(function () { sound.play('click'); }, 0);
+  }, true);
+  ui.summonFx.onSound = function (step, tier) {
+    if (step === 'gather') {
+      sound.play('summonGather');
+    } else {
+      sound.stop('summonGather');
+      sound.play('summonReveal' + tier);
+    }
+  };
 
   bus.on(POF.Events.MONSTER_KILLED, function () {
     if (screen === 'battle') battleKills++;

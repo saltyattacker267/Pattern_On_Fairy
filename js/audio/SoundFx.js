@@ -1,0 +1,196 @@
+// 효과음 재생
+// - 브라우저는 첫 터치·키 입력 전에 소리를 막으므로, 입력이 들어올 때 켠다 (unlock).
+// - 앱을 벗어나면 멈추고, 돌아오면 다시 켠다.
+// - 전투 로직은 이 모듈을 모른다. EventBus 이벤트를 받아 소리를 낸다 (bindCombat).
+// - 소리는 처음 한 번만 합성해 두고 재사용한다. 소리를 낼 때마다 재생 노드 1쌍만 새로 만든다 (Web Audio는 재생 노드를 다시 쓸 수 없다).
+(function (POF) {
+  'use strict';
+
+  var E = POF.Events;
+  var RATE = 32000; // 합성 표본 수 (초당). 16kHz까지 담기며 44100보다 계산이 가볍다
+
+  // cfg: config/sound.js, env: { AudioContext, now() } (테스트에서 바꿔 끼운다)
+  function SoundFx(cfg, env) {
+    this.cfg = cfg;
+    this.Ctx = env.AudioContext || null;
+    this.now = env.now;
+    this.ctx = null;
+    this.master = null;
+    this.volume = cfg.volumeDefault;
+    this.muted = false;
+    this.hidden = false;
+    this._waves = {};    // 소리 이름 -> 합성한 파형
+    this._buffers = {};  // 소리 이름 -> AudioBuffer
+    this._last = {};     // 소리 이름 -> 마지막 재생 시각 (ms)
+    this._voices = [];   // 재생 중인 소리 { src, id }, 오래된 것부터
+    this._ropeIdx = cfg.ropeTicks;
+    this._skillHit = false; // 방금 피해 스킬이 적중함 (강화 소리를 겹쳐 내지 않는다)
+  }
+
+  // 파형을 조금씩 미리 합성한다 (한 번에 하면 화면이 잠깐 멈춘다). defer(fn): 다음 차례에 실행
+  SoundFx.prototype.warmUp = function (defer) {
+    if (!this.Ctx) return;
+    var self = this;
+    var ids = Object.keys(this.cfg.sounds);
+    var i = 0;
+    (function next() {
+      if (i >= ids.length) return;
+      self._wave(ids[i++]);
+      defer(next); // 소리 1개마다 화면에 차례를 넘긴다
+    })();
+  };
+
+  SoundFx.prototype._wave = function (id) {
+    if (!this._waves[id]) this._waves[id] = POF.SoundSynth.render(this.cfg.sounds[id], this.cfg.tones, RATE);
+    return this._waves[id];
+  };
+
+  SoundFx.prototype._buffer = function (id) {
+    if (!this._buffers[id]) {
+      var wave = this._wave(id);
+      var buf = this.ctx.createBuffer(1, wave.length, RATE);
+      buf.getChannelData(0).set(wave);
+      this._buffers[id] = buf;
+    }
+    return this._buffers[id];
+  };
+
+  // 터치·키 입력 때마다 부른다. 이미 켜져 있으면 아무 일도 없다.
+  SoundFx.prototype.unlock = function () {
+    if (!this.Ctx || this.hidden) return;
+    if (!this.ctx) {
+      try {
+        this.ctx = new this.Ctx();
+      } catch (e) {
+        this.Ctx = null; // 소리를 쓸 수 없는 환경: 소리 없이 계속한다
+        return;
+      }
+      // 여러 소리가 겹쳐도 깨지지 않게 큰 소리를 눌러 준다
+      var comp = this.ctx.createDynamicsCompressor();
+      this.master = this.ctx.createGain();
+      this.master.connect(comp);
+      comp.connect(this.ctx.destination);
+      this._applyVolume();
+    }
+    if (this.ctx.state !== 'running') this._quiet(this.ctx.resume());
+  };
+
+  // 브라우저가 켜기·끄기를 거절해도 오류로 남기지 않는다 (다음 입력 때 다시 시도한다)
+  SoundFx.prototype._quiet = function (promise) {
+    if (promise && promise.catch) promise.catch(function () {});
+  };
+
+  SoundFx.prototype.setHidden = function (hidden) {
+    this.hidden = hidden;
+    if (!this.ctx) return;
+    this._quiet(hidden ? this.ctx.suspend() : this.ctx.resume());
+  };
+
+  SoundFx.prototype.setVolume = function (volume, muted) {
+    this.volume = volume;
+    this.muted = muted;
+    this._applyVolume();
+  };
+
+  SoundFx.prototype._applyVolume = function () {
+    // 귀에는 작은 값의 차이가 크게 들리므로 제곱해서 고르게 느껴지게 한다
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume * this.volume;
+  };
+
+  // semitones: 반음 단위로 높이를 바꾼다. 냈으면 true
+  SoundFx.prototype.play = function (id, semitones) {
+    var def = this.cfg.sounds[id];
+    if (!def || !this.ctx || this.ctx.state !== 'running' || this.muted || this.volume <= 0) return false;
+    var now = this.now();
+    if (this._last[id] !== undefined && now - this._last[id] < def.gapMs) return false;
+    if (this._voices.length >= this.cfg.maxVoices) {
+      if (!def.prio) return false;
+      this._voices.shift().src.stop();
+    }
+    this._last[id] = now;
+    var src = this.ctx.createBufferSource();
+    src.buffer = this._buffer(id);
+    if (semitones) src.playbackRate.value = Math.pow(2, semitones / 12);
+    src.connect(this.master);
+    var voices = this._voices;
+    var voice = { src: src, id: id };
+    src.onended = function () {
+      var i = voices.indexOf(voice);
+      if (i >= 0) voices.splice(i, 1);
+      src.disconnect();
+    };
+    voices.push(voice);
+    src.start();
+    return true;
+  };
+
+  // 재생 중인 특정 소리를 멈춘다 (소환 연출 건너뛰기)
+  SoundFx.prototype.stop = function (id) {
+    for (var i = this._voices.length - 1; i >= 0; i--) {
+      if (this._voices[i].id === id) this._voices.splice(i, 1)[0].src.stop();
+    }
+  };
+
+  // 노드를 이었을 때 (count: 지금까지 이은 노드 수)
+  SoundFx.prototype.node = function (count) {
+    var s = this.cfg.nodeScale;
+    this.play('node', s[Math.min(count, s.length) - 1]);
+  };
+
+  // 피버 난타 (taps: 1부터)
+  SoundFx.prototype.feverBolt = function (taps) {
+    var s = this.cfg.feverScale;
+    var i = taps - 1;
+    if (i >= s.length) i = s.length - 1 - (i - s.length + 1) % 2;
+    this.play('feverBolt', s[i]);
+  };
+
+  // 밧줄 경고음: 경고 구간을 ropeTicks칸으로 나눠, 남은 시간이 다음 칸으로 줄 때마다 한 번 낸다.
+  // 시간이 멈춰 있으면 칸도 바뀌지 않아 소리가 나지 않는다. 전투 갱신 뒤 매 프레임 부른다.
+  SoundFx.prototype.watchRope = function (combat, warnSec) {
+    var n = this.cfg.ropeTicks;
+    var idx = combat.isGroggy() || combat.ringTimer > warnSec ? n : Math.floor(combat.ringTimer / warnSec * n);
+    if (idx < this._ropeIdx && idx < n) this.play('rope');
+    this._ropeIdx = idx;
+  };
+
+  // 전투 이벤트 → 소리. 타격음은 돌진이 닿는 순간에 내야 하므로 FieldRenderer의 onImpact로 받는다 (impact)
+  SoundFx.prototype.bindCombat = function (bus, combat) {
+    var self = this;
+    function on(type, id) {
+      bus.on(type, function () { self.play(id); });
+    }
+    on(E.PATTERN_HIT, 'dash');
+    on(E.PATTERN_MISS, 'miss');
+    on(E.MONSTER_ATTACK, 'hurt');
+    on(E.PARTNER_SKILL, 'cutin');
+    on(E.GUARD_BLOCK, 'block');
+    on(E.GROGGY_START, 'groggy');
+    on(E.SIDE_ASSAULT, 'assault');
+    on(E.BOSS_GIMMICK_WARN, 'gimmickWarn');
+    on(E.STAGE_CLEARED, 'clear');
+    on(E.PLAYER_DEAD, 'defeat');
+    on(E.FEVER_START, 'feverStart');
+    on(E.FEVER_END, 'feverEnd');
+    bus.on(E.MONSTER_SPAWNED, function () {
+      self._ropeIdx = self.cfg.ropeTicks;
+      if (combat.isBoss()) self.play('bossSiren');
+    });
+    bus.on(E.MONSTER_KILLED, function () { self.play(combat.isBoss() ? 'bossKill' : 'kill'); });
+    bus.on(E.FEVER_BOLT, function () { self.feverBolt(combat.feverTaps); });
+    bus.on(E.SKILL_HIT, function () {
+      self._skillHit = true;
+      self.play('skillHit');
+    });
+    bus.on(E.SKILL_APPLIED, function () {
+      if (!self._skillHit) self.play('buff');
+      self._skillHit = false;
+    });
+  };
+
+  SoundFx.prototype.impact = function (crit) {
+    this.play(crit ? 'crit' : 'hit');
+  };
+
+  POF.SoundFx = SoundFx;
+})(window.POF = window.POF || {});

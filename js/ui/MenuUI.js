@@ -38,7 +38,7 @@
   // opts.outgame: 재화·피로도·퀘스트·소환 데이터 (config/outgame.js)
   // opts.help, opts.helpOpts: 도움말 내용(config/help.js)과 키 표시·밸런스 값 (ui/HelpWindow.js)
   // handlers: { onScreenChange(name), onStartBattle(stageIndex), onStartEndless(), onRetry(), onPause(), onResume(), onAbandon(),
-  //             getKeyLabelMode(), onKeyLabelChange(mode), onReset() }
+  //             getKeyLabelMode(), onKeyLabelChange(mode), onSoundChange(), onReset() }
   function MenuUI(root, opts) {
     this.root = root;
     this.o = opts;
@@ -1190,6 +1190,35 @@
       self.showToast('계정 이름을 저장했습니다');
     }));
     box.appendChild(nameRow);
+
+    // 효과음: 고치던 이름이 지워지지 않게 화면을 다시 만들지 않고 글자만 바꾼다
+    box.appendChild(el('div', 'ui-set-title', '효과음'));
+    var soundRow = el('div', 'ui-row');
+    var volText = el('div', 'ui-set-volume');
+    var snd = o.save.data.sound;
+    var step = POF.Sound.volumeStep;
+    function applySound(volume, muted) {
+      o.save.setSound(volume, muted);
+      self.h.onSoundChange();
+      showSound();
+    }
+    var muteBtn = button('', '', function () { applySound(snd.volume, !snd.muted); });
+    function showSound() {
+      volText.textContent = Math.round(snd.volume * 100) + '%';
+      volText.style.opacity = snd.muted ? 0.4 : 1;
+      muteBtn.textContent = snd.muted ? '소리 켜기' : '소리 끄기';
+    }
+    // 음량을 바꾸면 음소거도 풀린다
+    var downBtn = button('', '−', function () { applySound(snd.volume - step, false); });
+    var upBtn = button('', '+', function () { applySound(snd.volume + step, false); });
+    downBtn.setAttribute('aria-label', '효과음 작게');
+    upBtn.setAttribute('aria-label', '효과음 크게');
+    soundRow.appendChild(downBtn);
+    soundRow.appendChild(volText);
+    soundRow.appendChild(upBtn);
+    soundRow.appendChild(muteBtn);
+    showSound();
+    box.appendChild(soundRow);
 
     box.appendChild(el('div', 'ui-set-title', '키 표시 (PC)'));
     var keyRow = el('div', 'ui-row');
