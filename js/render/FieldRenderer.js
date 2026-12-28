@@ -65,6 +65,7 @@
     this.moveSec = moveSec;
     this.ropeWarnSec = opts.ropeWarnSec;
     this.sprites = opts.sprites;
+    this.hitFx = new POF.HitFx(opts.hitFx); // 피해 숫자·화면 흔들림·히트스톱
     this.fxView = opts.fxView; // 기믹 효과 그림 크기 (Balance.fxView)
     this.skin = opts.skin;     // HUD 부품 이미지 (HudSkin)
     this.background = opts.background || null; // 전투 배경 (BattleBackground, 없으면 단색)
@@ -114,6 +115,11 @@
     this._heroH = 0;
     this._strikeT = -1;        // 섬광 돌진 경과 시간 (-1: 없음)
     this._strikeNode = 0;      // 타격 시작 노드
+    this._impactWait = false;  // 돌진이 아직 노드에 닿지 않음 (닿는 순간 _impact가 섬광·흔들림·숫자·HP를 반영)
+    this._impactDmg = 0;
+    this._strikeCrit = false;  // 이번 타격이 치명타
+    this._heldHp = -1;         // 닿을 때까지 미뤄 둔 HP 표시 (-1: 없음)
+    this._heldMaxHp = 0;
     this.partners = null;      // 편성 동료 (슬롯 순서, 빈 슬롯 null). main.js가 연결한다
     this._strikeWho = HERO;    // 지금 돌진하는 캐릭터 (HERO 또는 동료 슬롯)
     this._nextWho = HERO;      // 다음 타격 차례
@@ -186,6 +192,8 @@
       self.warningText = '';
     });
     bus.on(E.MONSTER_SPAWNED, function (waveIndex) {
+      self._impactWait = false;
+      self._heldHp = -1;
       self._ropeDisp = 1;
       self._hitPending = false;
       if (combat.isBoss()) {
@@ -235,19 +243,30 @@
       }
     });
     bus.on(E.MONSTER_HP, function (hp, maxHp) {
-      self.hpText = Math.round(hp) + ' / ' + Math.round(maxHp);
-      self.hpRatio = maxHp > 0 ? hp / maxHp : 0;
+      if (self._impactWait) {
+        self._heldHp = hp;
+        self._heldMaxHp = maxHp;
+        return;
+      }
+      self._showHp(hp, maxHp);
     });
     bus.on(E.PLAYER_HP, function (hp, maxHp) {
       self.playerHpText = 'HP ' + Math.round(hp) + ' / ' + Math.round(maxHp);
       self.playerHpRatio = maxHp > 0 ? hp / maxHp : 0;
     });
     bus.on(E.PATTERN_HIT, function (dmg, node) {
-      self._flash('#FFFFFF', 0.12);
+      self._impact(); // 앞 타격이 아직 닿지 않았으면 먼저 반영한다
       self._strikeT = 0;
       self._strikeNode = node;
+      self._strikeCrit = combat.lastHitCrit;
+      self._impactDmg = dmg;
+      self._impactWait = true;
       self._pickAttacker();
-      if (!combat.isBoss()) self.swarm.hit();
+    });
+    // 동료 피해 스킬: 3x3 구역 가운데에 피해 숫자
+    bus.on(E.SKILL_HIT, function (slot, dmg) {
+      self.hitFx.shake(true);
+      self.hitFx.addNumber(dmg, self.grid.cx, self.grid.cy + self.hitFx.cfg.numberOffsetY, true);
     });
     // 스킬 직후 확정 치명타 (바로 뒤에 PATTERN_HIT가 온다): 그 동료가 직접 공격한다
     bus.on(E.PARTNER_PASSIVE, function (slot) {
@@ -255,6 +274,9 @@
       if (pd && pd.passive.type === 'critAfterSkill') self._forcedWho = slot;
     });
     bus.on(E.STAGE_STARTED, function () {
+      self.hitFx.reset();
+      self._impactWait = false;
+      self._heldHp = -1;
       self._strikeT = -1;
       self._strikeWho = HERO;
       self._nextWho = HERO;
@@ -301,9 +323,11 @@
     });
     // 타격 연출 종료 후 반응: 대형 변경이 없으면(MONSTER_PATTERN 미수신) 렌더 시 제자리 점프
     bus.on(E.MONSTER_REACT, function () {
+      self._impact(); // 빠른 연속 입력: 대형이 바뀌기 전에 이번 타격을 반영한다
       if (!combat.isBoss()) self._hitPending = true;
     });
     bus.on(E.MONSTER_KILLED, function () {
+      self._impact();
       self._hitPending = false;
       if (combat.endless) self.targetText = '처치 ' + combat.kills;
       if (!combat.isBoss()) self.swarm.kill();
@@ -341,6 +365,30 @@
     this._teleFade = 1;
     this._flipDisp = 1;
     this._rotDisp = 0;
+  };
+
+  FieldRenderer.prototype._showHp = function (hp, maxHp) {
+    this.hpText = Math.round(hp) + ' / ' + Math.round(maxHp);
+    this.hpRatio = maxHp > 0 ? hp / maxHp : 0;
+  };
+
+  // 돌진이 노드에 닿는 순간: 섬광, 적·화면 흔들림, 피해 숫자, HP 표시를 한꺼번에 반영한다. 이미 반영했으면 아무 일도 없다.
+  FieldRenderer.prototype._impact = function () {
+    if (!this._impactWait) return;
+    this._impactWait = false;
+    var fx = this.hitFx;
+    var node = this._strikeNode;
+    this._flash('#FFFFFF', 0.12);
+    this.swarm.hit(); // 보스 구조물도 같은 흔들림 값을 쓴다
+    fx.shake(this._strikeCrit);
+    if (node >= 1 && node <= 9) {
+      fx.addNumber(this._impactDmg, this.grid.x[node],
+        this.grid.y[node] + (this._strikeCrit ? fx.cfg.critOffsetY : fx.cfg.numberOffsetY), this._strikeCrit);
+    }
+    if (this._heldHp >= 0) {
+      this._showHp(this._heldHp, this._heldMaxHp);
+      this._heldHp = -1;
+    }
   };
 
   FieldRenderer.prototype._flash = function (color, duration) {
@@ -474,8 +522,10 @@
     var combat = this.combat;
     if (!combat.stage) return;
 
+    this.hitFx.update(realDt);
     this._updateMove(realDt);
     var cell = this._layoutMirror();
+    if (this._impactWait && this._strikeT + realDt >= this.strikeSec * this.strikeDashRatio) this._impact();
 
     // 피격 후 대형이 그대로면 무리 전체 제자리 점프 (같은 대형 재추첨)
     if (this._hitPending) {
@@ -510,6 +560,10 @@
     if (intro && dirT < bc.introAlertSec) {
       shakeX = Math.sin(this._time * 90) * bc.introShakePx * (1 - dirT / bc.introAlertSec);
       ctx.translate(shakeX, 0);
+    } else {
+      // 타격 순간 화면 흔들림 (배경은 흔들지 않아 가장자리가 비치지 않는다)
+      shakeX = this.hitFx.shakeX();
+      if (shakeX !== 0) ctx.translate(shakeX, 0);
     }
 
     if (intro) this._drawIntroBack(ctx, dirT);
@@ -532,6 +586,7 @@
         var wk = clamp01(warnT / combat.gimmickWarnSec());
         this._bossSwayX = cell * (Math.sin(this._time * 30) * 0.04 * (0.5 + wk) - flipTarget * 0.12 * wk);
       }
+      this._bossSwayX += this.swarm.shakeOffset(); // 피격 흔들림
     }
 
     // 측면 강습 진입 구간 (보스 숨김, 발톱 선행 표시)
@@ -823,6 +878,7 @@
     ctx.textAlign = 'center';
 
     if (striking) this._drawStrike(ctx, cell);
+    if (!this.standby) this.hitFx.drawNumbers(ctx);
 
     // 플레이어 HP (캐릭터 발치에 겹침, 숫자는 막대 안)
     var hpY = v.playerHpY;
@@ -958,7 +1014,7 @@
   FieldRenderer.prototype._drawStrike = function (ctx, cell) {
     var node = this._strikeNode;
     if (node < 1 || node > 9) return;
-    var p = this._strikeT / this.strikeSec;
+    var p = this.hitFx.strikeProgress(this._strikeT, this.strikeSec, this.strikeDashRatio, this._strikeCrit);
     var tx = this.grid.x[node];
     var ty = this.grid.y[node];
     var who = this._strikeWho;
@@ -1030,7 +1086,7 @@
 
   // 보스 궤적 구조물. 파일이 없으면 [임시] 반투명 무지개 궤적 선.
   // scale: 3x3 프레임 중심 기준 확대 배율, alpha: 투명도, build: 조립 진행도, burst: 흩어지는 진행도 (평소 1 / 1 / 1 / 0)
-  // 예고 중에는 _bossSwayX만큼 흔든다.
+  // 예고 중이거나 맞았을 때 _bossSwayX만큼 흔든다.
   FieldRenderer.prototype._drawBossBody = function (ctx, cell, scale, alpha, build, burst) {
     var combat = this.combat;
     var grid = this.grid;
@@ -1086,7 +1142,7 @@
     bv.x = this._groggyFromX + (x - this._groggyFromX) * e;
     bv.y = this._groggyFromY + (y - this._groggyFromY) * e;
     if (p < 1) bv.drawGhost(ctx, combat.boss.stage, cell, 1 - p);
-    var shake = combat.strikeTimer > 0 ? Math.sin(this._time * 70) * cell * 0.05 : 0;
+    var shake = combat.strikeTimer > 0 && !this._impactWait ? Math.sin(this._time * 70) * cell * 0.05 : 0;
     bv.drawGroggy(ctx, combat.boss.stage, bv.x + shake, bv.y, cell, p, this._time);
   };
 

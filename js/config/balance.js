@@ -388,6 +388,23 @@
       }
     },
 
+    // 타격감 연출 (2026-12-28 사용자 승인, 기획서 3.4) [임시값]. 화면 연출만 바꾸고 전투 시간·판정은 그대로다
+    hitFx: {
+      stopSec: 0.05,         // 히트스톱: 노드에 닿은 순간 돌진 연출이 멈추는 시간
+      critStopSec: 0.09,     // 치명타 히트스톱 (strikeSec에서 돌진 시간을 뺀 값보다 작아야 한다)
+      shakeSec: 0.12,        // 화면 흔들림 시간
+      shakePx: 4,            // 화면 흔들림 폭
+      critShakeSec: 0.2,
+      critShakePx: 7,
+      numberMax: 8,          // 동시에 보이는 피해 숫자 수
+      numberSec: 0.8,        // 피해 숫자 표시 시간
+      numberRisePx: 38,      // 피해 숫자가 떠오르는 높이
+      numberOffsetY: -14,    // 노드 중심에서 숫자 시작 높이
+      critOffsetY: 34,       // 치명타 숫자 시작 높이 (CRITICAL! 글자 아래)
+      font: 'bold 28px sans-serif',
+      critFont: 'bold 38px sans-serif'
+    },
+
     // 기믹 효과 그림의 크기 (칸 크기 비율) [임시값]
     fxView: {
       runeField: 0.46,       // 위쪽 3x3 노드 고리 지름

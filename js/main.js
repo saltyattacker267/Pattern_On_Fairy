@@ -38,6 +38,7 @@
     formation: B.stage.formation,
     sprites: sprites,
     fxView: B.fxView,
+    hitFx: B.hitFx,
     skin: hudSkin,
     background: background,
     bossView: new POF.BossView(V, B.boss.view, sprites),

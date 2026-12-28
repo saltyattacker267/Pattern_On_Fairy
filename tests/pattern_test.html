@@ -36,6 +36,7 @@
   <script src="../js/pattern/FormationGen.js"></script>
   <script src="../js/combat/StageCombat.js"></script>
   <script src="../js/render/SwarmView.js"></script>
+  <script src="../js/render/HitFx.js"></script>
   <script id="testScript">
   (function (POF) {
     'use strict';
@@ -2618,6 +2619,31 @@
       if (table[kNode] !== expect) labelOk = false;
     }
     check('키 표시: 노드별 숫자/글자 표기가 키 매핑과 일치', labelOk);
+
+    // 11-1. 타격감 연출 (HitFx)
+    var hcfg = POF.Balance.hitFx;
+    var hfx = new POF.HitFx(hcfg);
+    var hs = cfg.strikeSec, hr = cfg.strikeDashRatio;
+    check('히트스톱: 치명타 정지가 폭발 구간보다 짧음', hcfg.critStopSec < hs * (1 - hr) && hcfg.stopSec < hcfg.critStopSec);
+    check('히트스톱: 닿기 전에는 원래 속도', approx(hfx.strikeProgress(hs * hr * 0.5, hs, hr, false), hr * 0.5));
+    check('히트스톱: 닿은 뒤 stopSec 동안 정지', hfx.strikeProgress(hs * hr + hcfg.stopSec * 0.9, hs, hr, false) === hr);
+    check('히트스톱: 치명타가 더 오래 정지', hfx.strikeProgress(hs * hr + hcfg.critStopSec * 0.9, hs, hr, true) === hr &&
+      hfx.strikeProgress(hs * hr + hcfg.critStopSec * 0.9, hs, hr, false) > hr);
+    check('히트스톱: strikeSec에 끝남 (전투 시간 불변)', hfx.strikeProgress(hs, hs, hr, true) === 1 &&
+      hfx.strikeProgress(hs - 0.001, hs, hr, true) > 0.98);
+    check('화면 흔들림: 평소 0', hfx.shakeX() === 0);
+    hfx.shake(false);
+    check('화면 흔들림: 닿는 순간 최대 폭', approx(hfx.shakeX(), hcfg.shakePx));
+    hfx.update(hcfg.shakeSec + 0.001);
+    check('화면 흔들림: shakeSec 후 종료', hfx.shakeX() === 0);
+    for (var hn = 0; hn < hcfg.numberMax + 3; hn++) hfx.addNumber(hn + 0.4, 0, 0, false);
+    var hLive = 0;
+    for (hn = 0; hn < hfx.max; hn++) if (hfx.age[hn] >= 0) hLive++;
+    check('피해 숫자: 풀 크기를 넘지 않고 오래된 것부터 교체', hLive === hcfg.numberMax && hfx.text[0] === String(hcfg.numberMax));
+    hfx.update(hcfg.numberSec + 0.001);
+    hLive = 0;
+    for (hn = 0; hn < hfx.max; hn++) if (hfx.age[hn] >= 0) hLive++;
+    check('피해 숫자: numberSec 후 소멸', hLive === 0);
 
     // 12. 무리 대형 이동 연출 (SwarmView)
     var fcfg = scfg.formation;
