@@ -1050,6 +1050,7 @@
     this.strikeNode = nodes[0];
     this.heldPattern = this.currentPattern();
     this._applyHit();
+    if (this.feverPhase > 0) return STROKE_IGNORED; // 이 입력에서 피버가 시작됐다
     if (this.groggy) return STROKE_BLOCK; // 홀딩 연타 없음: 그리던 궤적을 바로 지운다
     if (this.state === STATE_BATTLE) {
       this.holding = true;
@@ -1101,6 +1102,11 @@
   StageCombat.prototype._applyHit = function () {
     // 이전 타격 반응이 남아 있으면 먼저 처리 (매우 빠른 연속 입력)
     if (this.strikeTimer > 0) this._react();
+    // 타격 연출이 끝나기 전에 계속 공격하면 피버가 시작할 틈이 없으므로 여기서도 확인한다 (2026-12-29)
+    if (this.feverPending && this._canStartFever()) {
+      this._startFever();
+      return;
+    }
 
     var dmg = this.groggy ? this._groggyDamage() : this._slashDamage();
     this._hurt(dmg);

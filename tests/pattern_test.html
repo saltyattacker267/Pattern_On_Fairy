@@ -1823,6 +1823,20 @@
       c2.feverTap();
       return c2.playerAttack() === 9 && c2.hp === 91;
     })());
+    check('피버: 타격 연출보다 빠르게 계속 공격해도 시작됨 (평소, 결빙 중, 기절 중)', ['', 'freezeTimer', 'stunTimer'].every(function (status) {
+      var c2 = feverCombat(new POF.EventBus());
+      c2.maxHp = c2.hp = 100000;
+      if (status) c2[status] = 4;
+      c2.passion = fvcfg.passionMax;
+      var last = -1;
+      for (var h = 0; h < 5 && !c2.isFever(); h++) {
+        var p = c2.currentPattern();
+        for (var i = 1; i <= p.length; i++) last = c2.judgeStroke(p, i);
+        c2.feverPending = true;
+        if (!c2.isFever()) c2.update(0.2);
+      }
+      return h === 2 && c2.feverPhase === 1 && last === SC.STROKE_IGNORED && !c2.isHolding() && c2.hp === c2.maxHp - c2.playerAttack();
+    }));
     check('무한: 카스미 실수 무효는 보스를 잡으면 1회로 다시 참 (쌓이지 않음)', (function () {
       var c2 = feverCombat(new POF.EventBus());
       c2.startEndless();
