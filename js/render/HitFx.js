@@ -1,4 +1,4 @@
-// 타격감 연출: 피해 숫자, 타격 순간 화면 흔들림, 히트스톱
+// 타격감 연출: 피해 숫자, 히트스톱 (맞은 대상의 흔들림은 SwarmView·BossView. 화면은 흔들지 않는다, 2026-12-29 사용자 결정)
 // - 연출 전용이다. 전투 시간·판정·피해량은 바꾸지 않는다.
 // - 히트스톱은 돌진 연출의 진행도만 잠깐 멈추고, 남은 시간 안에 폭발을 마저 재생해 strikeSec에 끝난다.
 // - 피해 숫자는 고정 크기 풀을 돌려 쓰고, 글자는 타격마다 한 번만 만든다 (프레임 내 할당 없음).
@@ -8,8 +8,6 @@
   // cfg: Balance.hitFx
   function HitFx(cfg) {
     this.cfg = cfg;
-    this._shakeT = -1;     // 흔들림 경과 시간 (-1: 없음)
-    this._shakeCrit = false;
     this._head = 0;
     this.max = cfg.numberMax;
     this.text = new Array(this.max);
@@ -25,14 +23,7 @@
   }
 
   HitFx.prototype.reset = function () {
-    this._shakeT = -1;
     for (var i = 0; i < this.max; i++) this.age[i] = -1;
-  };
-
-  // 화면 흔들림 시작
-  HitFx.prototype.shake = function (crit) {
-    this._shakeT = 0;
-    this._shakeCrit = crit;
   };
 
   // 피해 숫자 추가 (x, y: 숫자 중심의 시작 위치)
@@ -47,23 +38,11 @@
   };
 
   HitFx.prototype.update = function (dt) {
-    if (this._shakeT >= 0) {
-      this._shakeT += dt;
-      if (this._shakeT >= (this._shakeCrit ? this.cfg.critShakeSec : this.cfg.shakeSec)) this._shakeT = -1;
-    }
     for (var i = 0; i < this.max; i++) {
       if (this.age[i] < 0) continue;
       this.age[i] += dt;
       if (this.age[i] >= this.cfg.numberSec) this.age[i] = -1;
     }
-  };
-
-  // 화면 흔들림 가로 오프셋 (px). 점점 잦아든다.
-  HitFx.prototype.shakeX = function () {
-    if (this._shakeT < 0) return 0;
-    var sec = this._shakeCrit ? this.cfg.critShakeSec : this.cfg.shakeSec;
-    var px = this._shakeCrit ? this.cfg.critShakePx : this.cfg.shakePx;
-    return Math.cos(this._shakeT * 90) * px * (1 - this._shakeT / sec);
   };
 
   // 돌진 연출 진행도 (0 ~ 1). 노드에 닿은 순간(dashRatio)에서 히트스톱만큼 멈췄다가 strikeSec에 1이 된다.

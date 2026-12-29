@@ -1,12 +1,13 @@
 // 동료 스킬 연출 (기획서 3.4, 4.4)
 // - 중단 플레이어 필드: 주인공 좌우에 편성 동료 백뷰 (1번 왼쪽, 2번 오른쪽, 컨트롤 존 경계에서 잘림).
-//   게이지 완충 시 일러스트 테두리에서 상징색 열기가 피어오르는 오오라 + 상향 별빛 + 머리 위 ON! 표시 (2026-12-13 UI 개편)
+//   게이지 완충 시 일러스트 테두리에서 상징색 열기가 피어오르는 오오라 + 상향 별빛 (2026-12-13 UI 개편)
+// - 게이지 완충 표시: 상단 좌우 구석(1번 왼쪽, 2번 오른쪽)에 삼각형 얼굴 + ON! (2026-12-29 사용자 요청: 전투에 집중하면 완충을 알아채기 어렵다)
 //   슬롯별로 화면 안쪽을 바라보는 백뷰(_left/_right)를 쓴다 (Balance.view.partnerBackFacing)
-// - 액티브 컷인 (전투 정지 구간): 화면 어둡게(dimAlpha) + 동료 쪽에서 미끄러져 들어오는 컷인 띠 (컷인 일러스트 크롭 + 이름 + 스킬명)
+// - 액티브 컷인 (전투 정지 구간): 화면 어둡게(dimAlpha) + 동료 쪽에서 미끄러져 들어오는 컷인 띠 (흐린 일러스트 배경 + 가운데 큰 스킬 이름)
 // - 스킬 효과: 카스미 일섬(halve) 몬스터 높이에서 화면을 가로로 가르는 일섬 + 종이처럼 위아래로 갈라지는 연출 (2026-12-13 사용자 요청, 검 캐릭터라 대각 3줄 대신) / 버프 동안 주인공 머리 양옆 원형 아이콘 (오른쪽 칼: 공격력, 왼쪽 방패: 방어력)
 //   (칼·방패 그림 + 남은 시간 테두리, 종료 1초 전 점멸. 2026-12-13 사용자 요청: 주인공 일러스트 위 오오라 대신)
 // - 치명타 참격: 타격 노드 위 CRITICAL! 상승 텍스트
-// - 패시브 서브 컷인: 상단 몬스터 필드 진행 헤더 아래 구석(1번 동료 왼쪽, 2번 동료 오른쪽)에 얼굴 + 이름 + 패시브 이름을 잠깐 표시.
+// - 패시브 서브 컷인: 상단 몬스터 필드 진행 헤더 아래 구석(1번 동료 왼쪽, 2번 동료 오른쪽)에 얼굴 + 이름 + 패시브 이름을 잠깐 표시. 완충 표시가 떠 있으면 그 아래로 내려간다.
 //   플레이어 시선이 상단에 있으므로 상단에 둔다. 전투 정지·화면 어둡게 없음 (2026-12-12 사용자 결정)
 // 전투 모델(StageCombat)은 읽기 전용으로만 참조한다.
 (function (POF) {
@@ -24,8 +25,7 @@
   var CRIT_SEC = 0.8;       // CRITICAL! 표시 시간
   var CRIT_BURST = 0.45;    // 치명타 폭발(광선·충격파·X자 참격)이 CRIT_SEC 중 차지하는 비율
   var CRIT_RAYS = 12;       // 치명타 광선 수
-  var BAND_H = 170;         // 액티브 컷인 띠 높이
-  var CUTIN_ART_W = 210;    // 컷인 띠 안 일러스트 폭
+  var STREAKS = 14;         // 액티브 컷인 띠를 가로지르는 빛줄기 수
   var SPARKS = 6;
   var HEAT_LAYERS = 4;      // 피어오르는 열기 실루엣 겹 수
   var HEAT_RISE = 0.10;     // 열기 한 겹이 사라질 때까지 올라가는 거리 (백뷰 높이 비율)
@@ -34,6 +34,7 @@
   var BUFF_ICON_DX = 48;    // 주인공 중심에서 버프 아이콘까지 가로 거리 (칼은 오른쪽, 방패는 왼쪽)
   var BUFF_ICON_DY = 24;    // 캐릭터 백뷰 위쪽에서 버프 아이콘 중심까지 세로 거리
   var PASSIVE_W = 190;
+  var PASSIVE_SLIM_W = 128; // 완충 표시 아래에 뜰 때 폭 (얼굴이 이미 위에 있으므로 글자만 쓴다)
   var PASSIVE_H = 46;
   var PASSIVE_MARGIN = 10;  // 화면 가장자리 여백
   var FACE_R = 17;
@@ -58,6 +59,9 @@
     this._critNode = 5;
     this._applySlot = -1;
     this._applyT = -1;      // 스킬 적용 직후 동료 백뷰 섬광
+    this._readyK = [];      // 슬롯별 완충 표시가 들어온 정도 (0: 없음, 1: 다 들어옴)
+    this._readyT = [];      // 슬롯별 완충 뒤 지난 시간
+    this._passiveSlim = []; // 슬롯별 패시브 알림을 좁게 그리는지
     this._passiveT = [];    // 슬롯별 패시브 서브 컷인 경과 시간 (-1: 없음)
 
     this._buffSlot = -1;    // 참격 강화(slashBuff) 스킬을 가진 동료 슬롯 (버프 아이콘, refresh에서 계산)
@@ -74,6 +78,9 @@
     }
     for (var p = 0; p < partners.length; p++) {
       this._passiveT.push(-1);
+      this._passiveSlim.push(false);
+      this._readyK.push(0);
+      this._readyT.push(0);
       this._silhouette.push(null);
       this._silImg.push(null);
     }
@@ -96,14 +103,20 @@
       self._critNode = node;
     });
     bus.on(E.PARTNER_PASSIVE, function (slot) {
-      if (slot >= 0 && slot < self._passiveT.length) self._passiveT[slot] = 0;
+      if (slot >= 0 && slot < self._passiveT.length) {
+        self._passiveT[slot] = 0;
+        self._passiveSlim[slot] = false;
+      }
     });
     bus.on(E.STAGE_STARTED, function () {
       self._slashT = -1;
       self._critT = -1;
       self._critWait = 0;
       self._applyT = -1;
-      for (var i = 0; i < self._passiveT.length; i++) self._passiveT[i] = -1;
+      for (var i = 0; i < self._passiveT.length; i++) {
+        self._passiveT[i] = -1;
+        self._readyK[i] = 0;
+      }
     });
   }
 
@@ -160,7 +173,7 @@
     }
   };
 
-  // 버프 아이콘 + 패시브 서브 컷인 + 액티브 컷인 (모든 UI 위에 그린다)
+  // 버프 아이콘 + 완충 표시 + 패시브 서브 컷인 + 액티브 컷인 (모든 UI 위에 그린다)
   SkillFx.prototype.renderOverlay = function (ctx, realDt) {
     if (this.combat.slashBuffTimer > 0 && this._buffSlot >= 0) {
       this._drawBuffIcon(ctx, this._icons.sword, this.partners[this._buffSlot].color, this.combat.slashBuffTimer, this.partners[this._buffSlot].active.sec, 1);
@@ -168,6 +181,7 @@
     if (this.combat.defBuffTimer > 0 && this._defSlot >= 0) {
       this._drawBuffIcon(ctx, this._icons.shield, '#7FB4FF', this.combat.defBuffTimer, this.partners[this._defSlot].active.defSec, -1);
     }
+    for (var r = 0; r < this.partners.length; r++) this._drawReady(ctx, r, realDt);
     for (var s = 0; s < this._passiveT.length; s++) {
       if (this._passiveT[s] < 0) continue;
       this._passiveT[s] += realDt;
@@ -191,110 +205,236 @@
 
     var slot = combat.skillSlot;
     var pd = this.partners[slot];
-    var dir = slot === 0 ? -1 : 1;
-    var ip = clamp01(p / 0.25);
+    var c = this.cfg.cutin;
+    var w = v.width;
+    var h = c.bandH;
+    var dir = slot === 0 ? 1 : -1; // 화면 안쪽 방향
+    var ip = clamp01(p / 0.2);
     var ease = 1 - (1 - ip) * (1 - ip);
-    var ox = (1 - ease) * v.width * dir;
-    var by = this.topH + this.midH / 2 - BAND_H / 2;
+    var by = this.topH + this.midH / 2 - h / 2;
 
-    ctx.globalAlpha = fade;
-    ctx.fillStyle = 'rgba(11,11,26,0.92)';
-    ctx.fillRect(ox, by, v.width, BAND_H);
+    ctx.save();
+    ctx.translate(-(1 - ease) * w * dir, by);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
+    ctx.globalAlpha = 0.94 * fade;
+    ctx.fillStyle = '#0B0B1A';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.22 * fade;
+    ctx.fillStyle = pd.color;
+    ctx.fillRect(0, 0, w, h);
+
+    // 일러스트: 띠 전체에 흐리게 깔고 얼굴을 동료 쪽에 둔다
+    var img = this.sprites ? this.sprites.partner(pd.id) : null;
+    if (img) {
+      var iw = h * c.faceSize / pd.face.size;
+      var ih = iw * img.naturalHeight / img.naturalWidth;
+      ctx.save();
+      ctx.globalAlpha = c.artAlpha * fade;
+      ctx.translate((slot === 0 ? w * c.faceX : w * (1 - c.faceX)) + dir * c.artDrift * p, h * c.faceY);
+      if (pd.face.look !== dir) ctx.scale(-1, 1); // 화면 안쪽을 바라보게 좌우를 뒤집는다
+      ctx.drawImage(img, -iw * pd.face.x, -ih * pd.face.y, iw, ih);
+      ctx.restore();
+    }
+
+    // 띠를 가로지르는 빛줄기
+    ctx.fillStyle = pd.color;
+    for (var i = 0; i < STREAKS; i++) {
+      var len = 90 + (i * 53) % 130;
+      var span = w + len;
+      var sx = (i * 197 + p * span * (1.2 + (i % 4) * 0.4)) % span;
+      ctx.globalAlpha = (0.2 + (i % 3) * 0.12) * fade;
+      ctx.fillRect(dir > 0 ? sx - len : w - sx, (i * 71) % h, len, 1 + i % 3);
+    }
+    ctx.restore();
+
     // 상하 상징색 테두리
+    ctx.globalAlpha = fade;
     ctx.fillStyle = pd.color;
     ctx.shadowColor = pd.color;
     ctx.shadowBlur = 14;
-    ctx.fillRect(ox, by - 2, v.width, 4);
-    ctx.fillRect(ox, by + BAND_H - 2, v.width, 4);
+    ctx.fillRect(0, -2, w, 4);
+    ctx.fillRect(0, h - 2, w, 4);
     ctx.shadowBlur = 0;
+    ctx.restore();
 
-    // 컷인 일러스트 크롭 (동료 쪽 끝에 배치)
-    var artX = slot === 0 ? ox : ox + v.width - CUTIN_ART_W;
+    // 스킬 이름: 크게 나타나 띠 가운데로 내려꽂힌 뒤 아주 천천히 커진다
+    var tp = clamp01(p * this.cfg.cutinSec / c.textInSec);
+    var scale = tp < 1 ? c.textFrom + (1 - c.textFrom) * tp * tp : 1 + 0.05 * p;
+    var text = this.sprites ? this.sprites.skillText(pd.id) : null;
+    ctx.save();
+    ctx.globalAlpha = tp * fade;
+    ctx.translate(w / 2, by + h * c.textY);
+    ctx.scale(scale, scale);
+    if (text) {
+      var th = c.textW * text.naturalHeight / text.naturalWidth;
+      ctx.drawImage(text, -c.textW / 2, -th / 2, c.textW, th);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 52px sans-serif';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(pd.active.label, 0, 0);
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  };
+
+  // 완충 표시: 화면 구석을 채우는 삼각형 얼굴이 밀려 들어오며 번쩍이고, 스킬을 쓸 때까지 남는다
+  SkillFx.prototype._drawReady = function (ctx, slot, realDt) {
+    var pd = this.partners[slot];
+    var c = this.cfg.ready;
+    var on = pd && this.combat.energy[slot] >= this.combat.energyCap[slot];
+    var k = this._readyK[slot];
+    if (on) {
+      if (k === 0) this._readyT[slot] = 0;
+      this._readyT[slot] += realDt;
+      k = Math.min(1, k + realDt / c.inSec);
+    } else {
+      k = pd ? Math.max(0, k - realDt / c.outSec) : 0;
+    }
+    this._readyK[slot] = k;
+    if (k <= 0) return;
+
+    var s = c.size;
+    var dir = slot === 0 ? 1 : -1; // 화면 안쪽 방향
+    var edge = slot === 0 ? 0 : this.view.width;
+    var off = (1 - k) * (1 - k) * s;
+    var flash = clamp01(1 - this._readyT[slot] / c.flashSec);
+    var pulse = 0.5 + 0.5 * Math.sin(this._time * 4 + slot);
+    var alpha = c.restAlpha + (1 - c.restAlpha) * flash;
+
+    ctx.save();
+    ctx.translate(edge - dir * off, c.y - off * 0.3);
+    ctx.globalAlpha = alpha;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(dir * s, 0);
+    ctx.lineTo(0, s);
+    ctx.closePath();
+    ctx.clip();
+    ctx.fillStyle = 'rgb(11,11,26)';
+    ctx.fillRect(dir > 0 ? 0 : -s, 0, s, s);
+    ctx.globalAlpha = alpha * 0.45;
+    ctx.fillStyle = pd.color;
+    ctx.fillRect(dir > 0 ? 0 : -s, 0, s, s);
+    ctx.globalAlpha = alpha;
     var img = this.sprites ? this.sprites.partner(pd.id) : null;
     if (img) {
-      var c = pd.card;
-      var iw = img.naturalWidth;
-      var ih = img.naturalHeight;
-      var sw = iw * 0.5;
-      var sh = sw * BAND_H / CUTIN_ART_W;
-      var sx = iw * c.cx - sw / 2;
-      if (sx < 0) sx = 0;
-      if (sx > iw - sw) sx = iw - sw;
-      ctx.drawImage(img, sx, ih * c.top, sw, sh, artX, by, CUTIN_ART_W, BAND_H);
-    } else {
-      ctx.globalAlpha = 0.4 * fade;
-      ctx.fillStyle = pd.color;
-      ctx.fillRect(artX, by, CUTIN_ART_W, BAND_H);
-      ctx.globalAlpha = fade;
+      var iw = s * c.faceSize / pd.face.size;
+      var ih = iw * img.naturalHeight / img.naturalWidth;
+      ctx.save();
+      ctx.translate(dir * s * c.faceX, s * c.faceY);
+      if (pd.face.look !== dir) ctx.scale(-1, 1); // 화면 안쪽을 바라보게 좌우를 뒤집는다
+      ctx.drawImage(img, -iw * pd.face.x, -ih * pd.face.y, iw, ih);
+      ctx.restore();
     }
+    if (flash > 0) {
+      ctx.globalAlpha = flash * 0.85;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(dir > 0 ? 0 : -s, 0, s, s);
+    }
+    ctx.restore();
 
-    // 이름 + 스킬명 (일러스트 반대쪽)
-    var tx = slot === 0 ? ox + CUTIN_ART_W + 24 : ox + v.width - CUTIN_ART_W - 24;
-    ctx.textAlign = slot === 0 ? 'left' : 'right';
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 36px sans-serif';
-    ctx.fillStyle = pd.color;
+    // 빗변 테두리: 상징색 빛 위에 가는 금색 선
+    ctx.globalAlpha = alpha;
+    ctx.strokeStyle = pd.color;
     ctx.shadowColor = pd.color;
-    ctx.shadowBlur = 16;
-    ctx.fillText(pd.name, tx, by + BAND_H * 0.38);
+    ctx.shadowBlur = 8 + 8 * pulse + 16 * flash;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(dir * s, 0);
+    ctx.lineTo(0, s);
+    ctx.stroke();
     ctx.shadowBlur = 0;
-    ctx.font = 'bold 22px sans-serif';
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(pd.active.label, tx, by + BAND_H * 0.68);
+    ctx.strokeStyle = '#E8CF8A';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(dir * s, 0);
+    ctx.lineTo(0, s);
+    ctx.stroke();
+
+    // 빗변을 따라 기울인 ON!
+    var ps = 1 + 0.05 * pulse + 0.5 * flash * flash;
+    ctx.translate(dir * s * c.textX, s * c.textY);
+    ctx.rotate(-dir * Math.PI / 4);
+    ctx.scale(ps, ps);
     ctx.globalAlpha = 1;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'italic bold 25px sans-serif';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.strokeText('ON!', 0, 0);
+    ctx.fillStyle = pd.color;
+    ctx.fillText('ON!', 0, 0);
+    ctx.restore();
   };
 
   // 패시브 서브 컷인: 동료 쪽 가장자리에서 미끄러져 들어오는 작은 띠 (얼굴 원 + 이름 + 패시브 이름), 끝에 흐려진다
   SkillFx.prototype._drawPassive = function (ctx, slot, p) {
     var pd = this.partners[slot];
     var w = this.view.width;
+    if (this._readyK[slot] > 0) this._passiveSlim[slot] = true; // 떠 있는 동안에는 다시 넓어지지 않는다
+    var slim = this._passiveSlim[slot];
+    var pw = slim ? PASSIVE_SLIM_W : PASSIVE_W;
     var left = slot === 0;
     var inP = clamp01(p / 0.12);
     var ease = 1 - (1 - inP) * (1 - inP);
     var alpha = p > 0.75 ? (1 - p) / 0.25 : 1;
-    var slide = (1 - ease) * (PASSIVE_W + PASSIVE_MARGIN);
-    var x = left ? PASSIVE_MARGIN - slide : w - PASSIVE_MARGIN - PASSIVE_W + slide;
-    var y = this.passiveY;
+    var slide = (1 - ease) * (pw + PASSIVE_MARGIN);
+    var x = left ? PASSIVE_MARGIN - slide : w - PASSIVE_MARGIN - pw + slide;
+    // 완충 표시가 떠 있으면 그 아래로 내려간다
+    var y = this.passiveY + (this.cfg.ready.y + this.cfg.ready.size + 8 - this.passiveY) * this._readyK[slot];
 
     ctx.globalAlpha = alpha;
     ctx.fillStyle = 'rgba(11,11,26,0.88)';
-    ctx.fillRect(x, y, PASSIVE_W, PASSIVE_H);
+    ctx.fillRect(x, y, pw, PASSIVE_H);
     ctx.fillStyle = pd.color;
     ctx.shadowColor = pd.color;
     ctx.shadowBlur = 12;
     // 동료 쪽 가장자리 상징색 띠
-    ctx.fillRect(left ? x : x + PASSIVE_W - 4, y, 4, PASSIVE_H);
+    ctx.fillRect(left ? x : x + pw - 4, y, 4, PASSIVE_H);
     ctx.shadowBlur = 0;
     ctx.strokeStyle = pd.color;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(x, y, PASSIVE_W, PASSIVE_H);
+    ctx.strokeRect(x, y, pw, PASSIVE_H);
 
     // 얼굴 원 (컷인 일러스트 얼굴 크롭)
-    var fx = left ? x + 10 + FACE_R : x + PASSIVE_W - 10 - FACE_R;
+    var fx = left ? x + 10 + FACE_R : x + pw - 10 - FACE_R;
     var fy = y + PASSIVE_H / 2;
-    var img = this.sprites ? this.sprites.partner(pd.id) : null;
-    ctx.save();
-    ctx.beginPath();
-    ctx.arc(fx, fy, FACE_R, 0, Math.PI * 2);
-    ctx.clip();
-    ctx.fillStyle = pd.color;
-    ctx.fillRect(fx - FACE_R, fy - FACE_R, FACE_R * 2, FACE_R * 2);
-    if (img) {
-      var c = pd.card;
-      var size = img.naturalWidth * 0.3;
-      ctx.drawImage(img, img.naturalWidth * c.cx - size / 2, img.naturalHeight * c.faceY - size / 2, size, size,
-        fx - FACE_R, fy - FACE_R, FACE_R * 2, FACE_R * 2);
+    if (!slim) {
+      var img = this.sprites ? this.sprites.partner(pd.id) : null;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(fx, fy, FACE_R, 0, Math.PI * 2);
+      ctx.clip();
+      ctx.fillStyle = pd.color;
+      ctx.fillRect(fx - FACE_R, fy - FACE_R, FACE_R * 2, FACE_R * 2);
+      if (img) {
+        var c = pd.card;
+        var size = img.naturalWidth * 0.3;
+        ctx.drawImage(img, img.naturalWidth * c.cx - size / 2, img.naturalHeight * c.faceY - size / 2, size, size,
+          fx - FACE_R, fy - FACE_R, FACE_R * 2, FACE_R * 2);
+      }
+      ctx.restore();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = pd.color;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(fx, fy, FACE_R, 0, Math.PI * 2);
+      ctx.stroke();
     }
-    ctx.restore();
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = pd.color;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(fx, fy, FACE_R, 0, Math.PI * 2);
-    ctx.stroke();
 
     // 이름 (상징색) + 패시브 이름
     var tx = left ? fx + FACE_R + 10 : fx - FACE_R - 10;
+    if (slim) tx = left ? x + 14 : x + pw - 14;
     ctx.textAlign = left ? 'left' : 'right';
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 12px sans-serif';
@@ -338,28 +478,6 @@
     ctx.globalAlpha = 1;
 
     if (full) {
-      // 머리 위 ON! (게이지 완충 = 스킬 사용 가능)
-      var head = pd.backHead;
-      var headX = head ? (facing === 'right' ? 1 - head.x : head.x) : 0.5;
-      var ox = img ? cx - hw / 2 + hw * headX : cx;
-      var oy = (head ? cy - hh / 2 + hh * head.y : cy - hh / 2) - 14 + Math.sin(t * 6) * 3;
-      var ps = 1 + 0.08 * Math.sin(t * 8);
-      ctx.save();
-      ctx.translate(ox, oy);
-      ctx.scale(ps, ps);
-      ctx.rotate(-0.08);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.font = 'italic bold 24px sans-serif';
-      ctx.lineWidth = 5;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.strokeText('ON!', 0, 0);
-      ctx.fillStyle = pd.color;
-      ctx.shadowColor = pd.color;
-      ctx.shadowBlur = 14;
-      ctx.fillText('ON!', 0, 0);
-      ctx.restore();
-
       ctx.fillStyle = '#FFFFFF';
       ctx.shadowColor = pd.color;
       ctx.shadowBlur = 8;

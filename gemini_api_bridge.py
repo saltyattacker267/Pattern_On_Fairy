@@ -154,8 +154,9 @@ JOBS["boss_3_groggy"] = {
 
 def generate(client, prompt, attach_path, aspect="1:1"):
     contents = []
-    if attach_path:
-        contents.append(Image.open(attach_path))
+    # 첨부는 경로 하나 또는 경로 목록
+    for p in ([attach_path] if isinstance(attach_path, str) else attach_path or []):
+        contents.append(Image.open(p))
     contents.append(prompt)
     config = types.GenerateContentConfig(
         response_modalities=["IMAGE"],

@@ -1,12 +1,15 @@
 // 동료 페어리 데이터 (기획서 5장) 및 테스트 편성
-// - backHead: 전투 백뷰 이미지에서 머리 위치 비율 (게이지 완충 ON! 표시 위치). _left(왼쪽을 보는) 이미지 기준,
+// - backHead: 전투 백뷰 이미지에서 머리 위치 비율 (머리 높이 맞춤, PartnerPose). _left(왼쪽을 보는) 이미지 기준,
 //   _right 이미지는 좌우 반전본이므로 x를 1 - x로 쓴다.
 // - backScale: 전투 백뷰 크기 배율 (그림 안의 몸 크기 차이를 맞춘다, 없으면 1)
 // - gaugeCells: 에너지 게이지 칸 수. 게이지 최대치 = 칸 수 x Balance.combo.cellPoints (6칸 120, 8칸 160).
 //   타격 점수는 동료 공통이므로 칸 수가 많을수록 완충이 느리다.
 //   (2026-12-12 사용자 결정: 1타 = n점 x 버프, 예) 카스미 6칸, 비요른 4칸. 수치는 [임시값])
-// - card: 컷인 일러스트(cutin_[id].png)에서 세로 패널로 잘라 쓸 영역. cx는 이미지 가로 비율(크롭 중심),
-//   top·height는 이미지 세로 비율. 가로 폭은 패널 비율에 맞춰 자동 계산. faceY: 얼굴 중심 세로 비율 (패시브 서브 컷인 얼굴 크롭)
+// - card: 컷인 일러스트(cutin_[id].png)을 컷인 띠·메뉴 초상화·패시브 서브 컷인에서 잘라 쓸 위치. cx는 이미지 가로 비율(크롭 중심),
+//   top은 이미지 세로 비율. faceY: 얼굴 중심 세로 비율
+// - face: 컷인 일러스트의 얼굴 위치 (게이지 패널, 완충 표시에서 동료마다 얼굴을 같은 자리·크기로 맞춘다).
+//   x·y: 눈과 턱 사이 가운데 (이미지 가로·세로 비율), size: 눈에서 턱까지 (이미지 가로 비율),
+//   look: 얼굴이 보는 방향 (1 오른쪽, -1 왼쪽). 왼쪽 슬롯은 오른쪽, 오른쪽 슬롯은 왼쪽을 보게 좌우를 뒤집어 그린다
 // - color: 패널 테두리·에너지 게이지 색 (기획서 5장 동료 상징색)
 // - active: 액티브 스킬 (게이지 완충 시 패널 터치/스킬 키로 발동, 쿨타임 없음, label은 컷인 표시)
 //     halve: 적의 현재 체력 x hpPct 피해 (최소 공격력 x minPct), 보스는 공격력 x bossPct 피해 / slashBuff: sec초간 일반 참격마다 공격력 x addPct 추가 피해
@@ -44,8 +47,8 @@
     },
     list: {
       kasumi: {
-        id: 'kasumi', name: '카스미', color: '#B36BFF', fx: 'tear', gaugeCells: 6, card: { cx: 0.56, top: 0.10, height: 0.62, faceY: 0.225 }, backHead: { x: 0.39, y: 0.08 },
-        active: { type: 'halve', hpPct: 0.5, minPct: 4.0, bossPct: 4.0, label: '체력 절반' },
+        id: 'kasumi', name: '카스미', color: '#B36BFF', fx: 'tear', gaugeCells: 6, card: { cx: 0.56, top: 0.10, faceY: 0.225 }, face: { x: 0.625, y: 0.260, size: 0.060, look: 1 }, backHead: { x: 0.39, y: 0.08 },
+        active: { type: 'halve', hpPct: 0.5, minPct: 4.0, bossPct: 4.0, label: '그림자 가르기' }, // 액티브 이름을 바꾸면 skill_text_bake.py를 다시 실행한다 (컷인 글자 그림)
         passive: { type: 'missShield', count: 1, label: '실수 무효' },
         // 현재 체력 절반(hpPct)은 고정 (2026-12-27 사용자 결정)
         growth: [
@@ -55,7 +58,7 @@
       },
       bjorn: {
         id: 'bjorn', name: '비요른', color: '#FF5A3A', backScale: 1.08, edge: 'fire', gaugeCells: 7, // [임시값] 4칸은 버프(5초) 중에 다시 차서 연속 발동 → 8칸 (2026-12-13 실기기 피드백) → 7칸 (2026-12-27 밸런스 점검)
-        card: { cx: 0.548, top: 0.10, height: 0.62, faceY: 0.267 }, backHead: { x: 0.48, y: 0.15 },
+        card: { cx: 0.548, top: 0.10, faceY: 0.267 }, face: { x: 0.555, y: 0.280, size: 0.065, look: 1 }, backHead: { x: 0.48, y: 0.15 },
         active: { type: 'slashBuff', addPct: 1.0, sec: 5.0, label: '참격 강화' },
         passive: { type: 'critAfterSkill', label: '확정 치명타' },
         growth: [
@@ -66,7 +69,7 @@
       // 아래 6명의 gaugeCells는 [임시값] (2026-12-28 사용자 승인): 피해가 1~2타 분량인 스킬은 자주 쓰게 칸을 적게 잡았다
       roxana: {
         id: 'roxana', name: '록사나', color: '#FF7EB6', backScale: 1.18, fx: 'pierce', gaugeCells: 4,
-        card: { cx: 0.50, top: 0.05, height: 0.62, faceY: 0.19 }, backHead: { x: 0.49, y: 0.17 },
+        card: { cx: 0.50, top: 0.05, faceY: 0.19 }, face: { x: 0.508, y: 0.215, size: 0.051, look: 1 }, backHead: { x: 0.49, y: 0.17 },
         active: { type: 'strike', atkPct: 2.0, label: '관통 사격' },
         passive: { type: 'weakCrit', hpBelow: 0.5, critAdd: 0.3, label: '약점 포착' },
         growth: [
@@ -76,7 +79,7 @@
       },
       catalina: {
         id: 'catalina', name: '카탈리나', color: '#6EC8FF', backScale: 1.08, fx: 'gust', edge: 'wind', gaugeCells: 4,
-        card: { cx: 0.52, top: 0.05, height: 0.62, faceY: 0.19 }, backHead: { x: 0.45, y: 0.095 },
+        card: { cx: 0.52, top: 0.05, faceY: 0.19 }, face: { x: 0.535, y: 0.213, size: 0.063, look: 1 }, backHead: { x: 0.45, y: 0.095 },
         // 밧줄 절반 속도 (2026-12-28 사용자 승인: 드로잉 제한 시간이 없어 "판정 시간 2배"를 바꿈)
         active: { type: 'strike', atkPct: 1.0, ropeMult: 2.0, label: '순풍' },
         passive: { type: 'comboKeep', keepPct: 0.5, label: '콤보 유지' },
@@ -88,7 +91,7 @@
       },
       aias: {
         id: 'aias', name: '아이아스', color: '#9AA7B8', backScale: 1.08, fx: 'bash', edge: 'steel', gaugeCells: 4,
-        card: { cx: 0.50, top: 0.04, height: 0.62, faceY: 0.18 }, backHead: { x: 0.44, y: 0.105 },
+        card: { cx: 0.50, top: 0.04, faceY: 0.18 }, face: { x: 0.503, y: 0.203, size: 0.068, look: -1 }, backHead: { x: 0.44, y: 0.105 },
         active: { type: 'strike', atkPct: 1.0, stunSec: 1.5, defPct: 0.4, defSec: 8.0, label: '방패 강타' },
         passive: { type: 'survive', count: 1, healPct: 5.0, invulnSec: 2.0, label: '불굴' },
         growth: [
@@ -101,7 +104,7 @@
       },
       eirin: {
         id: 'eirin', name: '에이린', color: '#5ED17A', backScale: 1.2, edge: 'leaf', gaugeCells: 6,
-        card: { cx: 0.50, top: 0.05, height: 0.62, faceY: 0.18 }, backHead: { x: 0.51, y: 0.165 },
+        card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.498, y: 0.195, size: 0.062, look: -1 }, backHead: { x: 0.51, y: 0.165 },
         active: { type: 'heal', healPct: 4.0, label: '생명의 숨결' },
         passive: { type: 'attackShield', count: 1, label: '숲의 가호' },
         growth: [
@@ -110,7 +113,7 @@
       },
       aleksei: {
         id: 'aleksei', name: '알렉세이', color: '#9EE6FF', backScale: 1.12, edge: 'ice', gaugeCells: 5,
-        card: { cx: 0.49, top: 0.03, height: 0.62, faceY: 0.175 }, backHead: { x: 0.52, y: 0.1 },
+        card: { cx: 0.49, top: 0.03, faceY: 0.175 }, face: { x: 0.498, y: 0.194, size: 0.063, look: -1 }, backHead: { x: 0.52, y: 0.1 },
         // 보스는 절반 시간만 정지 (2026-12-28 사용자 승인, 이전 보스 면역)
         active: { type: 'freeze', freezeSec: 4.0, bossMult: 0.5, label: '완전 결빙' },
         passive: { type: 'ropeAdd', addSec: 0.3, label: '냉기' },
@@ -121,7 +124,7 @@
       },
       daon: {
         id: 'daon', name: '다온', color: '#F0B8FF', backScale: 1.06, edge: 'prism', gaugeCells: 4,
-        card: { cx: 0.50, top: 0.05, height: 0.62, faceY: 0.18 }, backHead: { x: 0.51, y: 0.155 },
+        card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.499, y: 0.208, size: 0.060, look: -1 }, backHead: { x: 0.51, y: 0.155 },
         // 줄 동료가 없거나 이미 가득 차 있어도 발동은 막지 않는다 (2026-12-28 사용자 결정: 유저가 판단)
         active: { type: 'energyGive', givePct: 0.4, label: '공명' },
         passive: { type: 'startEnergy', startPct: 0.3, label: '시작 충전' },
@@ -133,7 +136,7 @@
       // 2차 3명 (2026-12-28 사용자 승인). gaugeCells는 [임시값]
       ada: {
         id: 'ada', name: '에이다', color: '#FFC83D', backScale: 1.03, edge: 'gear', gaugeCells: 7,
-        card: { cx: 0.50, top: 0.06, height: 0.62, faceY: 0.21 }, backHead: { x: 0.49, y: 0.10 },
+        card: { cx: 0.50, top: 0.06, faceY: 0.21 }, face: { x: 0.503, y: 0.246, size: 0.072, look: -1 }, backHead: { x: 0.49, y: 0.10 },
         // 스테이지 제한 시간이 없어 "타이머 +5초"를 바꿨다
         active: { type: 'rewind', sec: 5.0, slowMult: 2.0, label: '시간 되감기' },
         passive: { type: 'lateStart', lateSec: 2.0, label: '시간 벌기' },
@@ -144,7 +147,7 @@
       },
       scheherazade: {
         id: 'scheherazade', name: '셰헤라자드', color: '#2EC4A0', backScale: 1.14, fx: 'pages', edge: 'page', gaugeCells: 5,
-        card: { cx: 0.50, top: 0.05, height: 0.62, faceY: 0.18 }, backHead: { x: 0.5, y: 0.14 },
+        card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.492, y: 0.214, size: 0.072, look: -1 }, backHead: { x: 0.5, y: 0.14 },
         // 피버가 없는 일반 전투에서는 자기 게이지를 채운다
         active: { type: 'strike', atkPct: 1.0, chargePct: 0.25, label: '천일야화' },
         passive: { type: 'story', feverSec: 1.0, killPct: 0.1, label: '이어지는 이야기' },
@@ -157,7 +160,7 @@
       },
       camilla: {
         id: 'camilla', name: '카밀라', color: '#C2364F', backScale: 1.0, fx: 'bats', edge: 'blood', gaugeCells: 6,
-        card: { cx: 0.50, top: 0.03, height: 0.62, faceY: 0.17 }, backHead: { x: 0.49, y: 0.045 },
+        card: { cx: 0.50, top: 0.03, faceY: 0.17 }, face: { x: 0.493, y: 0.206, size: 0.067, look: -1 }, backHead: { x: 0.49, y: 0.045 },
         active: { type: 'strike', atkPct: 1.0, healPct: 1.0, label: '흡혈' },
         passive: { type: 'regen', everySec: 5.0, healPct: 1.0, label: '재생' }, // 회복 비율은 그대로, 돌파는 주기만 줄인다 (기획서 2.4)
         growth: [

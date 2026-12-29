@@ -37,7 +37,8 @@
       partnerBackX: [78, 465], // [조정 중] 동료 백뷰 중심 x (1번 왼쪽 끝, 2번 오른쪽 끝, 화면 가장자리에서 일부 잘림. 2번은 몬스터를 보는 방향이 자연스럽게 439→465)
       // 슬롯별 백뷰 고개 방향: 화면 안쪽을 바라보게 왼쪽 슬롯은 오른쪽을 보는 _right, 오른쪽 슬롯은 _left (2026-12-13 사용자 결정)
       partnerBackFacing: ['right', 'left'],
-      partyPanelW: 80        // [조정 중] 동료 패널 가로 폭 (2026-12-12 사용자 피드백: 110은 터치 패드가 비좁게 느껴져 축소)
+      partyPanelW: 80,       // [조정 중] 동료 패널 가로 폭 (2026-12-12 사용자 피드백: 110은 터치 패드가 비좁게 느껴져 축소)
+      partyFace: { size: 22.5, y: 0.25 } // [조정 중] 패널 안 얼굴: 눈에서 턱까지 px (이전 평균 크기 유지), 얼굴 높이 (패널 비율). 가로는 가운데 (2026-12-29 사용자 요청)
     },
 
     // 아웃게임·전투 공통 UI
@@ -66,6 +67,7 @@
       critChance: 0,         // 기본 치명타 확률 (장비 부옵션 보너스는 전투 시작 때 더함, config/equipment.js)
       critMultiplier: 2.0,   // 치명타 시 기본 공격력 배율 (기획서 4.1, 추가 피해 버프는 배율 밖에서 더함)
       missRopeBurnSec: 0.5,  // [임시값] 오입력 시 밧줄 공격 타이머 감소 (2026-12-12 하트 1.0 차감에서 변경, 기획서 4.1 미갱신)
+      patternGraceSec: 0.25, // [임시값] 그을 궤적이 바뀌거나 입력 잠금이 풀린 직후, 틀린 입력을 Miss로 치지 않는 시간 (2026-12-29 사용자 승인)
       staggerAddSec: 1.0,    // [조정 중] 피격 후 체력이 남으면 공격 타이머 잔여 시간 가산 (기획서 4.3은 0.5, 2026-12-10 플레이 피드백으로 1.0 시험)
       holdRepeatSec: 1.5,    // 홀딩 연타 주기 (기획서 4.1)
       // 요정 섬광 돌진 + 끝 노드 타격 폭발. 종료 후 모핑/이동/페이즈 전환/처치 반응
@@ -100,8 +102,35 @@
     skill: {
       cutinSec: 0.5,          // [조정 중] 액티브 컷인 시간 (전투 정지). 기획서 0.35초 x 약 1.5배 (2026-12-12 사용자 승인)
       dimAlpha: 0.4,          // 액티브 컷인 중 화면 어둡게
+      // 액티브 컷인 모양 (2026-12-29 사용자 요청: 스킬 이름을 크고 화려하게, 일러스트는 흐리게 배경으로) [임시값]
+      cutin: {
+        bandH: 230,           // 띠 높이 (px)
+        artAlpha: 0.5,        // 일러스트 진하기
+        faceSize: 0.24,       // 얼굴 크기 (눈에서 턱까지 / 띠 높이)
+        faceX: 0.3,           // 얼굴 위치 (화면 폭 비율, 동료 쪽 끝 기준)
+        faceY: 0.32,          // 얼굴 위치 (띠 높이 비율)
+        artDrift: 24,         // 컷인 동안 일러스트가 안쪽으로 흐르는 거리 (px)
+        textW: 530,           // 스킬 이름 그림 폭 (px)
+        textY: 0.64,          // 스킬 이름 가운데 높이 (띠 높이 비율)
+        textInSec: 0.13,      // 스킬 이름이 크게 나타나 내려꽂히는 시간
+        textFrom: 1.9         // 나타날 때 크기 (배)
+      },
       missImmuneSec: 0.3,     // 스킬 효과 적용 후 오입력 페널티 무시 시간
-      passiveBannerSec: 1.4   // [임시값] 패시브 발동 서브 컷인 표시 시간 (상단 몬스터 필드 구석, 전투 정지·화면 가림 없음)
+      passiveBannerSec: 1.4,  // [임시값] 패시브 발동 서브 컷인 표시 시간 (상단 몬스터 필드 구석, 전투 정지·화면 가림 없음)
+      // 게이지 완충 표시: 상단 좌우 구석의 삼각형 얼굴 + ON! (2026-12-29 사용자 요청) [임시값]
+      ready: {
+        y: 104,               // 삼각형 위쪽 (밧줄 아래)
+        size: 92,             // 삼각형 직각변 길이 (px)
+        faceSize: 0.225,      // 얼굴 크기 (눈에서 턱까지 / 직각변). 동료마다 같은 크기로 맞춘다
+        faceX: 0.3,           // 얼굴 가운데 위치 (직각변 비율, 구석 기준)
+        faceY: 0.33,
+        textX: 0.33,          // ON! 가운데 위치 (직각변 비율). 필드 구석 몬스터를 가리지 않게 가장자리 쪽에 둔다
+        textY: 0.77,
+        inSec: 0.2,           // 구석에서 밀려 들어오는 시간
+        outSec: 0.15,         // 스킬을 쓴 뒤 빠지는 시간
+        flashSec: 0.45,       // 들어오며 번쩍이는 시간
+        restAlpha: 0.9        // 그 뒤 남아 있을 때 진하기
+      }
     },
 
     // 동료 스킬 화면 테두리 연출 (2026-12-28 사용자 요청, js/render/EdgeFx.js). [조정 중]
@@ -187,6 +216,7 @@
         hopHeight: 0.18,     // 제자리 점프 높이 (칸 크기 비율)
         shakeSec: 0.225,     // 피격 흔들림 시간
         shakePx: 5,          // 피격 흔들림 폭
+        critShakeMult: 1.8,  // [임시값] 치명타·스킬에 맞았을 때 흔들림 배수
         dissolveSec: 0.525,  // 처치 시 공허 입자 흩어짐 시간 (spawnDelaySec 안에서 재생)
         // 강습 기믹 예습 대형 변환: 일반 대형 변화보다 빠르게 이동 + 잔상 (2026-12-12 사용자 요청)
         gimmickSpeed: 4.0,      // 이동 속도 배율 (4배속, 2배속은 부족 피드백)
@@ -276,10 +306,24 @@
         ghost: {
           speed: 70,         // 튕겨 다니는 속도 (px/초)
           speedXRatio: 1.25, // 가로가 세로보다 빠른 정도 (늘 같은 대각선만 오가지 않게)
-          alpha: 0.7,
-          blurPx: 64,        // 흐림 정도: 이 크기로 줄였다 키운다 (작을수록 흐리다)
-          desaturate: 0.55,  // 채도를 낮추는 정도 0~1
+          alpha: 0.82,       // 2026-12-29 사용자 지시로 0.7에서 올림 (너무 흐려 보임)
+          blurPx: 128,       // 흐림 정도: 이 크기로 줄였다 키운다 (작을수록 흐리다). 2026-12-29에 64에서 올림
+          desaturate: 0.1,   // 채도를 낮추는 정도 0~1. 2026-12-29에 0.55에서 내림
           fadeSec: 0.2       // 발톱 방어 때 숨기고 다시 나타나는 시간
+        },
+        // 보스 반응 (2026-12-29 사용자 승인): 구조물을 치면 충격이 보스에게 튀어 움찔하고, 공격할 때는 플레이어에게 달려든다 (시간은 attackFx) [임시값]
+        react: {
+          linkSec: 0.09,     // 충격 빛줄기가 구조물에서 보스까지 가는 시간
+          linkFadeSec: 0.12, // 닿은 뒤 빛줄기가 사라지는 시간
+          flinchSec: 0.32,   // 움찔했다가 돌아오는 시간
+          flinchPush: 0.2,   // 밀려나는 거리 (칸 크기 비율, 치명타는 critMult배)
+          critMult: 1.5,
+          flashSec: 0.2,     // 공격한 요정의 색으로 번쩍이는 시간
+          flashAlpha: 0.8,
+          windupSec: 0.8,    // 밧줄이 이만큼 남으면 멈춰 서서 붉게 빛난다 (커지지는 않는다, 2026-12-29 사용자 결정)
+          windupGlow: 0.6,   // 이때 뒤쪽 붉은 빛 세기
+          lungeScale: 0.7,   // 달려들 때 커지는 정도
+          lungeReach: 0.85   // 주인공까지 거리 중 달려드는 비율
         },
         struct: {
           buildZoom: 1.8,    // 조립될 때 매듭이 이 배율에서 줄어들며 자리 잡는다
@@ -352,7 +396,7 @@
 
     input: {
       ghostTouchGuardMs: 80, // 릴리즈 직후 재터치(고스트 터치) 무시 시간
-      keyMissLockMs: 300,    // [임시값] 키보드 오입력 직후 입력 무시 시간 (남은 키 연타로 인한 연속 Miss 방지)
+      keyMissGraceMs: 300,   // [임시값] 키보드 오입력 직후 다시 Miss로 치지 않는 시간. 시작할 수 있는 키는 바로 받는다 (2026-12-29 사용자 결정)
       // 키보드 물리 키 -> 노드 번호 (노드 번호가 숫자패드 배치와 같으므로 숫자패드 숫자 = 노드 번호)
       keyMap: {
         Numpad7: 7, Numpad8: 8, Numpad9: 9,
@@ -370,8 +414,9 @@
       keyLabelStorageKey: 'pof.keyLabelMode', // 마지막에 쓴 키 표시 방식 저장 키 (localStorage)
       // 동료 스킬 (기획서 4.4): 터치는 좌우 동료 패널 누르기 (main.js), 키보드는 스킬 키 -> 동료 슬롯 (0: 1번, 1: 2번)
       // NumLock은 OS·브라우저에 따라 동작하지 않을 수 있어 숫자패드 / 병행, 텐키리스용 숫자열 1/2
-      // 한 손 노드 + 다른 손 스킬 (2026-12-12 사용자 요청): 숫자패드 노드 + 숫자열 1/2, QWE/ASD/ZXC 노드 + 화살표 좌/우
-      skillKeyMap: { NumLock: 0, NumpadDivide: 0, NumpadMultiply: 1, Digit1: 0, Digit2: 1, ArrowLeft: 0, ArrowRight: 1 }
+      // 한 손: 가장 가까운 키 (숫자패드 노드 + / *, QWE/ASD/ZXC 노드 + 숫자열 1/2). 두 손: 멀리 떨어진 반대쪽 키
+      // 화살표 좌/우는 키가 너무 많아 제거했다 (2026-12-29 사용자 결정)
+      skillKeyMap: { NumLock: 0, NumpadDivide: 0, NumpadMultiply: 1, Digit1: 0, Digit2: 1 }
     },
 
     // 스프라이트 경로 (파일이 없으면 임시 벡터 그림으로 대체되며, 파일을 넣으면 코드 수정 없이 교체된다)
@@ -382,6 +427,7 @@
       hero: 'assets/characters/fairy/fairy_battle_back.png', // 주인공 전투 백뷰 (기획서 1.3)
       heroCutin: 'assets/characters/fairy/fairy_base.png',   // 주인공 기본 일러스트 (피버 컷인 얼굴 크롭)
       partnerCutinPrefix: 'assets/characters/partners/cutin_', // + 동료 아이디 + .png (초상화·컷인은 얼굴 영역 크롭)
+      skillTextPrefix: 'assets/ui/skill_',                     // + 동료 아이디 + .png (컷인의 스킬 이름, skill_text_bake.py)
       partnerBackPrefix: 'assets/characters/partners/battle_back_', // + 동료 아이디 + _left/_right + .png (중단 필드 동료 백뷰, 이미지가 바라보는 방향)
       ext: '.png',
       // 노드·기믹 효과 그림. box: 이미지에서 쓸 부분 [x, y, 폭, 높이], bake: 미리 줄여 둘 폭 (px)
@@ -395,11 +441,17 @@
         turn:       { path: 'assets/bosses/fx_gimmick_turn.png', box: [0, 0, 1024, 1024], bake: 420 },
         mist:       { path: 'assets/bosses/fx_void_mist.png', box: [28, 76, 1325, 602], bake: 900 },
         guardBlock: { path: 'assets/bosses/fx_guard_block.png', box: [0, 0, 1024, 1024], bake: 512 },
+        // 보스 투사체 (프롬프트 docs/art_prompts/batch_boss_shot.md). 그림이 없는 보스는 몸으로 달려든다
+        bossShot1:  { path: 'assets/bosses/boss_1_shot.png', box: [0, 0, 1024, 1024], bake: 512 },
+        bossShot2:  { path: 'assets/bosses/boss_2_shot.png', box: [0, 0, 1024, 1024], bake: 512 },
+        bossShot3:  { path: 'assets/bosses/boss_3_shot.png', box: [0, 0, 1024, 1024], bake: 512 },
+        bossShot4:  { path: 'assets/bosses/boss_4_shot.png', box: [0, 0, 1024, 1024], bake: 512 },
+        bossShot5:  { path: 'assets/bosses/boss_5_shot.png', box: [0, 0, 1024, 1024], bake: 512 },
         portal:     { path: 'assets/bosses/fx_void_portal.png', box: [80, 80, 864, 864], bake: 640 },
         // 동료 스킬 (js/render/StrikeFx.js, 프롬프트 docs/art_prompts/batch_skill_fx.md)
         ward:       { path: 'assets/effects/skill_eirin_ward.png', box: [0, 0, 1024, 1024], bake: 440 },
         shield:     { path: 'assets/effects/skill_aias_shield.png', box: [12, 12, 1000, 1000], bake: 480 },
-        ice:        { path: 'assets/effects/skill_aleksei_ice.png', box: [42, 148, 944, 736], bake: 420 },
+        iceShards:  { path: 'assets/effects/skill_aleksei_shards.png', box: [0, 0, 480, 480], bake: 480 }, // 결정 4종을 가로로 늘어놓은 그림
         arrow:      { path: 'assets/effects/skill_roxana_arrow.png', box: [41, 361, 949, 301], bake: 480 },
         clock:      { path: 'assets/effects/skill_ada_clock.png', box: [19, 18, 988, 988], bake: 480 },
         book:       { path: 'assets/effects/skill_scheherazade_book.png', box: [86, 76, 854, 913], bake: 420 },
@@ -407,14 +459,76 @@
       }
     },
 
+    // 적 공격 연출: 달려들기와 피격 반응 (js/render/AttackFx.js, 2026-12-29 사용자 요청) [임시값]
+    attackFx: {
+      outSec: 0.14,          // 달려들어 닿기까지
+      backSec: 0.3,          // 제자리로 돌아가는 시간 (기믹은 흩어지는 시간)
+      shakeSec: 0.32,        // 맞았을 때 화면 흔들림 시간
+      shakePx: 11,           // 흔들림 폭
+      edgeSec: 0.55,         // 붉은 테두리가 사라지는 시간
+      edgeAlpha: 0.95,
+      shotSec: 0.34,         // 보스 투사체가 날아오는 시간
+      shotChargeSize: 0.45,  // 던지기 전 보스 앞에 모이는 크기 (칸 크기 비율)
+      shotSize: 2.6,         // 닿을 때 크기 (칸 크기 비율)
+      shotFrontAt: 0.5,      // 이만큼 날아온 뒤부터 구조물보다 앞에 보인다 (그 전에는 뒤)
+      // 스테이지별 투사체: style 꼬리 종류 (ShotFx), spin 도는 속도 (라디안/초), rgb 모일 때와 터질 때 빛 색
+      // from: 보스 그림에서 발사되는 위치 (0~1. 골렘 가슴 균열 / 와이번 입 / 거미 입 / 키메라 뱀의 입 / 오버로드 든 손)
+      shots: {
+        1: { style: 'rock', spin: 5, rgb: '170,120,255', from: { x: 0.45, y: 0.29 } },
+        2: { style: 'bolt', spin: 3, rgb: '255,205,80', from: { x: 0.5, y: 0.21 } },
+        3: { style: 'web', spin: 1.6, rgb: '170,230,70', from: { x: 0.5, y: 0.71 } },
+        4: { style: 'fire', spin: 7, rgb: '255,130,40', from: { x: 0.545, y: 0.13 } },
+        5: { style: 'void', spin: -4, rgb: '150,90,255', from: { x: 0.725, y: 0.23 } }
+      },
+      gimmickScale: 0.8,     // 발톱·균열·쌍두가 달려들며 커지는 정도
+      swarmDrop: 0.38,       // 무리가 달려드는 거리 (칸 크기 비율, 대형이 흐트러지지 않게 작게)
+      swarmScale: 0.14
+    },
+
+    // 몬스터 숨쉬기 (FieldRenderer._drawSwarm, 2026-12-29 사용자 요청) [임시값]
+    breath: {
+      amp: 0.02,             // 커지고 작아지는 정도 (크기 비율 ±)
+      sec: 3.0               // 한 번 숨 쉬는 시간 (무리 전체가 같은 박자)
+    },
+
+    // 돌진 가루 (js/render/DashDust.js, 2026-12-29 사용자 요청) [임시값]
+    dashDust: {
+      max: 280,              // 동시에 보이는 가루 수
+      spacing: 4.5,          // 지나간 거리 몇 px마다 하나씩 뿌리는지
+      width: 16,             // 궤적 가운데에서 벗어나는 폭
+      spread: 46,            // 옆으로 퍼지는 속도 (px/초)
+      drift: 70,             // 날아간 방향으로 딸려 가는 속도
+      drag: 3,               // 느려지는 정도
+      fall: 38,              // 가라앉는 정도
+      lifeMin: 0.4, lifeMax: 1.0, // 남아 있는 시간 (초)
+      sizeMin: 1.6, sizeMax: 5,   // 가루 반지름
+      starRatio: 0.22,       // 별 모양 비율
+      grainAlpha: 0.9,
+      glowSize: 3.4,         // 빛의 크기 (가루 반지름의 배수)
+      glowAlpha: 0.75,
+      burst: 20,             // 노드에 닿을 때 튀는 가루 수
+      burstSpeed: 190,
+      lineWidth: 4,          // 가운데 빛줄기 굵기 (이전 10)
+      headGlow: 0.55,        // 날아가는 캐릭터를 감싸는 빛 세기
+      headRadius: 78
+    },
+
+    // 알렉세이 결빙 연출 (js/render/IceFx.js, 2026-12-29 사용자 결정)
+    iceFx: {
+      inSec: 0.22,           // 얼음색으로 바뀌는 시간
+      growSec: 0.14,         // 결정 하나가 돋는 시간
+      stepSec: 0.04,         // 무리에서 다음 몬스터가 어는 간격
+      outSec: 0.55,          // 깨져 흩어지는 시간
+      flashGlow: 1.2,        // 어는 순간 발광 세기
+      holdGlow: 0.75,        // 얼어 있는 동안 뒤쪽 발광 세기
+      breakGlow: 1.1,        // 깨지는 순간 발광 세기
+      bossTintAlpha: 0.75    // [임시값] 얼어붙은 보스 그림의 투명도 (평소의 흐린 보스보다 진하게, 구조물보다는 뒤)
+    },
+
     // 타격감 연출 (2026-12-28 사용자 승인, 기획서 3.4) [임시값]. 화면 연출만 바꾸고 전투 시간·판정은 그대로다
     hitFx: {
       stopSec: 0.05,         // 히트스톱: 노드에 닿은 순간 돌진 연출이 멈추는 시간
       critStopSec: 0.09,     // 치명타 히트스톱 (strikeSec에서 돌진 시간을 뺀 값보다 작아야 한다)
-      shakeSec: 0.12,        // 화면 흔들림 시간
-      shakePx: 4,            // 화면 흔들림 폭
-      critShakeSec: 0.2,
-      critShakePx: 7,
       numberMax: 8,          // 동시에 보이는 피해 숫자 수
       numberSec: 0.8,        // 피해 숫자 표시 시간
       numberRisePx: 38,      // 피해 숫자가 떠오르는 높이

@@ -100,7 +100,13 @@
   skillFx.field = fieldRenderer;
   // 동료별 스킬 발동 연출과 화면 테두리 효과 (2026-12-28)
   var strikeFx = new POF.StrikeFx(V, combat, bus, party, mirrorGrid, sprites);
-  fieldRenderer.strikeFx = strikeFx; // 얼음은 몬스터 바로 위에 그려야 해서 FieldRenderer가 부른다
+  var attackFx = new POF.AttackFx(B.attackFx);
+  fieldRenderer.attackFx = attackFx;
+  attackFx.onLand = function () { sound.play('hurt'); };
+  fieldRenderer.shotFx = new POF.ShotFx(B.attackFx);
+  fieldRenderer.breathCfg = B.breath;
+  fieldRenderer.dust = new POF.DashDust(B.dashDust);
+  fieldRenderer.iceFx = new POF.IceFx(B.iceFx, combat, bus, sprites); // 얼음은 몬스터 앞뒤에 그려야 해서 FieldRenderer가 부른다
   var edgeFx = new POF.EdgeFx(V, combat, bus, party, B.edgeFx);
   // 열정 게이지·피버 연출 (기획서 4.5)
   var feverFx = new POF.FeverFx(V, combat, bus, sprites, party, B.fever, mirrorGrid);
@@ -109,6 +115,11 @@
   var testParty = ['', '']; // 디버그 패널에서 고른 시험 편성 ('': 저장된 편성 사용)
   function applyParty() {
     for (var s = 0; s < party.length; s++) {
+      if (inTutorial) { // 편성과 돌파에 상관없이 정해진 동료
+        party[s] = POF.Partners.list[POF.Tutorial.party[s]];
+        combat.setPartner(s, party[s]);
+        continue;
+      }
       var id = save.data.party[s];
       var def = id && save.isOwned(id) ? POF.Partners.list[id] || null : null;
       if (testParty[s]) { // 디버그 편성 (보유하지 않아도 시험, 저장 안 함)
@@ -168,13 +179,14 @@
   var currentStage = 0;
   var endless = false;     // 무한 전투 중 (한 번 더·포기 처리용)
   var paused = false;      // 일시정지 창이 열려 있음
+  var inTutorial = false;  // 튜토리얼 전투 중 (안내와 실전 모두)
   var loadWait = 0;        // 이미지를 기다릴 수 있는 남은 시간 (초)
   var countdown = 0;       // 시작·재개 카운트다운 남은 초 (0이면 없음)
   var shownCount = 0;      // 화면에 표시 중인 카운트 숫자 (바뀔 때만 DOM 갱신)
   var keyboard = null;
 
   function battleRunning() {
-    return screen === 'battle' && !paused && countdown <= 0;
+    return screen === 'battle' && !paused && countdown <= 0 && !guide.frozen;
   }
 
   var loop = new POF.GameLoop(
@@ -200,18 +212,30 @@
         }
         return;
       }
+      if (guide.active) {
+        guide.update(scaledDt);
+        if (guide.frozen) return;
+      }
       combat.update(scaledDt);
       sound.watchRope(combat, B.combat.ropeWarnSec);
       // 판정 기준 궤적이 바뀌었으면 입력 중이던 궤적을 비운다 (참조 비교, 할당 없음)
-      var cur = combat.currentPattern();
+      var cur = combat.strokePattern();
       if (cur !== lastPattern) {
         lastPattern = cur;
         onPatternChanged();
       }
     },
     function render(realDt) {
+      if (!battleRunning()) sound.stopRope(); // 일시정지, 카운트다운, 안내, 결과 화면
       if (screen !== 'battle' && screen !== 'result') return; // 메뉴 화면에서는 캔버스를 그리지 않는다
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+      // 맞았을 때 화면 흔들림: 흔들리는 만큼 살짝 키워 가장자리가 비치지 않게 한다. 입력 그리드는 흔들지 않는다
+      var hurtAmp = attackFx.shakeAmp();
+      if (hurtAmp > 0) {
+        var hurtZoom = 1 + 2 * hurtAmp / V.width;
+        ctx.translate(attackFx.shakeX() - hurtAmp, attackFx.shakeY() - hurtAmp * V.height / V.width);
+        ctx.scale(hurtZoom, hurtZoom);
+      }
       background.frozen = !battleRunning();
       fieldRenderer.render(ctx, realDt);
       fieldRenderer.renderHero(ctx, realDt);
@@ -219,21 +243,24 @@
       strikeFx.render(ctx, realDt);
       fieldRenderer.renderFront(ctx, realDt);
       feverFx.renderField(ctx, realDt);
+      if (hurtAmp > 0) ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       edgeFx.render(ctx, realDt);
       gridRenderer.render(ctx);
       partyHud.render(ctx, realDt);
       skillFx.renderOverlay(ctx, realDt);
       feverFx.renderOverlay(ctx);
+      attackFx.renderEdge(ctx, V.width, V.height);
     },
     B.time.maxDeltaSec
   );
 
   // 노드 1개를 궤적에 반영하고 즉시 판정한다 (터치/키보드 공용). 궤적 변화가 없으면 STROKE_PROGRESS.
-  function feedNode(node) {
+  // noMiss: true면 틀린 입력을 Miss 없이 버린다 (키보드 오입력 직후)
+  function feedNode(node, noMiss) {
     path.allowClose = combat.allowsClose(); // 닫힌 궤적은 보스 전용 (기획서 4.1)
     if (!path.tryAdd(node)) return POF.StageCombat.STROKE_PROGRESS;
     var count = path.length;
-    var result = combat.judgeStroke(path.nodes, count);
+    var result = combat.judgeStroke(path.nodes, count, noMiss);
     if (result === POF.StageCombat.STROKE_PROGRESS || result === POF.StageCombat.STROKE_HIT) sound.node();
     if (result === POF.StageCombat.STROKE_PROGRESS) return result;
     strokeLocked = true;
@@ -281,7 +308,7 @@
   var input = new POF.PointerInput(canvas, {
     // 패널 누르기: 다른 손가락으로 그리거나 누르고 있는 중에도 받는다. 게이지가 덜 찼으면 아무 일도 없다 (Miss 아님)
     onTap: function (x, y) {
-      if (!battleRunning() || combat.isFever()) return false;
+      if (!battleRunning() || combat.isFever() || !guide.allows('skill')) return false;
       var slot = skillSlotAt(x, y);
       if (slot < 0) return false;
       // 키보드로 입력하던 궤적은 비운다 (터치 드로잉 중이면 궤적 유지)
@@ -289,7 +316,7 @@
       return true;
     },
     onDown: function (x, y) {
-      if (y < botTop) return false; // 컨트롤 존에서만 드로잉 시작
+      if (y < botTop || !guide.allows('stroke')) return false; // 컨트롤 존에서만 드로잉 시작
       // 피버 중: 컨트롤 존 탭은 난타 1회 (드래그를 시작하지 않으므로 여러 손가락 연타 가능)
       if (combat.isFever()) {
         combat.feverTap();
@@ -326,21 +353,27 @@
   }, B.input.ghostTouchGuardMs);
 
   // 키보드 조작: 키를 순서대로 눌러 노드를 잇는다. 완성 전에 키를 떼도 Miss가 아니며 궤적을 유지한다.
-  var keyLockUntil = 0;
+  // 오입력 직후(keyMissGraceMs)에는 다시 Miss로 치지 않고, 시작할 수 있는 키는 바로 받는다 (2026-12-29 사용자 결정).
+  var keyGraceUntil = 0;
+  var keyStroke = {
+    length: function () { return path.length; },
+    feed: feedNode,
+    clear: endDrag
+  };
 
   keyboard = new POF.KeyboardInput(window, {
     onNodeDown: function (node, timeStamp, code) {
       updateKeyLabelMode(code);
+      if (!guide.allows('stroke')) return;
       // 피버 중: 노드 키 아무거나 = 탭 1회
       if (combat.isFever()) {
         combat.feverTap();
         return;
       }
       if (drag.active) return; // 터치/마우스 드로잉 중에는 무시
-      if (timeStamp < keyLockUntil) return;
       if (strokeLocked) endDrag(); // 직전 판정이 끝난 상태면 홀딩을 취소하고 새 궤적 시작
-      if (feedNode(node) === POF.StageCombat.STROKE_MISS) {
-        keyLockUntil = timeStamp + B.input.keyMissLockMs;
+      if (POF.KeyboardInput.feedStroke(keyStroke, node, timeStamp < keyGraceUntil) === POF.StageCombat.STROKE_MISS) {
+        keyGraceUntil = timeStamp + B.input.keyMissGraceMs;
       }
     },
     onNodeUp: function (node) {
@@ -352,7 +385,7 @@
       if (!drag.active) endDrag();
     },
     onSkill: function (slot) {
-      if (slot >= party.length || !party[slot]) return;
+      if (slot >= party.length || !party[slot] || !guide.allows('skill')) return;
       // 키보드로 입력하던 궤적은 비운다 (터치 드로잉 중이면 궤적 유지)
       if (combat.useSkill(slot) && !drag.active) endDrag();
     }
@@ -398,12 +431,14 @@
       return;
     }
     endless = false;
+    inTutorial = false;
     enterBattle(stageIndex);
   }
 
   // 무한 전투 시작 (편성 화면 출전 / 결과 화면 한 번 더). 피로도를 쓰지 않는다 (기획서 6.6)
   function startEndless() {
     endless = true;
+    inTutorial = false;
     enterBattle(0);
   }
 
@@ -447,8 +482,81 @@
     ui.setPauseVisible(false);
   }
 
+  // 튜토리얼 전투 (2026-12-29 사용자 시나리오): 피로도·보상·기록·퀘스트에 반영하지 않는다
+  // fromWave가 있으면 안내 없이 실전부터 (쓰러졌을 때)
+  var TUTORIAL_STATS = { maxHp: 0, attack: 0, crit: 0, energyEff: 0 }; // 다시 해도 같은 피해로 배우도록 장비를 뺀다
+
+  function startTutorial(fromWave) {
+    endDrag();
+    guide.stop();
+    inTutorial = true;
+    endless = false;
+    battleKills = 0;
+    applyParty();
+    combat.setEquipStats(TUTORIAL_STATS);
+    paused = false;
+    countdown = 0;
+    shownCount = 0;
+    lastPattern = null;
+    combat.setMode(B.modes.stage);
+    combat.startTutorial(POF.Tutorial, fromWave || 0);
+    fieldRenderer.standby = true;
+    ui.show('battle');
+    if (fromWave) {
+      keyboard.enabled = false;
+      startCountdown();
+      return;
+    }
+    combat.ropeHold = true;
+    ui.setPauseVisible(false);
+    keyboard.enabled = true;
+    guide.start();
+  }
+
+  // 튜토리얼을 마치거나 그만두고 로비로
+  function leaveTutorial() {
+    save.markTutorialDone();
+    battleKills = 0;
+    ui.show('lobby');
+  }
+
+  // 안내에서 밝게 남길 자리 (논리 좌표)
+  function guideRects(target) {
+    if (target === 'monsterHp') return [{ x: 60, y: V.infoNameY - 14, w: V.width - 120, h: V.hpBarY + V.hpBarH - V.infoNameY + 22 }];
+    if (target === 'rope') return [{ x: 14, y: V.ropeY - 14, w: V.width - 28, h: 28 }];
+    if (target === 'playerHp') return [{ x: 14, y: V.playerHpY - 12, w: V.width - 28, h: V.playerHpH + 24 }];
+    if (target === 'pause') {
+      ui.setPauseVisible(true); // 안내 중에는 숨겨 두므로 가리키는 동안만 보인다 (누르는 것은 안내 화면이 받는다)
+      return [{ x: 3, y: 1, w: 40, h: 38 }];
+    }
+    if (target === 'gauge') return [panelRect(POF.Tutorial.skillSlot)];
+    if (target === 'party') return [panelRect(0), panelRect(1)];
+    var r = [patternRect()];
+    if (target === 'draw') r.push({ x: panelTouchW + 6, y: botTop + 6, w: V.width - 2 * panelTouchW - 12, h: V.height - botTop - 12 });
+    return r;
+  }
+
+  function panelRect(slot) {
+    var y = botTop + panelPad - 6;
+    return { x: slot === 0 ? 4 : V.width - panelTouchW - 4, y: y, w: panelTouchW, h: V.height - y - 6 };
+  }
+
+  // 몬스터 무리가 서 있는 자리 (FieldRenderer가 맞춰 둔 미러 그리드에서 읽는다)
+  function patternRect() {
+    var p = combat.currentPattern();
+    var pad = mirrorGrid.spacing * 0.5 + 6;
+    var x0 = V.width, x1 = 0, y0 = V.height, y1 = 0;
+    for (var i = 0; i < p.length; i++) {
+      x0 = Math.min(x0, mirrorGrid.x[p[i]]);
+      x1 = Math.max(x1, mirrorGrid.x[p[i]]);
+      y0 = Math.min(y0, mirrorGrid.y[p[i]]);
+      y1 = Math.max(y1, mirrorGrid.y[p[i]]);
+    }
+    return { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
+  }
+
   function openPause() {
-    if (screen !== 'battle' || paused) return;
+    if (screen !== 'battle' || paused || guide.active) return;
     paused = true;
     countdown = 0;
     shownCount = 0;
@@ -469,12 +577,13 @@
     progress: B.progress,
     assets: B.assets,
     uiSkin: B.uiSkin,
+    screens: POF.Screens,
     equip: EQ,
     outgame: OG,
     help: POF.Help,
     helpOpts: {
       labels: B.input.keyLabels,
-      vars: { hold: B.combat.holdRepeatSec, miss: B.combat.missRopeBurnSec, lock: B.input.keyMissLockMs / 1000,
+      vars: { hold: B.combat.holdRepeatSec, miss: B.combat.missRopeBurnSec,
         feverSec: B.fever.tapSec, feverTaps: B.fever.healTaps, feverHeal: Math.round(B.fever.healPct * 100) + '%' }
     },
     heroCard: B.fever.heroCard,
@@ -487,8 +596,18 @@
           countdown = 0;
           endDrag();
           keyboard.enabled = false;
+          guide.stop();
         }
       },
+      // 초기 화면을 누르면: 처음에는 스토리 → 이름 → 튜토리얼, 그다음부터는 로비 (2026-12-29 사용자 결정)
+      onTitle: function () {
+        if (!save.data.named) cutscene.play(function () { ui.show('name'); });
+        else if (!save.data.tutorialDone) startTutorial(); // 이름을 정한 뒤 튜토리얼 도중에 앱을 닫았다
+        else ui.show('lobby');
+      },
+      onNamed: function () { startTutorial(); },
+      onStory: function () { cutscene.play(null); },
+      onTutorial: function () { startTutorial(); },
       onStartBattle: startBattle,
       onStartEndless: startEndless,
       onRetry: function () {
@@ -501,6 +620,10 @@
         startCountdown();
       },
       onAbandon: function () {
+        if (inTutorial) {
+          leaveTutorial();
+          return;
+        }
         save.addQuestProgress('kill', battleKills);
         battleKills = 0;
         if (endless) {
@@ -521,6 +644,37 @@
       onReset: function () { save.reset(); }
     }
   });
+
+  // 시작 컷씬 (처음 한 번. 설정에서 다시 볼 수 있다)
+  var cutscene = new POF.Cutscene(uiRoot, POF.Tutorial);
+  cutscene.onImpact = function () { sound.play('bossKill'); };
+
+  var guide = new POF.TutorialGuide(uiRoot, V, POF.Tutorial, {
+    loading: function () { return sprites.loading(); },
+    reveal: function () { fieldRenderer.reveal(); },
+    rects: guideRects,
+    trace: function () {
+      var order = POF.TutorialGuide.traceOrder(combat.currentPattern());
+      return order.map(function (n) {
+        return { x: inputGrid.x[n], y: inputGrid.y[n], digit: B.input.keyLabels.digit[n], letter: B.input.keyLabels.letter[n] };
+      });
+    },
+    fill: function (ratio) {
+      var slot = POF.Tutorial.skillSlot;
+      combat.energy[slot] = Math.max(combat.energy[slot], combat.energyCap[slot] * ratio);
+      bus.emit(POF.Events.ENERGY, slot, combat.energy[slot]);
+    },
+    nextReady: function () { return combat.waveIndex > 0; },
+    clearStroke: endDrag,
+    onBattle: function () {
+      combat.ropeHold = false;
+      keyboard.enabled = false;
+      startCountdown();
+    },
+    onSkip: leaveTutorial
+  });
+  bus.on(POF.Events.PATTERN_HIT, function () { guide.onHit(); });
+  bus.on(POF.Events.PARTNER_SKILL, function () { guide.onSkill(); });
 
   // 메뉴 버튼·카드 소리 (전투 캔버스는 #ui 밖이라 해당 없음)와 소환 소리.
   // 버튼 동작이 끝난 뒤에 내야 설정에서 바꾼 음량으로 들린다
@@ -544,6 +698,15 @@
   // 클리어: 기록 저장, 피로도 소모, Gem 보상, 아티팩트 1개 획득, 퀘스트 진행 / 패배: 처치 수만 퀘스트 반영
   bus.on(POF.Events.STAGE_RESULT, function (stageIndex, cleared, timeSec) {
     if (screen !== 'battle') return;
+    if (inTutorial) {
+      if (cleared) {
+        save.markTutorialDone();
+        ui.showTutorialResult();
+      } else {
+        startTutorial(1); // 실전부터 다시
+      }
+      return;
+    }
     var newBest = false;
     var loot = null;
     var lootFull = false;
@@ -622,6 +785,6 @@
   debugBar.appendChild(fillBtn);
 
   resize();
-  ui.show(save.data.named ? 'lobby' : 'name');
+  ui.show('title');
   loop.start();
 })(window.POF = window.POF || {});

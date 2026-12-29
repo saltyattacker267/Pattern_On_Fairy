@@ -52,6 +52,7 @@
     this._ghostTimer = 0;
     this.clock = 0;
     this.shakeTimer = 0;
+    this.shakeMult = 1;
 
     // 최소 이동 거리 짝짓기용 버퍼
     this._srcIdx = new Int8Array(MAX);  // 이동할 멤버 인덱스
@@ -91,8 +92,9 @@
     }
   };
 
-  SwarmView.prototype.hit = function () {
+  SwarmView.prototype.hit = function (crit) {
     this.shakeTimer = this.cfg.shakeSec;
+    this.shakeMult = crit ? this.cfg.critShakeMult : 1;
   };
 
   // 같은 대형 재추첨: 무리 전체 제자리 점프
@@ -289,7 +291,7 @@
   // 피격 흔들림 가로 오프셋 (px)
   SwarmView.prototype.shakeOffset = function () {
     if (this.shakeTimer <= 0) return 0;
-    return Math.sin(this.clock * 90) * this.cfg.shakePx * (this.shakeTimer / this.cfg.shakeSec);
+    return Math.sin(this.clock * 90) * this.cfg.shakePx * this.shakeMult * (this.shakeTimer / this.cfg.shakeSec);
   };
 
   // 입자 잔여 비율 (1 -> 0)

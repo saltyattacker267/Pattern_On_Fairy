@@ -15,6 +15,7 @@
     this._heroCutin = null; // 주인공 기본 일러스트 (피버 컷인 크롭, 최초 요청 시 로드)
     this._fx = null;      // 노드·기믹 효과 그림 이름 -> 줄여 둔 캔버스 (첫 스테이지에서 로드)
     this._partners = {};  // 동료 아이디 -> 컷인 일러스트 항목 (초상화·컷인 크롭용)
+    this._skillTexts = {}; // 동료 아이디 -> 컷인의 스킬 이름 그림 항목
     this._partnerBacks = {}; // 동료 아이디 -> { left, right } 전투 백뷰 항목 (중단 플레이어 필드, 이미지가 바라보는 방향별)
   }
 
@@ -120,6 +121,12 @@
   // 동료 컷인 일러스트 미리 요청 (편성 시 1회)
   SpriteCache.prototype.preloadPartner = function (id) {
     if (!this._partners[id]) this._partners[id] = load(this.cfg.partnerCutinPrefix + id + this.cfg.ext);
+    if (!this._skillTexts[id]) this._skillTexts[id] = load(this.cfg.skillTextPrefix + id + this.cfg.ext);
+  };
+
+  SpriteCache.prototype.skillText = function (id) {
+    var e = this._skillTexts[id];
+    return e && e.ok ? e.img : null;
   };
 
   SpriteCache.prototype.partner = function (id) {

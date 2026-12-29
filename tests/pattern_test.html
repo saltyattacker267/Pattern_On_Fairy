@@ -27,6 +27,8 @@
   <script src="../js/core/Quests.js"></script>
   <script src="../js/core/Summon.js"></script>
   <script src="../js/core/Breakthrough.js"></script>
+  <script src="../js/config/tutorial.js"></script>
+  <script src="../js/ui/TutorialGuide.js"></script>
   <script src="../js/config/sound.js"></script>
   <script src="../assets/sounds/sound_data.js"></script>
   <script src="../js/core/SaveData.js"></script>
@@ -39,6 +41,7 @@
   <script src="../js/combat/StageCombat.js"></script>
   <script src="../js/render/SwarmView.js"></script>
   <script src="../js/render/HitFx.js"></script>
+  <script src="../js/render/AttackFx.js"></script>
   <script src="../js/audio/SoundSynth.js"></script>
   <script src="../js/audio/SoundFx.js"></script>
   <script id="testScript">
@@ -326,6 +329,11 @@
       return c2;
     }
     var bcfg = POF.Balance.boss;
+    // 궤적이 바뀐 직후의 유예(patternGraceSec)가 끝난 상태로 만든다 (Miss 규칙을 검사할 때)
+    function noGrace(c2) {
+      c2._updateGrace(0);
+      c2.patternGrace = 0;
+    }
     // 보스 웨이브로 이동 후 등장 연출을 끝낸 상태
     function bossCombat(stageIndex, bus) {
       var c2 = newCombat(stageIndex, bus);
@@ -582,6 +590,7 @@
     check('기믹: 예고 후 좌우 반전 궤적 + 홀딩 붉은 경고', c.bossXformed && c.currentPattern().join('-') === golemP1Flip.join('-') &&
       c.holdWarning() && c.gimmickWarnTime() === -1);
     c.cancelHold();
+    noGrace(c);
     check('기믹: 반전 후 원래 궤적은 경로 이탈', c.judgeStroke([7, 4], 2) === SC.STROKE_MISS);
     check('기믹: 반전 궤적 정방향 HIT', c.judgeStroke(golemP1Flip, 3) === SC.STROKE_HIT);
     c.cancelHold();
@@ -674,6 +683,7 @@
     c.update(gwarn);
     check('회전: 예고 후 시계 방향 90° (독니 1-5-9 -> 7-5-3), 밧줄 초기화', c.bossXformed && c.bossXformIndex === 0 &&
       c.currentPattern().join('-') === '7-5-3' && approx(c.ringTimer, c.ringMax));
+    noGrace(c);
     check('회전: 회전 후 원래 궤적은 경로 이탈', c.judgeStroke([1, 5], 2) === SC.STROKE_MISS);
     spHits(c, 3, 120);
     queueRandom(c, [0.99]);
@@ -773,6 +783,7 @@
     var dRing = c.ringTimer;
     check('쌍두 공격: 두 번째 궤적부터 역방향으로 그려도 인정', c.judgeStroke([dB[2], dB[1]], 2) === SC.STROKE_PROGRESS &&
       c.judgeStroke([dB[2], dB[1], dB[0]], 3) === SC.STROKE_BLOCK && c.dualB === null && !!c.dualA && c.isGuarding() && approx(c.ringTimer, dRing));
+    noGrace(c);
     check('쌍두 공격: 이미 막은 궤적은 다시 인정하지 않음', c.judgeStroke(dB, 3) === SC.STROKE_MISS && c.isGuarding());
     check('쌍두 공격: 둘 다 막으면 방어 성공, 체력 변화 없음, 밧줄 만충', c.judgeStroke(c.dualA, 3) === SC.STROKE_BLOCK && !c.isGuarding() &&
       !c.isDual() && approx(c.hp, dHp) && approx(c.playerHp, cfg.playerMaxHp) && approx(c.ringTimer, c.ringMax));
@@ -899,12 +910,102 @@
     }
     wyBase = c.basePattern();
     c.update(sa.exitSec + sa.enterSec);
+    noGrace(c);
     check('측면 강습: 방어 중 틀린 노드는 Miss (밧줄 감소)', c.judgeStroke([2], 1) === SC.STROKE_MISS && approx(c.ringTimer, sa.guardRingSec - cfg.missRopeBurnSec));
     var saPlayerHp = c.playerHp;
     var saAtk = saEvt.attack;
     c.update(sa.guardRingSec);
     check('측면 강습: 방어 실패 시 공격 맞고 방어 종료', saEvt.attack === saAtk + 1 && c.playerHp < saPlayerHp && !c.isGuarding() &&
       c.currentPattern() === wyBase);
+
+    // 빠른 입력 (2026-12-29): 막을 궤적이 보이는 진입 연출 중에도 받고, 궤적이 바뀐 직후의 틀린 입력은 Miss가 아니다
+    [[1, 3, '와이번'], [3, 3, '키메라'], [4, 2, '오버로드']].forEach(function (row) {
+      function toAssault() {
+        var c2 = bossCombat(row[0]);
+        spHits(c2, row[1], c2.maxHp);
+        return c2;
+      }
+      c = toAssault();
+      var g3 = c.guardNodes;
+      check('빠른 입력(' + row[2] + '): 이탈 중에는 궤적이 보이지 않으므로 받지 않음', c.state === SC.STATE_ASSAULT && !c.isAssaultVisible() &&
+        c.judgeStroke(g3, 3) === SC.STROKE_IGNORED && c.state === SC.STATE_ASSAULT);
+      c.update(c.assaultExitSec());
+      var fRing = c.ringTimer;
+      check('빠른 입력(' + row[2] + '): 진입 중 틀린 입력·릴리즈는 Miss 없음', c.strokePattern() === g3 &&
+        c.judgeStroke([2, 1], 2) === SC.STROKE_IGNORED && (c.releaseStroke(1), approx(c.ringTimer, fRing)));
+      check('빠른 입력(' + row[2] + '): 진입 중 이은 노드 인정', c.judgeStroke(g3, 1) === SC.STROKE_PROGRESS && c.judgeStroke(g3, 2) === SC.STROKE_PROGRESS);
+      c.update(c.assaultEnterSec());
+      check('빠른 입력(' + row[2] + '): 진입 중 시작한 획을 방어 시작 뒤에 이어서 완성', c.isGuarding() && c.strokePattern() === g3 &&
+        c.judgeStroke(g3, 3) === SC.STROKE_BLOCK);
+      c = toAssault();
+      c.update(c.assaultExitSec());
+      g3 = c.guardNodes;
+      var r3 = c.judgeStroke(g3, 3);
+      if (c.isDual()) {
+        check('빠른 입력(' + row[2] + '): 하나를 먼저 막으면 남은 궤적의 방어가 바로 시작', r3 === SC.STROKE_BLOCK && c.isGuarding() &&
+          c.dualA === null && approx(c.ringTimer, bcfg.dualAssault.ringSec));
+        r3 = c.judgeStroke(c.dualB, 3);
+      }
+      check('빠른 입력(' + row[2] + '): 진입 중 다 이으면 바로 방어 성공, 도착 위치에서 전투 재개', r3 === SC.STROKE_BLOCK && !c.isGuarding() &&
+        c.state === SC.STATE_BATTLE && c.posCol === c.assaultToCol && approx(c.ringTimer, c.ringMax) && approx(c.playerHp, cfg.playerMaxHp));
+    });
+    c = bossCombat(0);
+    var grc = c.ringTimer;
+    check('유예: 궤적이 바뀐 직후 틀린 입력은 무시', c.judgeStroke([9, 8, 5], 3) === SC.STROKE_IGNORED && approx(c.ringTimer, grc));
+    c.releaseStroke(1);
+    check('유예: 직후에 손을 떼도 Miss 없음', approx(c.ringTimer, grc));
+    c.update(cfg.patternGraceSec * 0.5);
+    check('유예: 시간이 남아 있으면 계속 무시', c.judgeStroke([9, 8, 5], 3) === SC.STROKE_IGNORED);
+    c.update(cfg.patternGraceSec * 0.5 + 0.01);
+    check('유예: 끝나면 다시 Miss', c.judgeStroke([9, 8, 5], 3) === SC.STROKE_MISS);
+
+    // 키보드 오입력 직후 (2026-12-29 사용자 결정): 시작할 수 있는 키는 바로 받고, 0.3초 안에는 다시 Miss가 아니다
+    // keys: [노드, 누른 시각(초)] 목록. 결과: Miss·타격 횟수
+    function typeKeys(c2, keys) {
+      var kp = new POF.PatternPath(POF.Balance.pattern.closeMinNodes);
+      var out = { miss: 0, hit: 0 };
+      var until = 0;
+      var stroke = {
+        length: function () { return kp.length; },
+        clear: function () { kp.reset(); },
+        feed: function (node, noMiss) {
+          kp.allowClose = c2.allowsClose();
+          if (!kp.tryAdd(node)) return SC.STROKE_PROGRESS;
+          var res = c2.judgeStroke(kp.nodes, kp.length, noMiss);
+          if (res !== SC.STROKE_PROGRESS) kp.reset();
+          return res;
+        }
+      };
+      keys.forEach(function (k) {
+        var res = POF.KeyboardInput.feedStroke(stroke, k[0], k[1] < until);
+        if (res === SC.STROKE_MISS) {
+          out.miss++;
+          until = k[1] + POF.Balance.input.keyMissGraceMs / 1000;
+        } else if (res === SC.STROKE_HIT) {
+          out.hit++;
+        }
+      });
+      return out;
+    }
+    function typeCase(nodes, gap) {
+      c = bossCombatWith(4, null);
+      var pat = [7, 8, 9, 6]; // 참조가 같아야 궤적 변경으로 보지 않는다
+      c.currentPattern = function () { return pat; };
+      noGrace(c);
+      return typeKeys(c, nodes.map(function (n, i) { return [n, 1 + i * gap]; }));
+    }
+    var kr = typeCase([9, 7, 8, 9, 6], 0.08);
+    check('키보드: 9(실수) 뒤 바로 7-8-9-6이면 Miss 1번 + 정타', kr.miss === 1 && kr.hit === 1);
+    kr = typeCase([9, 7, 8, 9, 6], 0.2);
+    check('키보드: 천천히 고쳐 눌러도 Miss 1번 + 정타', kr.miss === 1 && kr.hit === 1);
+    kr = typeCase([9, 8, 7, 7, 8, 9, 6], 0.08);
+    check('키보드: 틀린 궤적의 남은 키(8-7)를 마저 친 뒤 7-8-9-6도 Miss 1번 + 정타', kr.miss === 1 && kr.hit === 1);
+    kr = typeCase([9, 6, 7, 8, 9, 6], 0.08);
+    check('키보드: 남은 키가 반대쪽 시작 키와 겹쳐도 7부터 다시 시작', kr.miss === 1 && kr.hit === 1);
+    kr = typeCase([9, 8, 8, 8], 0.05);
+    check('키보드: 직후의 틀린 키는 Miss를 더하지 않음', kr.miss === 1 && kr.hit === 0);
+    kr = typeCase([9, 9], 0.31);
+    check('키보드: 0.3초가 지나 또 틀리면 다시 Miss', kr.miss === 2);
 
     // 기믹 타격 횟수는 페이즈와 무관하게 보스전 전체로 누적 (2026-12-12 사용자 결정)
     // 예: P1 1타 -> 페이즈를 넘기는 2타 -> P2 첫 타격(3타)에 측면 강습
@@ -1019,6 +1120,7 @@
       !c.isGuarding());
 
     c = bossCombat(0);
+    noGrace(c);
     check('전투: 경로 이탈 즉시 MISS (하트 대신 밧줄 감소)', c.judgeStroke([9, 8, 5], 3) === SC.STROKE_MISS &&
       approx(c.playerHp, cfg.playerMaxHp) && approx(c.ringTimer, bossRing - cfg.missRopeBurnSec));
     c.ringTimer = cfg.missRopeBurnSec * 0.5;
@@ -1451,8 +1553,8 @@
     check('스킬: 스킬 처치 후 다음 몬스터 등장 대기', c.state === SC.STATE_SPAWN);
     var skKeys = POF.Balance.input.skillKeyMap;
     var nodeKeys = POF.Balance.input.keyMap;
-    check('스킬 키: 숫자패드 노드 + 숫자열 1/2, QWE/ASD/ZXC 노드 + 화살표 좌/우 (+ NumLock·/·*)',
-      skKeys.Digit1 === 0 && skKeys.Digit2 === 1 && skKeys.ArrowLeft === 0 && skKeys.ArrowRight === 1 &&
+    check('스킬 키: 숫자패드 노드 + 숫자열 1/2, 화살표는 쓰지 않음 (+ NumLock·/·*)',
+      skKeys.Digit1 === 0 && skKeys.Digit2 === 1 && skKeys.ArrowLeft === undefined && skKeys.ArrowRight === undefined &&
       skKeys.NumLock === 0 && skKeys.NumpadDivide === 0 && skKeys.NumpadMultiply === 1 &&
       Object.keys(skKeys).every(function (k) { return nodeKeys[k] === undefined; }));
     check('스킬: 미편성 슬롯은 발동 불가', (function () {
@@ -2134,8 +2236,10 @@
     check('무리 전투: 마지막 남은 노드 도달 즉시 HIT', c.judgeStroke([5, 4, 2, 1], 4) === SC.STROKE_HIT && approx(c.hp, 10));
     c.cancelHold();
     c.formIndex = sq0;
+    noGrace(c);
     check('무리 전투: 몬스터 없는 노드 MISS', c.judgeStroke([1, 6], 2) === SC.STROKE_MISS);
     c = bossCombat(0);
+    noGrace(c);
     c.releaseStroke(1);
     check('전투: 노드 1개 터치 후 릴리즈도 Miss', approx(c.ringTimer, bossRing - cfg.missRopeBurnSec));
     c = bossCombat(0);
@@ -2902,7 +3006,7 @@
     // 도움말: 설명이 실제 설정과 어긋나지 않는지 (스킬 키, 밸런스 값 자리)
     (function () {
       var inp = POF.Balance.input;
-      var keyName = { '1': 'Digit1', '2': 'Digit2', '←': 'ArrowLeft', '→': 'ArrowRight', '/': 'NumpadDivide', '*': 'NumpadMultiply' };
+      var keyName = { '1': 'Digit1', '2': 'Digit2', '/': 'NumpadDivide', '*': 'NumpadMultiply' };
       var vars = { hold: 1, miss: 1, lock: 1, feverSec: 1, feverTaps: 1, feverHeal: 1 };
       var keysOk = true;
       var varsOk = true;
@@ -2920,6 +3024,15 @@
         });
       });
       check('도움말: 스킬 키 표가 실제 키 설정과 같음', keysOk);
+      var hTouch = POF.Help.tabs.filter(function (t) { return t.id === 'touch'; })[0].blocks;
+      var hPc = POF.Help.tabs.filter(function (t) { return t.id === 'pc'; })[0].blocks;
+      check('도움말: 터치·PC 탭의 순서와 그림이 같음', hTouch.every(function (b, i) {
+        var a = b.demos || [];
+        var c = hPc[i].demos || [];
+        return b.title === hPc[i].title && a.length === c.length && a.every(function (d, k) {
+          return d.path.join() === c[k].path.join() && d.caption === c[k].caption && !d.hold === !c[k].hold;
+        });
+      }));
       check('도움말: 무한 전투 첫 진입용 피버 탭이 있음', POF.Help.tabs.some(function (t) { return t.id === POF.Help.feverTab; }));
       check('도움말: 밸런스 값 자리가 모두 채워지고 예시 궤적이 목표와 같음', varsOk && demoOk);
     })();
@@ -2985,11 +3098,21 @@
       hfx.strikeProgress(hs * hr + hcfg.critStopSec * 0.9, hs, hr, false) > hr);
     check('히트스톱: strikeSec에 끝남 (전투 시간 불변)', hfx.strikeProgress(hs, hs, hr, true) === 1 &&
       hfx.strikeProgress(hs - 0.001, hs, hr, true) > 0.98);
-    check('화면 흔들림: 평소 0', hfx.shakeX() === 0);
-    hfx.shake(false);
-    check('화면 흔들림: 닿는 순간 최대 폭', approx(hfx.shakeX(), hcfg.shakePx));
-    hfx.update(hcfg.shakeSec + 0.001);
-    check('화면 흔들림: shakeSec 후 종료', hfx.shakeX() === 0);
+    // 적 공격 연출: 달려들기와 피격 반응 (2026-12-29)
+    var acfg = POF.Balance.attackFx;
+    var afx = new POF.AttackFx(acfg);
+    check('피격 연출: 평소 흔들림 0', afx.shakeAmp() === 0);
+    afx.start(POF.AttackFx.BOSS, true);
+    afx.update(acfg.outSec * 0.5);
+    check('피격 연출: 닿기 전에는 흔들리지 않음', afx.shakeAmp() === 0 && afx.reach > 0);
+    afx.update(acfg.outSec);
+    check('피격 연출: 닿으면 흔들림', afx.shakeAmp() > 0);
+    afx.update(acfg.outSec + acfg.backSec);
+    check('피격 연출: 보스는 제자리로 돌아옴', afx.reach === 0);
+    afx.reset();
+    afx.start(POF.AttackFx.SHOT, false);
+    afx.update(acfg.shotSec + 0.001);
+    check('피격 연출: 막은 공격은 흔들지 않음', afx.shakeAmp() === 0 && afx.reach === 1);
     for (var hn = 0; hn < hcfg.numberMax + 3; hn++) hfx.addNumber(hn + 0.4, 0, 0, false);
     var hLive = 0;
     for (hn = 0; hn < hfx.max; hn++) if (hfx.age[hn] >= 0) hLive++;
@@ -3018,11 +3141,11 @@
     }
     check('효과음: 모든 소리가 정상적으로 준비됨 ' + badWave.join(','), badWave.length === 0);
     var sNow = 0, sLog = [];
-    function FakeAudio() { this.state = 'suspended'; this.destination = {}; }
+    function FakeAudio() { this.state = 'suspended'; this.destination = {}; this.currentTime = 0; }
     FakeAudio.prototype = {
       resume: function () { this.state = 'running'; },
       suspend: function () { this.state = 'suspended'; },
-      createGain: function () { return { gain: { value: 1 }, connect: function () {} }; },
+      createGain: function () { return { gain: { value: 1, setTargetAtTime: function () {} }, connect: function () {}, disconnect: function () {} }; },
       createDynamicsCompressor: function () { return { connect: function () {} }; },
       createBuffer: function (c, n) { var d = new Float32Array(n); return { getChannelData: function () { return d; } }; },
       createBufferSource: function () {
@@ -3055,21 +3178,24 @@
     sfx._voices.length = 0;
     sfx.node(1); sfx.node(2); sfx.node(99);
     check('효과음: 노드 소리를 번갈아 내고 음은 올리지 않음', sLog[0].buffer !== sLog[1].buffer && sLog[1].buffer !== sLog[2].buffer && sLog[2].playbackRate.value === 1);
-    function ropeCount(from, to, groggy) {
-      sLog = [];
-      sfx._voices.length = 0;
-      var fake = { ringTimer: 3, isGroggy: function () { return groggy; } };
-      sfx.watchRope(fake, 1);
-      for (var rt = from; rt >= to; rt -= 0.01) {
-        fake.ringTimer = rt;
-        sNow += 10;
-        sfx.watchRope(fake, 1);
-        sfx.watchRope(fake, 1); // 시간이 멈춘 프레임
-      }
-      return sLog.length;
+    // 밧줄 타는 소리: 밧줄이 줄어드는 동안만 이어진다
+    var rope = { ringTimer: 3, groggy: false, isGroggy: function () { return rope.groggy; } };
+    function burn(to) {
+      rope.ringTimer = to;
+      sfx.watchRope(rope, 1);
+      return !!sfx._fuse;
     }
-    check('효과음: 밧줄 경고는 마지막 구간에서만 정한 횟수', ropeCount(3, 1.02, false) === 0 && ropeCount(3, 0.01, false) === sdc.ropeTicks);
-    check('효과음: 그로기 밧줄은 경고 없음', ropeCount(3, 0.01, true) === 0);
+    sLog = [];
+    check('효과음: 밧줄 소리는 경고 구간부터 (한 소리로 이어짐)', !burn(2) && !burn(1.01) && burn(0.9) && burn(0.5) && sLog.length === 1 && sLog[0].loop === true);
+    var ropeVol = sfx._fuse.gain.gain.value;
+    burn(0.1);
+    check('효과음: 공격이 가까울수록 밧줄 소리가 커짐', sfx._fuse.gain.gain.value > ropeVol && sfx._fuse.gain.gain.value <= 1);
+    check('효과음: 밧줄이 멈추면 소리도 그침', !burn(0.1) && sLog[0].stopped === true);
+    check('효과음: 다시 타면 다시 나고, 시간이 늘면 그침', burn(0.05) && !burn(0.6) && burn(0.5));
+    sfx.stopRope();
+    check('효과음: 일시정지하면 밧줄 소리가 그침', sfx._fuse === null && sLog[sLog.length - 1].stopped === true);
+    rope.groggy = true;
+    check('효과음: 그로기 밧줄은 소리 없음', !burn(0.4) && !burn(0.2));
     var sBus = new POF.EventBus();
     var sPlayed = [];
     var sfx2 = new POF.SoundFx(sdc, { AudioContext: null, now: function () { return 0; } });
@@ -3081,6 +3207,21 @@
     sBus.emit(POF.Events.MONSTER_SPAWNED, 9);
     sBus.emit(POF.Events.MONSTER_KILLED, 9);
     check('효과음: 전투 이벤트 연결 (' + sPlayed.join(',') + ')', sPlayed.join(',') === 'skillHit,buff,bossSiren,bossKill');
+    // 게이지 완충 소리: 막 찼을 때 한 번만, 빈 슬롯은 내지 않는다
+    var rBus = new POF.EventBus();
+    var rFx = new POF.SoundFx(sdc, { AudioContext: null, now: function () { return 0; } });
+    var rPlayed = 0;
+    rFx.play = function (id) { if (id === 'ready') rPlayed++; };
+    rFx.bindCombat(rBus, { energyCap: [100, 0], isBoss: function () { return false; } });
+    rBus.emit(POF.Events.ENERGY, 0, 90);
+    rBus.emit(POF.Events.ENERGY, 1, 0);
+    check('효과음: 덜 찼거나 빈 슬롯이면 완충 소리 없음', rPlayed === 0);
+    rBus.emit(POF.Events.ENERGY, 0, 100);
+    rBus.emit(POF.Events.ENERGY, 0, 100);
+    check('효과음: 완충 소리는 막 찼을 때 1회', rPlayed === 1);
+    rBus.emit(POF.Events.ENERGY, 0, 0);
+    rBus.emit(POF.Events.ENERGY, 0, 100);
+    check('효과음: 스킬을 쓰고 다시 채우면 다시 냄', rPlayed === 2);
     var usedOk = true;
     ['click', 'node', 'rope', 'hit', 'crit', 'summonGather', 'summonReveal1'].forEach(function (id) {
       if (!sdc.sounds[id]) usedOk = false;
@@ -3133,6 +3274,68 @@
     check('키보드: Ctrl 조합 무시', fireKey('keydown', 'KeyC', { ctrlKey: true }) === '');
     check('키보드: 미지정 키 무시', fireKey('keydown', 'Numpad0') === '');
     check('키보드: 포커스 상실 시 취소 전달', fireKey('blur', '') === 'C');
+
+    // 튜토리얼 전투 (2026-12-29)
+    (function () {
+      var T = POF.Tutorial;
+      var bus = new POF.EventBus();
+      var c = new POF.StageCombat(POF.Balance, POF.Monsters.stages, POF.Patterns.bosses, bus);
+      var result = null;
+      bus.on(POF.Events.STAGE_RESULT, function (i, cleared) { result = cleared; });
+      function step(sec) { for (var t = 0; t < sec; t += 1 / 60) c.update(1 / 60); }
+      function hit() {
+        var p = new POF.PatternPath(POF.Balance.pattern.closeMinNodes);
+        var order = POF.TutorialGuide.traceOrder(Array.prototype.slice.call(c.currentPattern()));
+        var r = 0;
+        for (var i = 0; i < order.length; i++) { p.tryAdd(order[i]); r = c.judgeStroke(p.nodes, p.length); }
+        c.cancelHold();
+        return r;
+      }
+      for (var s = 0; s < T.party.length; s++) c.setPartner(s, POF.Partners.list[T.party[s]]);
+      c.setMode(POF.Balance.modes.stage);
+      c.startTutorial(T, 0);
+      c.ropeHold = true;
+      step(10);
+      check('튜토리얼: 안내 중에는 밧줄이 타지 않고 피해도 없다', c.ringTimer === c.ringMax && c.playerHp === c.playerMaxHp());
+      c._miss();
+      check('튜토리얼: 안내 중 오입력은 페널티 없음', c.ringTimer === c.ringMax && c.missShield[0] === 1);
+      check('튜토리얼: 손이 알려 준 순서대로 그으면 정타', hit() === POF.StageCombat.STROKE_HIT);
+      step(1);
+      check('튜토리얼: 1타로는 쓰러지지 않는다', c.waveIndex === 0 && c.hp > 0);
+      c.energy[T.skillSlot] = c.energyCap[T.skillSlot];
+      c.useSkill(T.skillSlot);
+      step(3);
+      check('튜토리얼: 동료 스킬로 첫 몬스터 처치', c.waveIndex === 1);
+      c.ropeHold = false;
+      step(0.5);
+      check('튜토리얼: 실전에서는 밧줄이 탄다', c.ringTimer < c.ringMax);
+      var fullAt = -1;
+      for (var n = 0; n < 40 && result === null; n++) {
+        hit();
+        step(1);
+        if (fullAt < 0 && c.energyRatio(T.skillSlot) >= 1) fullAt = c.kills;
+      }
+      check('튜토리얼: 실전 도중 스킬 게이지가 다시 찬다 (2마리 이상 남기고)', fullAt >= 0 && T.waveHp.length - fullAt >= 2);
+      check('튜토리얼: 남은 5마리를 잡으면 보스 없이 클리어', result === true && c.kills === T.waveHp.length);
+      c.startStage(0);
+      check('튜토리얼: 일반 스테이지로 돌아오면 웨이브 수·체력 복구', c.waveCount === 10 && c.maxHp === POF.Monsters.stages[0].normal.maxHp && !c.ropeHold);
+
+      // 모든 무리 대형을 손이 따라 그릴 수 있다 (대형에 없는 노드를 밟지 않는다)
+      var bad = 0;
+      var made = 0;
+      for (var k = 0; k < 300; k++) {
+        c.startTutorial(T, 0);
+        var set = Array.prototype.slice.call(c.currentPattern());
+        var path = new POF.PatternPath(POF.Balance.pattern.closeMinNodes);
+        var o = POF.TutorialGuide.traceOrder(set);
+        for (var q = 0; q < o.length; q++) path.tryAdd(o[q]);
+        made++;
+        if (path.length !== set.length || POF.PatternMatcher.progressSet(path.nodes, path.length, set) === POF.PatternMatcher.DEVIATE) bad++;
+      }
+      check('튜토리얼: 손이 그리는 순서는 늘 그 대형과 일치', made === 300 && bad === 0);
+      var last = T.steps[T.steps.length - 1];
+      check('튜토리얼: 안내는 실전으로 끝나고 컷씬은 5장', last.type === 'battle' && T.cuts.length === 5);
+    })();
 
     // 출력 (브라우저 / 콘솔 공용)
     var summary = (failed === 0 ? 'ALL PASS' : 'FAIL') + '  passed=' + passed + ' failed=' + failed;

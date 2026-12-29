@@ -7,6 +7,8 @@
 (function (POF) {
   'use strict';
 
+  // 충격 빛줄기의 꺾임 (고르지 않게, 양 끝은 0)
+  var BOLT = [0, 0.5, -0.35, 0.9, 0.2, -0.8, 0.35, -0.25, 0.75, -0.6, 0.15, -0.4, 0];
   var IMG = 1024; // 구조물 이미지 한 변 (선분 자르는 값의 기준)
 
   function clamp01(v) {
@@ -25,6 +27,137 @@
     this._shown = 1;     // 잔상 표시 정도 (발톱 방어 중에는 0으로)
     this._snake = null;  // 뱀 구조물 이미지가 없을 때 쓰는 초록색으로 물들인 구조물
     this._ghosts = {};   // 스테이지 번호 -> 흐린 그림
+    this._flashes = {};  // 스테이지 번호 -> { 색: 실루엣 } (움찔할 때 공격한 요정의 색으로 번쩍인다)
+    this._red = null;    // 힘을 모을 때 뒤쪽 붉은 빛
+    this.ox = 0;         // 반응으로 밀려난 거리와 커진 배율 (얼음도 이 값을 따라간다)
+    this.oy = 0;
+    this.zoom = 1;
+    this.clearReact();
+  }
+
+  // 반응을 모두 없앤다
+  BossView.prototype.clearReact = function () {
+    this._linkT = -1;    // 충격 빛줄기 경과 시간 (-1: 없음)
+    this._linkX = 0;     // 맞은 노드 위치
+    this._linkY = 0;
+    this._flinchT = -1;  // 움찔 경과 시간 (-1: 없음)
+    this._push = 1;      // 움찔 세기
+    this._hitColor = '#FFFFFF'; // 공격한 요정의 색
+    this._dirX = 0;      // 밀려나는 방향
+    this._dirY = -1;
+    this._wind = 0;      // 힘을 모은 정도 (0~1)
+    this.ox = 0;
+    this.oy = 0;
+    this.zoom = 1;
+  };
+
+  // 구조물이 맞았다 (x, y: 맞은 노드, color: 공격한 요정의 색). 빛줄기가 닿으면 보스가 움찔한다
+  BossView.prototype.hit = function (x, y, crit, color) {
+    this._hitColor = color;
+    this._linkT = 0;
+    this._linkX = x;
+    this._linkY = y;
+    this._push = crit ? this.cfg.react.critMult : 1;
+  };
+
+  // 빛줄기 없이 바로 움찔한다 (동료 피해 스킬)
+  BossView.prototype.flinch = function (color) {
+    this._hitColor = color;
+    this._push = this.cfg.react.critMult;
+    this._flinchT = 0;
+    this._dirX = 0;
+    this._dirY = -1;
+  };
+
+  // 공격 직전 힘을 모은 정도 (보스가 숨어 있으면 0에 가깝다)
+  BossView.prototype.charge = function () {
+    return this._wind * this._shown;
+  };
+
+  // windup: 공격 직전 붉게 빛나는 정도 (0~1, 음수면 지금 정도를 유지)
+  // reach: 플레이어(tx, ty)에게 달려든 정도 (0~1, AttackFx). 빛줄기가 보스에 닿은 프레임에 true
+  BossView.prototype.updateReact = function (dt, cell, windup, time, reach, tx, ty) {
+    var r = this.cfg.react;
+    var arrived = false;
+    if (this._linkT >= 0) {
+      var before = this._linkT;
+      this._linkT += dt;
+      if (before < r.linkSec && this._linkT >= r.linkSec) {
+        arrived = true;
+        this._flinchT = 0;
+        var dx = this.x - this._linkX;
+        var dy = this.y - this._linkY;
+        var len = Math.sqrt(dx * dx + dy * dy);
+        this._dirX = len > 1 ? dx / len : 0;
+        this._dirY = len > 1 ? dy / len : -1;
+      }
+      if (this._linkT >= r.linkSec + r.linkFadeSec) this._linkT = -1;
+    }
+    if (windup >= 0) this._wind += (windup - this._wind) * Math.min(1, dt * 14);
+    this.ox = this._wind * Math.sin(time * 55) * cell * 0.025; // 힘을 모으며 떤다
+    this.oy = 0;
+    this.zoom = 1;
+    if (this._flinchT >= 0) {
+      this._flinchT += dt;
+      var p = this._flinchT / r.flinchSec;
+      if (p >= 1) {
+        this._flinchT = -1;
+      } else {
+        var k = Math.min(1, p / 0.15) * (1 - p) * (1 - p); // 확 밀렸다가 천천히 돌아온다
+        var d = k * r.flinchPush * this._push * cell;
+        this.ox += this._dirX * d + Math.sin(this._flinchT * 75) * d * 0.35;
+        this.oy += this._dirY * d;
+        this.zoom *= 1 - 0.07 * k * this._push;
+      }
+    }
+    if (reach > 0) {
+      this.ox += (tx - this.x) * r.lungeReach * reach;
+      this.oy += (ty - this.y) * r.lungeReach * reach;
+      this.zoom *= 1 + r.lungeScale * reach;
+    }
+    return arrived;
+  };
+
+  // 맞은 노드에서 보스로 튀는 충격 빛줄기 (구조물보다 위에 그린다). 앞머리가 먼저 가고 꼬리가 따라간다
+  BossView.prototype.drawLink = function (ctx) {
+    if (this._linkT < 0 || this._shown <= 0) return;
+    var r = this.cfg.react;
+    var head = clamp01(this._linkT / r.linkSec);
+    var tail = clamp01((this._linkT - r.linkSec) / r.linkFadeSec);
+    var dx = this.x + this.ox - this._linkX;
+    var dy = this.y + this.oy - this._linkY;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (var i = 0; i < BOLT.length; i++) {
+      var t = tail + (head - tail) * i / (BOLT.length - 1);
+      var w = BOLT[i] * 0.055;
+      ctx.lineTo(this._linkX + dx * t - dy * w, this._linkY + dy * t + dx * w);
+    }
+    ctx.globalAlpha = 0.55 * this._shown;
+    ctx.strokeStyle = this._hitColor;
+    ctx.lineWidth = 9 * (1 - 0.7 * tail);
+    ctx.stroke();
+    ctx.globalAlpha = 0.95 * this._shown;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.4 * (1 - 0.7 * tail);
+    ctx.stroke();
+    ctx.restore();
+  };
+
+  function bakeRed() {
+    var cv = document.createElement('canvas');
+    cv.width = cv.height = 128;
+    var c = cv.getContext('2d');
+    var g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+    g.addColorStop(0, 'rgba(255,120,80,0.95)');
+    g.addColorStop(0.45, 'rgba(255,50,40,0.45)');
+    g.addColorStop(1, 'rgba(255,30,30,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, 128, 128);
+    return cv;
   }
 
   // 튕김 비행을 이 위치에서 시작한다
@@ -34,6 +167,7 @@
     this._dx = Math.random() < 0.5 ? -1 : 1;
     this._dy = Math.random() < 0.5 ? -1 : 1;
     this._shown = 1;
+    this.clearReact();
   };
 
   BossView.prototype.size = function (cell) {
@@ -44,7 +178,7 @@
   BossView.prototype.update = function (dt, cell, visible) {
     var g = this.cfg.ghost;
     var half = this.size(cell) / 2;
-    var step = g.speed * dt * Math.SQRT1_2;
+    var step = g.speed * dt * Math.SQRT1_2 * (1 - this._wind); // 힘을 모으는 동안 멈춰 선다
     this.x += this._dx * step * g.speedXRatio;
     this.y += this._dy * step;
     var minX = half;
@@ -81,9 +215,23 @@
     if (a <= 0) return;
     var img = this._ghost(stageNo);
     if (!img) return;
-    var s = this.size(cell);
+    var r = this.cfg.react;
+    var s = this.size(cell) * this.zoom;
+    var x = this.x + this.ox;
+    var y = this.y + this.oy - this.lift * (this.y + s);
+    if (this._wind > 0.02) {
+      if (!this._red) this._red = bakeRed();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = a * r.windupGlow * this._wind;
+      ctx.drawImage(this._red, x - s * 0.8, y - s * 0.8, s * 1.6, s * 1.6);
+      ctx.globalCompositeOperation = 'source-over';
+    }
     ctx.globalAlpha = a;
-    ctx.drawImage(img, this.x - s / 2, this.y - s / 2 - this.lift * (this.y + s), s, s);
+    ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
+    if (this._flinchT >= 0 && this._flinchT < r.flashSec) {
+      ctx.globalAlpha = a * r.flashAlpha * (1 - this._flinchT / r.flashSec);
+      ctx.drawImage(this._flash(stageNo, img), x - s / 2, y - s / 2, s, s);
+    }
     ctx.globalAlpha = 1;
   };
 
@@ -163,6 +311,21 @@
     c.drawImage(cur, 0, 0, 256, 256);
     this._ghosts[stageNo] = out;
     return out;
+  };
+
+  // 지금 공격한 요정 색의 실루엣. 색마다 처음 한 번만 만든다
+  BossView.prototype._flash = function (stageNo, ghost) {
+    var set = this._flashes[stageNo];
+    if (!set) set = this._flashes[stageNo] = {};
+    var cv = set[this._hitColor];
+    if (!cv) {
+      cv = set[this._hitColor] = redraw(ghost, 256);
+      var c = cv.getContext('2d');
+      c.globalCompositeOperation = 'source-in';
+      c.fillStyle = this._hitColor;
+      c.fillRect(0, 0, 256, 256);
+    }
+    return cv;
   };
 
   function redraw(src, size) {

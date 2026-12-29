@@ -56,6 +56,14 @@ def thump(f0, f1, sec):  # 몸에 닿는 충격
     return np.sin(2 * np.pi * np.cumsum(f) / R) * np.exp(-k / sec) + 0.7 * c / abs(c).max()
 
 
+def bell(f, sec):  # 작은 청동 종. 높은 울림일수록 빨리 사라지고, 살짝 어긋난 두 음이 겹쳐 맑게 떨린다
+    k = np.arange(int(1.5 * R)) / R
+    y = 0
+    for ratio, amp, d in ((1, 1, 1), (1.0025, 0.6, 1), (2.41, 0.42, 0.5), (3.9, 0.22, 0.28), (5.6, 0.1, 0.14)):
+        y = y + amp * np.sin(2 * np.pi * f * ratio * k) * np.exp(-k / (sec * d))
+    return y * np.minimum(1, k / 0.0015) / 2.3
+
+
 def crumble(dur, sec):  # 무너지는 소리
     n = int(dur * R)
     return band(rng.standard_normal(n), 200, 1800) * np.exp(-np.arange(n) / R / sec) / 3
@@ -86,6 +94,46 @@ def boom(f):  # 북, 폭발, 충격을 겹친 큰 한 방. f가 작을수록 낮
     return y / abs(y).max()
 
 
+def ring_band(x, lo, hi):  # 되풀이해도 이음매가 없게 거르는 band
+    f = np.fft.rfftfreq(len(x), 1 / R)
+    y = np.fft.irfft(np.fft.rfft(x) / np.sqrt(1 + (lo / np.maximum(f, 1)) ** 6) / np.sqrt(1 + (f / hi) ** 6), len(x))
+    return y / abs(y).max()
+
+
+def ring(x, sec, grain=0.24):  # 짧은 녹음을 조각내 겹쳐, 이음매 없이 되풀이되는 sec초짜리로 늘린다
+    r = np.random.default_rng(5)
+    n, g = int(sec * R), int(grain * R)
+    hop = n // round(n / (g / 4))
+    out = np.zeros(n)
+    for i in range(0, n - hop // 2, hop):
+        a = r.integers(0, len(x) - g)
+        out[(i + np.arange(g)) % n] += x[a:a + g] * np.hanning(g)
+    return out / abs(out).max()
+
+
+def ropes():  # 밧줄 타는 소리 후보 (되풀이용). 녹음에 고른 박자와 음을 섞어 현실감을 던다 (2026-12-30 사용자 요청)
+    hiss = ring(load('fuse.wav')[int(0.05 * R):int(0.48 * R)], 2.0)
+    n, f = len(hiss), int(0.1 * R)
+    x = load('fire_crackle.wav')
+    pop = x[:n].copy()
+    pop[:f] = pop[:f] * np.linspace(0, 1, f) + x[n:n + f] * np.linspace(1, 0, f)
+    pop = ring_band(pop, 500, 6000)
+    k = np.arange(n) / R
+    pulse = 0.35 + 0.65 * np.exp(-(k * 8 % 1) * 2.2)  # 1초에 8번 "치치치칙"
+    r = np.random.default_rng(7)
+    dots = np.zeros(n)  # 음이 있는 불똥 "톡톡". 다섯 음 안에서만 골라 어긋나게 들리지 않는다
+    m = int(0.09 * R)
+    t = np.arange(m) / R
+    for i in range(16):
+        if r.random() < 0.7:
+            q = r.choice([784, 880, 1047, 1175, 1319]) * (1 + 0.5 * np.exp(-t / 0.006))
+            at = int(i * 0.125 * R)
+            dots[(at + np.arange(m)) % n] += r.uniform(0.5, 1) * np.sin(2 * np.pi * np.cumsum(q) / R) * np.exp(-t / 0.018) * np.minimum(1, t / 0.001)
+    whistle = ring_band(hiss, 1500, 1700) * pulse
+    return {'D': np.tanh(0.8 * ring_band(hiss, 500, 3200) * pulse + 0.5 * pop + 0.45 * dots),
+            'E': np.tanh(0.35 * ring_band(hiss, 500, 3000) * pulse + 0.55 * whistle + 0.8 * dots)}
+
+
 def build():
     c = [load('clash_%d.wav' % i) for i in (1, 2, 3, 4)]
     s = {}
@@ -104,7 +152,7 @@ def build():
     w = lambda name: load(name + '.wav')
     bright = lambda x: band(x, 220, 20000)  # 휴대폰에서 안 들리는 저음을 덜어 낸다
     s['hurt'] = mix([(0, 1, band(short(c[1], 0.03, 0.15), 200, 2200)), (0, 0.5, bright(w('punch_2')))], 1.6, 0.2)
-    s['rope'] = mix([(0, 1, bright(w('wood_hit'))), (0, 0.35, w('tick'))], 1.6, 0.16)
+    s['rope'] = ropes()['D']
     big = boom(0.8)
     # 동료 스킬: 낮은 충격 뒤 숨을 고르는 바람(컷인), 이어서 참격(적중)
     n = int(0.46 * R)
@@ -114,6 +162,8 @@ def build():
     s['skillHit'] = mix([(0, 0.9, swing(0.1, 1500, 8000)), (0.05, 1.2, short(c[0], 0.1, 0.4)), (0.05, 1, short(pitch(c[3], 0.78), 0.08, 0.35)),
                          (0.05, 0.55, boom(1.0))], 2.4, 0.6)
     s['buff'] = mix([(0, 0.9, short(w('fire_3'), 0.35, 0.7)), (0, 0.6, pitch(w('spell'), 0.85)), (0, 0.35, damp(w('bong'), 0.2))], 1.6, 0.7)
+    # 완충: 처마 끝 풍경이 바람에 흔들려 두세 번 부딪힌다
+    s['ready'] = mix([(0, 1, bell(1760, 0.55)), (0.13, 0.5, bell(1760, 0.5)), (0.36, 0.28, bell(1760, 0.5))], 0.5, 1.5)
     s['bossKill'] = mix([(0, 1, bright(w('explosion'))), (0, 0.8, short(c[3], 0.12, 0.4)), (0, 0.2, thump(160, 50, 0.12)),
                          (0.08, 0.9, bright(pitch(w('roar_2'), 0.9))), (0.12, 0.9, w('rock')), (0.45, 0.5, bright(w('slam')))], 2.4, 1.5)
     s['gimmickWarn'] = mix([(0, 1, warm(pitch(w('gong'), 0.75))), (0, 0.9, big), (0.22, 0.9, big)], 1.4, 1.0)

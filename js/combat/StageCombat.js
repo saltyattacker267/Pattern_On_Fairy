@@ -63,7 +63,7 @@
   var STATE_FINISH = 5;  // 처치 타격 연출 중 (strikeSec 후 처치 처리)
   var STATE_INTRO = 6;   // 보스 등장 연출 중 (기획서 3.5)
   var STATE_PHASE = 7;   // 보스 페이즈 전환 연출 중 (기획서 3.5)
-  var STATE_ASSAULT = 8; // 보스 측면 강습 이탈·진입 연출 중 (입력 잠금, 타이머 정지)
+  var STATE_ASSAULT = 8; // 보스 측면 강습 이탈·진입 연출 중 (타이머 정지, 이탈 중 입력 잠금. 진입 중에는 막을 궤적을 받는다)
   var STATE_RESULT = 9;  // 클리어/패배 연출이 끝나 결과 화면 대기 (전투 정지)
 
   var STATE_GROGGY = 10; // 보스 그로기 진입 연출 중 (구조물 흩어짐 -> 보스 등장). 끝나면 STATE_BATTLE + groggy
@@ -280,7 +280,10 @@
     }
 
     var mix = this.stageCfg.waveMix;
-    this.waveCount = mix.normal + mix.elite + mix.assault + 1;
+    this._stageWaves = mix.normal + mix.elite + mix.assault + 1;
+    this.waveCount = this._stageWaves;
+    this.tutorial = null;    // 튜토리얼 전투 설정 (config/tutorial.js), 일반 전투는 null
+    this.ropeHold = false;   // 튜토리얼 안내 중: 밧줄이 타지 않고 오입력 페널티도 없다
     this.waveKinds = new Int8Array(this.waveCount);
 
     this.stageIndex = 0;
@@ -372,6 +375,8 @@
     this.skillCutin = 0;      // > 0: 액티브 스킬 컷인 중 (전투 전체 정지, 끝나면 효과 적용)
     this.skillSlot = -1;      // 컷인 중인 동료 슬롯
     this.missImmune = 0;      // > 0: 스킬 직후 오입력 페널티 무시 구간
+    this.patternGrace = 0;    // > 0: 궤적이 바뀐 직후라 틀린 입력을 무시하는 구간
+    this._gracePattern = null; // 마지막으로 확인한 그을 궤적 (참조 비교)
     this.slashBuffTimer = 0;  // > 0: 참격 추가 피해 버프 남은 시간 (비요른 액티브)
     this.slashBuffAdd = 0;    // 참격 추가 피해량
     this.defBuffTimer = 0;    // > 0: 받는 피해 감소 버프 남은 시간 (아이아스 액티브)
@@ -443,16 +448,35 @@
 
   StageCombat.prototype.startStage = function (index) {
     this.endless = false;
+    this._setTutorial(null);
     this.stageIndex = index;
     this.stage = this.stages[index];
     this.boss = this.bosses[index];
     this._begin();
   };
 
+  // 튜토리얼 전투 시작: 일반 몬스터만 cfg.waveHp의 체력으로 나오고 보스 없이 끝난다 (2026-12-29 사용자 시나리오)
+  // fromWave: 몇 번째 몬스터부터 시작할지 (실전에서 쓰러졌을 때 안내를 건너뛰고 다시 시작)
+  StageCombat.prototype.startTutorial = function (cfg, fromWave) {
+    this.endless = false;
+    this._setTutorial(cfg);
+    this.stageIndex = cfg.stageIndex;
+    this.stage = this.stages[cfg.stageIndex];
+    this.boss = this.bosses[cfg.stageIndex];
+    this._begin(fromWave);
+  };
+
+  StageCombat.prototype._setTutorial = function (cfg) {
+    this.tutorial = cfg;
+    this.ropeHold = false;
+    this.waveCount = cfg ? cfg.waveHp.length : this._stageWaves;
+  };
+
   // 무한 전투 시작 (기획서 6.6). 첫 지역부터 무작위이고 쓰러질 때까지 이어진다.
   // 강함은 지역이 아니라 몇 번째로 나왔는지(단계)만 따른다 (2026-12-27 사용자 결정)
   StageCombat.prototype.startEndless = function () {
     this.endless = true;
+    this._setTutorial(null);
     this.tier = 0;
     this._shuffleRegions(-1);
     this._setRegion(this._regionOrder[0]);
@@ -522,8 +546,8 @@
     return Math.floor(this.endlessCfg.attackBase + this.endlessCfg.attackPerTier * this._tierGrowth());
   };
 
-  // 전투 시작 공통 처리 (스테이지 / 무한 전투)
-  StageCombat.prototype._begin = function () {
+  // 전투 시작 공통 처리 (스테이지 / 무한 전투 / 튜토리얼). fromWave: 시작 웨이브 (튜토리얼만, 기본 0)
+  StageCombat.prototype._begin = function (fromWave) {
     var index = this.stageIndex;
     this.kills = 0;
     for (var g in this.killsByGrade) this.killsByGrade[g] = 0;
@@ -539,7 +563,7 @@
     this.bus.emit(E.STAGE_STARTED, index);
     this.bus.emit(E.PLAYER_HP, this.playerHp, this.playerMaxHp());
     for (i = 0; i < this.energy.length; i++) this.bus.emit(E.ENERGY, i, this.energy[i]);
-    this._spawn(0);
+    this._spawn(fromWave || 0);
   };
 
   // 다음 몬스터 등장. 무한 전투에서 보스를 잡은 뒤에는 단계를 올리고 다음 지역의 첫 몬스터로 넘어간다
@@ -562,6 +586,10 @@
     var kinds = this.waveKinds;
     var n = 0;
     var i;
+    if (this.tutorial) {
+      for (i = 0; i < this.waveCount; i++) kinds[i] = KIND_NORMAL;
+      return;
+    }
     for (i = 0; i < mix.normal; i++) kinds[n++] = KIND_NORMAL;
     for (i = 0; i < mix.elite; i++) kinds[n++] = KIND_ELITE;
     for (i = 0; i < mix.assault; i++) kinds[n++] = KIND_ASSAULT;
@@ -601,6 +629,7 @@
     }
 
     this.maxHp = this.endless && this.kind !== KIND_BOSS ? this._endlessHp(this.def.grade) : this.def.maxHp;
+    if (this.tutorial) this.maxHp = this.tutorial.waveHp[waveIndex];
     this.hp = this.maxHp;
     this.ringMax = this._ropeSec();
     var lateSlot = this.kind === KIND_ELITE || this.kind === KIND_BOSS ? this._passiveSlot('lateStart') : -1;
@@ -775,6 +804,28 @@
     return this.basePattern();
   };
 
+  // 보스 강습 진입 중: 막을 궤적이 화면에 보이는 구간 (이탈이 끝난 뒤 방어가 시작될 때까지)
+  StageCombat.prototype.isAssaultVisible = function () {
+    return this.state === STATE_ASSAULT && this.directTimer >= this.assaultExitSec();
+  };
+
+  // 지금 그어야 하는 궤적. 강습 진입 중에는 방어가 시작되기 전이라도 막을 궤적이다.
+  StageCombat.prototype.strokePattern = function () {
+    return this.isAssaultVisible() ? this.guardNodes : this.currentPattern();
+  };
+
+  // 궤적이 바뀐 직후의 유예를 갱신한다. 입력을 받지 않는 동안에는 줄지 않아, 잠금이 풀린 뒤부터 센다.
+  StageCombat.prototype._updateGrace = function (dt) {
+    var cur = this.strokePattern();
+    var open = this.isAssaultVisible() || (this.state === STATE_BATTLE && !this.isWarnLocked());
+    if (cur !== this._gracePattern || !open) {
+      this._gracePattern = cur;
+      this.patternGrace = this.cfg.patternGraceSec;
+    } else if (this.patternGrace > 0) {
+      this.patternGrace -= dt;
+    }
+  };
+
   // 적 본래 궤적 (보스 페이즈 궤적·기믹 변환 반영 / 무리 대형). 방어와 무관하게 화면의 몬스터 배치에 쓴다.
   StageCombat.prototype.basePattern = function () {
     if (!this.def) return null;
@@ -901,6 +952,11 @@
   };
 
   StageCombat.prototype.update = function (dt) {
+    this._advance(dt);
+    this._updateGrace(dt);
+  };
+
+  StageCombat.prototype._advance = function (dt) {
     // 피버: 전투 전체 정지, 피버 타이머만 흐른다 (기획서 4.5).
     // 보스 등장·처치·지역 이동 연출 중에는 반대로 피버 시간이 멈추고 연출이 흐른다 (2026-12-27 사용자 결정)
     if (this.feverPhase > 0 && !this.isFeverPaused()) {
@@ -927,7 +983,7 @@
       // 기믹 예고 중에는 스테이지·밧줄 공격 타이머 정지
       if (!this.isWarnLocked()) {
         this.elapsed += dt;
-        if (!this.isRopeStopped()) this.ringTimer -= dt / this.ropeSlow();
+        if (!this.ropeHold && !this.isRopeStopped()) this.ringTimer -= dt / this.ropeSlow();
         this._tickSkills(dt);
       }
       if (this.ringTimer <= 0 && this.groggy) {
@@ -982,12 +1038,7 @@
       }
     } else if (this.state === STATE_ASSAULT) {
       this.directTimer += dt;
-      var sa = this.bossCfg.sideAssault;
-      if (this.directTimer >= this.assaultExitSec() + this.assaultEnterSec()) {
-        this.posCol = this.assaultToCol;
-        this.state = STATE_BATTLE;
-        this._startGuard(this.dual ? this.bossCfg.dualAssault.ringSec : sa.guardRingSec);
-      }
+      if (this.directTimer >= this.assaultExitSec() + this.assaultEnterSec()) this._landAssault();
     } else if (this.state === STATE_GROGGY) {
       var gc = this.bossCfg.groggy;
       this.directTimer += dt;
@@ -1016,10 +1067,14 @@
   };
 
   // 드로잉 중 궤적이 바뀔 때마다 호출 (nodes: 궤적 버퍼, len: 유효 길이)
-  StageCombat.prototype.judgeStroke = function (nodes, len) {
-    if (this.state !== STATE_BATTLE || this.isWarnLocked() || this.skillCutin > 0 || this.feverPhase > 0) return STROKE_IGNORED;
+  // noMiss: true면 틀린 입력을 Miss 없이 버린다 (키보드 오입력 직후)
+  StageCombat.prototype.judgeStroke = function (nodes, len, noMiss) {
+    if (this.skillCutin > 0 || this.feverPhase > 0) return STROKE_IGNORED;
+    if (this.isAssaultVisible()) return this._judgeAssault(nodes, len);
+    if (this.state !== STATE_BATTLE || this.isWarnLocked()) return STROKE_IGNORED;
+    this._updateGrace(0); // 이번 프레임에 바뀐 궤적도 유예에 넣는다
 
-    if (this.guarding && this.dual) return this._judgeDual(nodes, len);
+    if (this.guarding && this.dual) return this._judgeDual(nodes, len, noMiss);
     // 그로기는 정타 한 번으로 끝난다 (타격 연출 중 추가 입력 무시)
     if (this.groggy && this.strikeTimer > 0) return STROKE_IGNORED;
 
@@ -1030,6 +1085,7 @@
       : M.progressSet(nodes, len, this.currentPattern());
     if (r === M.PROGRESS) return STROKE_PROGRESS;
     if (r === M.DEVIATE) {
+      if (noMiss || this.patternGrace > 0) return STROKE_IGNORED;
       this._miss();
       return STROKE_MISS;
     }
@@ -1062,6 +1118,8 @@
   // 목표 궤적 완성 전 릴리즈 (len: 릴리즈 시점 궤적 길이). 노드를 하나라도 거쳤으면 Miss.
   StageCombat.prototype.releaseStroke = function (len) {
     if (this.state !== STATE_BATTLE || this.isWarnLocked() || this.skillCutin > 0 || this.feverPhase > 0) return;
+    this._updateGrace(0);
+    if (this.patternGrace > 0) return;
     if (len > 0) this._miss();
   };
 
@@ -1145,7 +1203,7 @@
       this.state = STATE_SPAWN;
       this.spawnTimer = this.endlessCfg.bossRestSec;
       this.bus.emit(E.REGION_CHANGED, this.nextRegion);
-    } else if (this.kind === KIND_BOSS) {
+    } else if (this.kind === KIND_BOSS || (this.tutorial && this.waveIndex === this.waveCount - 1)) {
       this.state = STATE_CLEAR;
       this.resultTimer = this.cfg.resultDelaySec;
       this.bus.emit(E.STAGE_CLEARED, this.stageIndex, this.elapsed);
@@ -1396,6 +1454,28 @@
     this._startGuard(this.bossCfg.sideAssault.swarmGuardRingSec);
   };
 
+  // 보스가 도착 위치에 자리 잡고 방어가 시작된다
+  StageCombat.prototype._landAssault = function () {
+    this.posCol = this.assaultToCol;
+    this.state = STATE_BATTLE;
+    this._startGuard(this.dual ? this.bossCfg.dualAssault.ringSec : this.bossCfg.sideAssault.guardRingSec);
+  };
+
+  // 진입 연출 중의 입력 (2026-12-29 사용자 결정): 막을 궤적이 보이는 순간부터 받는다.
+  // 다 그으면 연출이 남아 있어도 바로 막는다. 틀린 입력은 Miss 없이 버린다.
+  StageCombat.prototype._judgeAssault = function (nodes, len) {
+    var M = POF.PatternMatcher;
+    var a = M.progress(nodes, len, this.dual ? this.dualA : this.guardNodes);
+    var b = this.dual ? M.progress(nodes, len, this.dualB) : M.DEVIATE;
+    if (a === M.COMPLETE || b === M.COMPLETE) {
+      this._landAssault();
+      if (this.dual) this._breakDual(a === M.COMPLETE);
+      else this._blockGuard();
+      return STROKE_BLOCK;
+    }
+    return a === M.PROGRESS || b === M.PROGRESS ? STROKE_PROGRESS : STROKE_IGNORED;
+  };
+
   StageCombat.prototype._startGuard = function (ringSec) {
     this.guarding = true;
     this.ringTimer = ringSec < this.ringMax ? ringSec : this.ringMax;
@@ -1412,7 +1492,7 @@
   };
 
   // 쌍두 공격 판정: 남은 두 궤적 중 어느 쪽이든 순서·방향 자유. 하나를 이으면 그 궤적만 사라지고, 둘 다 이으면 방어 성공.
-  StageCombat.prototype._judgeDual = function (nodes, len) {
+  StageCombat.prototype._judgeDual = function (nodes, len, noMiss) {
     var M = POF.PatternMatcher;
     var a = this.dualA ? M.progress(nodes, len, this.dualA) : M.DEVIATE;
     var b = this.dualB ? M.progress(nodes, len, this.dualB) : M.DEVIATE;
@@ -1425,6 +1505,7 @@
       return STROKE_BLOCK;
     }
     if (a === M.PROGRESS || b === M.PROGRESS) return STROKE_PROGRESS;
+    if (noMiss || this.patternGrace > 0) return STROKE_IGNORED;
     this._miss();
     return STROKE_MISS;
   };
@@ -1596,6 +1677,10 @@
     if (this.groggy) return;
     // 스킬 직후 오입력 페널티 무시 (기획서 4.4)
     if (this.missImmune > 0) return;
+    if (this.ropeHold) {
+      this.bus.emit(E.PATTERN_MISS, 0);
+      return;
+    }
     // 오입력 무효화 패시브 (카스미): 밧줄 타이머·콤보 모두 그대로
     for (var s = 0; s < this.missShield.length; s++) {
       if (this.missShield[s] > 0) {

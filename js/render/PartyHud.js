@@ -119,16 +119,27 @@
 
     var img = this.sprites ? this.sprites.partner(pd.id) : null;
     if (img) {
-      // 컷인 상반신 세로 크롭 (패널 비율에 맞춰 가로 폭 계산)
-      var c = pd.card;
+      // 컷인 상반신 세로 크롭: 얼굴이 모든 동료에서 같은 크기로 패널 가운데에 온다
+      var c = pd.face;
+      var pf = this.view.partyFace;
       var iw = img.naturalWidth;
       var ih = img.naturalHeight;
-      var sh = ih * c.height;
-      var sw = sh * w / h;
-      var sx = iw * c.cx - sw / 2;
+      var sw = iw * c.size * w / pf.size;
+      var sh = sw * h / w;
+      var sx = iw * c.x - sw / 2;
+      var sy = Math.max(0, ih * c.y - sh * pf.y);
       if (sx < 0) sx = 0;
       if (sx > iw - sw) sx = iw - sw;
-      ctx.drawImage(img, sx, ih * c.top, sw, sh, x, y, w, h);
+      if (c.look === (slot === 0 ? 1 : -1)) {
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+      } else {
+        // 화면 안쪽을 바라보게 좌우를 뒤집는다
+        ctx.save();
+        ctx.translate(x * 2 + w, 0);
+        ctx.scale(-1, 1);
+        ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+        ctx.restore();
+      }
     } else {
       // [Fallback] 상징색 패널
       ctx.globalAlpha = 0.4;

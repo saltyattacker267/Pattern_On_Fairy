@@ -65,6 +65,7 @@
     root.appendChild(this.layer);
     root.appendChild(this.countdown);
     this.summonFx = new POF.SummonFx(root);
+    this.screenFx = new POF.ScreenFx();
     root.appendChild(this.modal);
     root.appendChild(this.toast);
 
@@ -256,7 +257,8 @@
   };
 
   // 도움말 창 (로비·설정 공용): 위에 탭, 가운데 스크롤 내용, 아래 닫기
-  MenuUI.prototype.openHelp = function () {
+  // onClose: 닫은 뒤 할 일 (일시정지에서 열었으면 일시정지 창으로 돌아간다)
+  MenuUI.prototype.openHelp = function (onClose) {
     var self = this;
     var help = this.o.help;
     var m = this.modal;
@@ -281,7 +283,10 @@
     }
     box.appendChild(tabRow);
     box.appendChild(body);
-    box.appendChild(button('', '닫기', function () { self._closeModal(); }));
+    box.appendChild(button('', '닫기', function () {
+      self._closeModal();
+      if (onClose) onClose();
+    }));
     select(POF.HelpWindow.defaultTab(help));
     m.appendChild(box);
     m.classList.remove('hidden');
@@ -782,7 +787,7 @@
     r.gem.textContent = String(save.data.gem);
   };
 
-  // 화면 전환 (name: name / lobby / stages / party / codex / equip / summon / quests / settings / battle). 결과는 showResult
+  // 화면 전환 (name: title / name / lobby / stages / party / codex / equip / summon / quests / settings / battle). 결과는 showResult
   MenuUI.prototype.show = function (name) {
     if (name !== 'equip') {
       this._sellMode = false;
@@ -795,13 +800,16 @@
     this._res = null;
     this.o.save.refreshQuests();
     this.screen = name;
+    this.screenFx.stop();
     if (this.h.onScreenChange) this.h.onScreenChange(name);
     this._closeModal();
     this.countdown.classList.add('hidden');
     var L = this.layer;
     L.textContent = '';
     L.className = 'ui-layer ui-' + name;
-    if (name === 'name') this._buildName(L);
+    L.onclick = null;
+    if (name === 'title') this._buildTitle(L);
+    else if (name === 'name') this._buildName(L);
     else if (name === 'lobby') this._buildLobby(L);
     else if (name === 'stages') this._buildStages(L);
     else if (name === 'party') this._buildParty(L);
@@ -811,6 +819,52 @@
     else if (name === 'quests') this._buildQuests(L);
     else if (name === 'settings') this._buildSettings(L);
     else if (name === 'battle') this._buildBattle(L);
+  };
+
+  // 배경 그림과 떠다니는 빛 (초기 화면·로비)
+  MenuUI.prototype._buildBackdrop = function (L, cfg) {
+    var bg = el('div', 'ui-backdrop');
+    var img = el('img', '');
+    img.src = cfg.bg;
+    img.alt = '';
+    img.draggable = false;
+    bg.appendChild(img);
+    bg.appendChild(el('div', 'ui-backdrop-glow'));
+    this.screenFx.start(bg, cfg);
+    L.appendChild(bg);
+  };
+
+  // 초기 화면: 게임을 켤 때마다 처음 나온다. 아무 곳이나 누르면 시작 (2026-12-29 사용자 요청)
+  MenuUI.prototype._buildTitle = function (L) {
+    var self = this;
+    var sc = this.o.screens;
+    this._buildBackdrop(L, sc.title);
+    var logo = el('div', 'ui-title-logo');
+    var img = el('img', '');
+    img.src = sc.logo;
+    img.alt = 'Pattern on Fairy';
+    img.draggable = false;
+    logo.appendChild(img);
+    L.appendChild(logo);
+    var press = el('img', 'ui-title-press');
+    press.src = sc.pressStart;
+    press.alt = 'PRESS START';
+    press.draggable = false;
+    L.appendChild(press);
+    var left = false;
+    function start() {
+      if (left || self.screen !== 'title') return;
+      left = true;
+      window.removeEventListener('keydown', onKey);
+      L.classList.add('leaving');
+      setTimeout(function () { self.h.onTitle(); }, sc.leaveSec * 1000);
+    }
+    function onKey(e) {
+      if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+      start();
+    }
+    window.addEventListener('keydown', onKey);
+    L.onclick = start;
   };
 
   // 처음 이름 정하기 (첫 실행·데이터 초기화 뒤 한 번). 주인공 이름이자 랭킹에 남을 이름 (2026-12-27 사용자 요청)
@@ -831,7 +885,8 @@
         return;
       }
       save.setAccountName(input.value);
-      self.show('lobby');
+      input.blur(); // 휴대폰 키보드를 닫는다
+      self.h.onNamed();
     }
     input.addEventListener('keydown', function (e) {
       // 한글 조합을 끝내는 Enter는 넘긴다
@@ -850,6 +905,7 @@
 
   MenuUI.prototype._buildLobby = function (L) {
     var self = this;
+    this._buildBackdrop(L, this.o.screens.lobby);
     var top = el('div', 'ui-lobby-top');
     var acct = el('div', 'ui-account');
     acct.appendChild(el('div', 'ui-account-label', 'ACCOUNT'));
@@ -1235,6 +1291,10 @@
 
     box.appendChild(el('div', 'ui-set-title', '도움말'));
     box.appendChild(button('', '조작법 보기', function () { self.openHelp(); }));
+    var introRow = el('div', 'ui-row');
+    introRow.appendChild(button('', '스토리 보기', function () { self.h.onStory(); }));
+    introRow.appendChild(button('', '튜토리얼 하기', function () { self.h.onTutorial(); }));
+    box.appendChild(introRow);
 
     if (o.outgame.build === 'test') {
       box.appendChild(el('div', 'ui-set-title', '테스트'));
@@ -1254,7 +1314,7 @@
         { text: '취소', cls: '', onClick: function () {} },
         { text: '초기화', cls: 'ui-danger', onClick: function () {
           self.h.onReset();
-          self.show('name');
+          self.show('title');
           self.showToast('데이터를 초기화했습니다');
         } }
       ]);
@@ -1276,11 +1336,12 @@
     L.appendChild(button('ui-pause', 'II', function () { self.h.onPause(); }));
   };
 
-  // 일시정지 창: 진행(카운트다운 후 재개) / 포기
+  // 일시정지 창: 진행(카운트다운 후 재개) / 도움말 / 포기
   MenuUI.prototype.openPause = function () {
     var self = this;
     this._openModal('일시정지', '', [
       { text: '포기', cls: 'ui-danger', onClick: function () { self.h.onAbandon(); } },
+      { text: '도움말', cls: '', onClick: function () { self.openHelp(function () { self.openPause(); }); } }, // 2026-12-29 사용자 요청
       { text: '진행', cls: 'ui-primary', onClick: function () { self.h.onResume(); } }
     ]);
   };
@@ -1344,6 +1405,29 @@
     var foot = el('div', 'ui-row ui-footer');
     foot.appendChild(button('', r.cleared ? '한 번 더' : '재시도', function () { self.h.onRetry(); }));
     foot.appendChild(button('ui-primary', '확인', function () { self.show('stages'); }));
+    L.appendChild(foot);
+  };
+
+  // 튜토리얼 결과: 보상과 기록 없이 로비로 간다
+  MenuUI.prototype.showTutorialResult = function () {
+    var self = this;
+    this.screen = 'result';
+    if (this.h.onScreenChange) this.h.onScreenChange('result');
+    this._closeModal();
+    this.countdown.classList.add('hidden');
+    var L = this.layer;
+    L.textContent = '';
+    L.className = 'ui-layer ui-result';
+    L.appendChild(this._header('결과'));
+    var box = el('div', 'ui-result-box clear');
+    var title = el('div', 'ui-result-title');
+    title.appendChild(el('div', 'ui-clear-stage', 'TUTORIAL'));
+    title.appendChild(el('div', 'ui-clear-word', 'CLEAR'));
+    box.appendChild(title);
+    box.appendChild(el('div', 'ui-result-msg', '이제 스테이지에 도전할 수 있습니다.'));
+    L.appendChild(box);
+    var foot = el('div', 'ui-row ui-footer');
+    foot.appendChild(button('ui-primary', '로비로', function () { self.show('lobby'); }));
     L.appendChild(foot);
   };
 

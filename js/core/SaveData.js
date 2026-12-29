@@ -48,6 +48,7 @@
     return {
       accountName: DEFAULT_NAME,
       named: false,  // 처음 이름을 정했는지 (아니면 첫 화면에서 묻는다)
+      tutorialDone: false,  // 시작 컷씬과 튜토리얼을 마쳤는지 (건너뛰어도 true)
       feverHelpSeen: false, // 무한 전투 첫 진입 때 피버 도움말을 봤는지
       sound: { volume: POF.Sound.volumeDefault, muted: false }, // 효과음 음량 (0 ~ 1), 음소거
       party: party,
@@ -79,6 +80,7 @@
         // 이 항목이 생기기 전 저장은 기본 이름이 아니면 이미 정한 것으로 본다
         d.named = saved.named === true || d.accountName !== DEFAULT_NAME;
         d.feverHelpSeen = saved.feverHelpSeen === true;
+        d.tutorialDone = saved.tutorialDone !== false; // 튜토리얼이 생기기 전 저장은 마친 것으로 본다
         if (saved.sound && saved.sound.volume >= 0 && saved.sound.volume <= 1) {
           d.sound = { volume: saved.sound.volume, muted: saved.sound.muted === true };
         }
@@ -158,6 +160,11 @@
     this.data.named = true;
     this.save();
     return n;
+  };
+
+  SaveData.prototype.markTutorialDone = function () {
+    this.data.tutorialDone = true;
+    this.save();
   };
 
   SaveData.prototype.markFeverHelpSeen = function () {

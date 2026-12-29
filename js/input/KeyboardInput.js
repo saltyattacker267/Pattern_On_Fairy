@@ -53,5 +53,16 @@
     this.handler.onCancel();
   };
 
+  // 노드 키 1개를 궤적에 넣는다. 잇던 궤적과 어긋나 버려진 키는 새 궤적의 첫 키로 다시 넣어 본다.
+  // (잘못 누른 뒤 곧바로 고쳐 누른 첫 키가 버려지지 않게, 2026-12-29 사용자 결정)
+  // stroke: { length(), feed(node, noMiss) -> StageCombat.STROKE_*, clear() }
+  KeyboardInput.feedStroke = function (stroke, node, noMiss) {
+    var drawing = stroke.length() > 0;
+    var result = stroke.feed(node, noMiss);
+    if (!drawing || result !== POF.StageCombat.STROKE_IGNORED) return result;
+    stroke.clear();
+    return stroke.feed(node, noMiss);
+  };
+
   POF.KeyboardInput = KeyboardInput;
 })(window.POF = window.POF || {});

@@ -2,7 +2,7 @@
 // - 피해 스킬 (partners.js의 fx): pierce 관통 화살(록사나) / gust 바람 칼날(카탈리나) / bash 방패 충격(아이아스)
 //   pages 마법 책에서 날아가는 책장(셰헤라자드) / bats 박쥐 떼가 덮치고 핏빛이 주인공에게 돌아옴(카밀라)
 // - 에이다: 몬스터 위에 떠서 거꾸로 도는 시계
-// - 결빙이 걸리는 순간 몬스터 쪽 얼음 파동, 기절 중 몬스터 위 별
+// - 결빙이 걸리는 순간 몬스터 쪽 얼음 파동 (얼음에 갇히는 모습은 IceFx), 기절 중 몬스터 위 별
 // - 에이린: 실드가 남은 동안 주인공을 감싸는 옅은 막, 회복량 숫자 / 공격을 막으면 주인공 앞 충격파와 "방어!"
 // - 다온: 받는 동료에게 날아가는 빛
 // 전투 모델(StageCombat)은 읽기 전용으로만 참조한다.
@@ -20,8 +20,6 @@
   var SHEETS = 12;
   var HIT_AT = 0.2;        // 피해 스킬 연출에서 적에게 닿는 진행률
   var FROST_SEC = 0.5;
-  var ICE_IN_SEC = 0.18;   // 얼음이 솟는 시간
-  var ICE_OUT_SEC = 0.35;  // 얼음이 녹아 사라지는 시간
   var TEXT_SEC = 1.0;      // 회복량·방어 글자
   var BLOCK_SEC = 0.45;
   var GIVE_SEC = 0.6;
@@ -42,8 +40,6 @@
     this.partners = partners;
     this.mirror = mirrorGrid;
     this.sprites = sprites;
-    this._iceT = 0;        // 얼음이 솟은 시간
-    this._iceA = 0;        // 얼음 투명도 (풀릴 때 옅어진다)
     this.heroY = view.charTop + view.heroHeight * 0.4; // 주인공 몸 가운데
     this.bottomY = view.height * (view.topRatio + view.midRatio);
     this._shell = shellSprite();
@@ -95,8 +91,6 @@
       self._giveTo = to;
     });
     bus.on(E.STAGE_STARTED, function () {
-      self._iceA = 0;
-      self._iceT = 0;
       self._strikeT = -1;
       self._clockT = -1;
       self._frostT = -1;
@@ -148,13 +142,6 @@
     this._healT = step(this._healT, realDt, HEAL_SEC);
     this._blockT = step(this._blockT, realDt, BLOCK_SEC);
     this._giveT = step(this._giveT, realDt, GIVE_SEC);
-    if (this.combat.freezeTimer > 0 && this.combat.hp > 0) {
-      this._iceT += realDt;
-      this._iceA = 1;
-    } else {
-      this._iceA = Math.max(0, this._iceA - realDt / ICE_OUT_SEC);
-      if (this._iceA === 0) this._iceT = 0;
-    }
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.view.width, this.bottomY); // 컨트롤 존은 가리지 않는다
@@ -176,19 +163,6 @@
     if (this._healT >= 0) this._drawHeal(ctx, this._healT / HEAL_SEC);
     if (this._textT >= 0) this._drawText(ctx, this._textT / TEXT_SEC);
     ctx.restore();
-  };
-
-  // 몬스터 발밑에서 솟는 얼음 (x: 가운데, footY: 바닥, w: 폭, i: 몇 번째 몬스터인지에 따라 조금씩 늦게 솟는다)
-  StrikeFx.prototype.drawIce = function (ctx, x, footY, w, i) {
-    var img = this._iceA > 0 ? this.sprites.fx('ice') : null;
-    if (!img) return;
-    var k = clamp01((this._iceT - i * 0.05) / ICE_IN_SEC);
-    if (k <= 0) return;
-    var rise = k < 1 ? 1.15 * k * (2 - k) : 1 + 0.15 * Math.max(0, 1 - (this._iceT - i * 0.05 - ICE_IN_SEC) / 0.1); // 살짝 넘쳤다가 자리 잡는다
-    var h = w * img.height / img.width * rise;
-    ctx.globalAlpha = 0.92 * this._iceA;
-    ctx.drawImage(img, x - w / 2, footY + w * 0.1 - h, w, h);
-    ctx.globalAlpha = 1;
   };
 
   // 관통 화살: 동료 위치에서 몬스터 가운데를 지나 화면 밖까지 꿰뚫는 빛줄기 + 지나간 자리의 고리

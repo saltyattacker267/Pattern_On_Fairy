@@ -19,3 +19,8 @@
 | `gong` | gong_02.ogg | rubberduck | 100-cc0-sfx |
 | `stone` | bfh1_rock_hit_01.ogg | rubberduck | 75-cc0-breaking-falling-hit-sfx |
 | `clink` | clink1_0.wav | bmaczero | metal-impact-sounds |
+| `fuse` | fuse.ogg (원본 freesound.org/people/j1987/sounds/111325, CC0) | themightyglider | simple-fuse-sound |
+| `fire_crackle` | fire-1.wav | AntumDeluge | fire-crackling |
+
+`fuse`, `fire_crackle`은 2026-12-30에 받았다.
+동료 게이지 완충 소리(`ready`)는 녹음을 쓰지 않고 `sound_bake.py`가 계산으로 만든다.

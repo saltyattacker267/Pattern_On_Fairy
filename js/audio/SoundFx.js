@@ -35,7 +35,9 @@
     this._turn = {};     // 소리 이름 -> 다음에 낼 번호
     this._last = {};     // 소리 이름 -> 마지막 재생 시각 (ms)
     this._voices = [];   // 재생 중인 소리 { src, id }, 오래된 것부터
-    this._ropeIdx = cfg.ropeTicks;
+    this._ropeLeft = 0;     // 지난 갱신 때 밧줄에 남아 있던 시간
+    this._fuse = null;      // 타고 있는 밧줄 소리 { src, gain }
+    this._full = [];        // 슬롯별 게이지 완충 여부 (막 찼을 때 한 번만 소리를 낸다)
     this._skillHit = false; // 방금 피해 스킬이 적중함 (강화 소리를 겹쳐 내지 않는다)
   }
 
@@ -158,23 +160,56 @@
     this.play('node');
   };
 
-  // 밧줄 경고음: 경고 구간을 ropeTicks칸으로 나눠, 남은 시간이 다음 칸으로 줄 때마다 한 번 낸다.
-  // 시간이 멈춰 있으면 칸도 바뀌지 않아 소리가 나지 않는다. 전투 갱신 뒤 매 프레임 부른다.
+  // 밧줄 타는 소리: 경고 구간에서 밧줄이 실제로 줄어드는 동안에만 이어서 내고, 공격이 가까울수록 커지고 높아진다.
+  // 공격, 타격으로 시간이 늘어남, 결빙·기절·예고로 멈춤은 모두 남은 시간이 줄지 않은 것이라 바로 그친다.
+  // 전투 갱신 뒤 매 프레임 부른다. 전투가 갱신되지 않을 때(일시정지 등)는 stopRope를 부른다.
   SoundFx.prototype.watchRope = function (combat, warnSec) {
-    var n = this.cfg.ropeTicks;
-    var idx = combat.isGroggy() || combat.ringTimer > warnSec ? n : Math.floor(combat.ringTimer / warnSec * n);
-    if (idx < this._ropeIdx && idx < n) this.play('rope');
-    this._ropeIdx = idx;
+    var left = combat.ringTimer;
+    var burning = left < this._ropeLeft && left <= warnSec && !combat.isGroggy();
+    this._ropeLeft = left;
+    if (!burning) {
+      this.stopRope();
+      return;
+    }
+    if (!this._fuse) this._startRope();
+    if (!this._fuse) return;
+    var near = 1 - left / warnSec; // 0: 막 시작, 1: 공격 직전
+    this._fuse.gain.gain.value = this.cfg.ropeFrom + (1 - this.cfg.ropeFrom) * near;
+    this._fuse.src.playbackRate.value = Math.pow(2, this.cfg.ropeRise * near / 12);
+  };
+
+  SoundFx.prototype._startRope = function () {
+    if (!this.ctx || this.ctx.state !== 'running' || this.muted || this.volume <= 0) return;
+    var src = this.ctx.createBufferSource();
+    var gain = this.ctx.createGain();
+    src.buffer = this._buffer('rope');
+    src.loop = true;
+    src.connect(gain);
+    gain.connect(this.master);
+    src.onended = function () {
+      src.disconnect();
+      gain.disconnect();
+    };
+    src.start();
+    this._fuse = { src: src, gain: gain };
+  };
+
+  SoundFx.prototype.stopRope = function () {
+    if (!this._fuse) return;
+    var t = this.ctx.currentTime;
+    this._fuse.gain.gain.setTargetAtTime(0, t, this.cfg.ropeFadeSec);
+    this._fuse.src.stop(t + this.cfg.ropeFadeSec * 5);
+    this._fuse = null;
   };
 
   // 전투 이벤트 → 소리. 타격음은 돌진이 닿는 순간에 내야 하므로 FieldRenderer의 onImpact로 받는다 (impact)
+  // 피격음도 적의 공격이 닿는 순간에 내므로 AttackFx의 onLand로 받는다 (main.js)
   SoundFx.prototype.bindCombat = function (bus, combat) {
     var self = this;
     function on(type, id) {
       bus.on(type, function () { self.play(id); });
     }
     on(E.PATTERN_HIT, 'dash');
-    on(E.MONSTER_ATTACK, 'hurt');
     on(E.PARTNER_SKILL, 'cutin');
     on(E.GUARD_BLOCK, 'block');
     on(E.ATTACK_BLOCKED, 'block');
@@ -186,11 +221,15 @@
     on(E.FEVER_START, 'feverStart');
     on(E.FEVER_END, 'feverEnd');
     bus.on(E.MONSTER_SPAWNED, function () {
-      self._ropeIdx = self.cfg.ropeTicks;
       if (combat.isBoss()) self.play('bossSiren');
     });
     bus.on(E.MONSTER_KILLED, function () { self.play(combat.isBoss() ? 'bossKill' : 'kill'); });
     on(E.FEVER_BOLT, 'hit');
+    bus.on(E.ENERGY, function (slot, value) {
+      var full = combat.energyCap[slot] > 0 && value >= combat.energyCap[slot];
+      if (full && !self._full[slot]) self.play('ready');
+      self._full[slot] = full;
+    });
     bus.on(E.SKILL_HIT, function () {
       self._skillHit = true;
       self.play('skillHit');

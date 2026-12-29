@@ -9,6 +9,7 @@
   var SIZE = STEP * 2 + PAD * 2;
   var DRAW_TO = 0.55;  // 한 바퀴 중 선 긋기가 끝나는 시점
   var DRAW_FROM = 0.1;
+  var START_COLORS = '#FF4D4D;#FFB84D;#F4FF4D;#4DFF88;#4DC8FF;#B34DFF;#FF4D4D'; // 전투 화면의 무지개색 순환
 
   function nodeX(n) { return PAD + ((n - 1) % 3) * STEP; }
   function nodeY(n) { return PAD + (2 - Math.floor((n - 1) / 3)) * STEP; }
@@ -56,6 +57,26 @@
     animate(f, 'opacity', keepOn ? '1;1;1;1;0' : '1;1;1;0;0', keepOn ? '0;0.1;0.5;0.95;1' : '0;0.1;0.6;0.75;1', sec);
   }
 
+  // 보스 시작 지점: 전투 화면처럼 색이 바뀌며 맥동하는 고리 (FieldRenderer._drawBossMarkers)
+  function startRing(root, n) {
+    var ring = svg('circle', { cx: nodeX(n), cy: nodeY(n), r: 24, class: 'help-start' }, root);
+    animate(ring, 'r', '23;27;23', '0;0.5;1', 1);
+    animate(ring, 'stroke', START_COLORS, '0;0.17;0.33;0.5;0.67;0.83;1', 2);
+  }
+
+  // 키 누름 표시: 선이 닿는 순서대로 그 자리의 키가 눌린다 (누르고 있기는 마지막 키가 눌린 채 남는다)
+  function keyPresses(root, demo, sec) {
+    var len = pathLength(demo.path);
+    for (var i = 0; i < demo.path.length; i++) {
+      var n = demo.path[i];
+      var at = DRAW_FROM + (DRAW_TO - DRAW_FROM) * pathLength(demo.path.slice(0, i + 1)) / len;
+      var end = demo.hold && i === demo.path.length - 1 ? 0.95 : at + 0.1;
+      var key = svg('circle', { cx: nodeX(n), cy: nodeY(n), r: 21, class: 'help-press', opacity: 0 }, root);
+      svg('animate', { attributeName: 'opacity', values: '0;1;0;0', keyTimes: '0;' + at + ';' + end + ';1', calcMode: 'discrete',
+        dur: sec + 's', repeatCount: 'indefinite' }, key);
+    }
+  }
+
   function buildDemo(demo, cfg, labels) {
     var wrap = el('div', 'help-demo');
     var root = svg('svg', { viewBox: '0 0 ' + SIZE + ' ' + SIZE }, wrap);
@@ -66,6 +87,8 @@
       var on = demo.track && demo.track.indexOf(n) >= 0;
       svg('circle', { cx: nodeX(n), cy: nodeY(n), r: demo.labels ? 19 : 15, class: 'help-node' + (on ? ' on' : '') }, root);
     }
+    if (demo.track) startRing(root, demo.track[0]);
+    if (demo.track) startRing(root, demo.track[demo.track.length - 1]);
     if (demo.monsters) {
       for (i = 0; i < demo.monsters.length; i++) {
         svg('image', { href: cfg.monsterImage, x: nodeX(demo.monsters[i]) - 25, y: nodeY(demo.monsters[i]) - 27, width: 50, height: 50 }, root);
@@ -77,8 +100,9 @@
       animate(line, 'stroke-dashoffset', len + ';' + len + ';0;0', '0;' + DRAW_FROM + ';' + DRAW_TO + ';1', sec);
     }
     if (demo.labels) {
+      if (demo.path) keyPresses(root, demo, sec);
       for (n = 1; n <= 9; n++) {
-        svg('text', { x: nodeX(n), y: nodeY(n) + 6, class: 'help-key' }, root).textContent = labels[demo.labels][n];
+        svg('text', { x: nodeX(n), y: nodeY(n) + 6, class: 'help-key' }, root).textContent = labels.digit[n] + ' ' + labels.letter[n];
       }
     }
     if (demo.hold) {

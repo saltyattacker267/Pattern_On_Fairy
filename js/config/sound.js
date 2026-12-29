@@ -13,7 +13,9 @@
     volumeDefault: 0.5,   // 처음 효과음 음량 (0 ~ 1)
     volumeStep: 0.1,      // 설정 화면에서 한 번에 바뀌는 양
     maxVoices: 12,        // 동시에 나는 소리 수
-    ropeTicks: 4,         // 밧줄 경고 구간(combat.ropeWarnSec) 동안 경고음 횟수
+    ropeFrom: 0.45,       // 밧줄 타는 소리: 공격 combat.ropeWarnSec초 전에 이 크기(vol의 비율)로 시작해 공격 직전 1이 된다
+    ropeRise: 4,          // 공격 직전까지 높아지는 음 (반음 수)
+    ropeFadeSec: 0.02,    // 밧줄이 멈추면 소리가 잦아드는 빠르기 (뚝 끊기면 잡음이 난다)
     // 누르면 버튼 소리를 내는 메뉴 요소
     clickSelector: 'button, .ui-stage-card, .ui-slot, .ui-tile, .ui-codex-art, .ui-equip-icon',
 
@@ -48,13 +50,14 @@
       bossKill: { label: '보스 처치', vol: 0.95, gapMs: 300, prio: true, files: ['bossKill'] },
       cutin: { label: '동료 스킬 컷인', vol: 0.75, gapMs: 150, prio: true, files: ['cutin'] },
       skillHit: { label: '동료 스킬 적중', vol: 0.95, gapMs: 100, prio: true, files: ['skillHit'] },
+      ready: { label: '동료 게이지 완충', vol: 0.6, gapMs: 200, prio: true, files: ['ready'] },
       buff: { label: '동료 스킬 강화', vol: 0.65, gapMs: 100, prio: true, files: ['buff'] },
       feverStart: { label: '피버 시작', vol: 0.85, gapMs: 300, prio: true, files: ['feverStart'] },
       feverEnd: { label: '피버 종료', vol: 0.65, gapMs: 300, prio: true, files: ['feverEnd'] },
 
       // 위험
       hurt: { label: '피격', vol: 0.85, gapMs: 100, prio: true, files: ['hurt'] },
-      rope: { label: '밧줄 경고 1회', vol: 0.5, gapMs: 80, files: ['rope'] },
+      rope: { label: '밧줄 타는 소리 (이어짐)', vol: 0.45, gapMs: 80, files: ['rope'] },
       bossSiren: { label: '보스 등장', vol: 0.75, gapMs: 500, prio: true, files: ['bossSiren'] },
       gimmickWarn: { label: '기믹 예고', vol: 0.75, gapMs: 200, prio: true, files: ['gimmickWarn'] },
       assault: { label: '측면 강습', vol: 0.7, gapMs: 200, prio: true, files: ['assault'] },

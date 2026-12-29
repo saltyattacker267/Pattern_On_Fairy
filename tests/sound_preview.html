@@ -58,6 +58,23 @@
       document.getElementById(box).appendChild(b);
     }
     function later(sec, fn) { setTimeout(fn, sec * 1000); }
+    // 경고 구간부터 left초가 남을 때까지 밧줄을 태운다
+    function burnRope(left, done) {
+      var rope = { ringTimer: C.ropeWarnSec + 0.05, isGroggy: function () { return false; } };
+      var last = performance.now();
+      (function step() {
+        var now = performance.now();
+        rope.ringTimer -= (now - last) / 1000;
+        last = now;
+        if (rope.ringTimer <= left) {
+          fx.stopRope();
+          done();
+          return;
+        }
+        fx.watchRope(rope, C.ropeWarnSec);
+        requestAnimationFrame(step);
+      })();
+    }
     function stroke(at, nodes, crit) {
       for (var i = 1; i <= nodes; i++) (function (n) { later(at + n * 0.09, function () { fx.node(); }); })(i);
       var hit = at + nodes * 0.09;
@@ -68,9 +85,11 @@
     add('seq', '일반 공격', '3칸 잇기 → 타격', function () { stroke(0, 3, false); });
     add('seq', '치명타로 처치', '4칸 → 치명타 → 처치', function () { later(stroke(0, 4, true), function () { fx.play('kill'); }); });
     add('seq', '빠른 연속 공격', '5번 연속', function () { for (var i = 0, t = 0; i < 5; i++) t = stroke(t, 3, i === 3); });
-    add('seq', '밧줄이 다 타서 피격', '경고음 → 피격', function () {
-      for (var i = 0; i < cfg.ropeTicks; i++) later(i * C.ropeWarnSec / cfg.ropeTicks, function () { fx.play('rope'); });
-      later(C.ropeWarnSec, function () { fx.play('hurt'); });
+    add('seq', '밧줄이 다 타서 피격', '타는 소리 → 피격', function () {
+      burnRope(0, function () { fx.play('hurt'); });
+    });
+    add('seq', '밧줄이 타다가 공격 성공', '타는 소리 → 타격으로 그침', function () {
+      burnRope(0.3, function () { fx.impact(false); });
     });
     add('seq', '동료 스킬', '공격 → 컷인 → 적중', function () {
       var t = stroke(0, 3, false);

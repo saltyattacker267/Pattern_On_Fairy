@@ -266,6 +266,8 @@ Pose: berserk colossal Z-shaped storm stance filling the entire 1:1 square (node
 
 ### 4.3 3스테이지 보스: 스파이더 퀸 (`boss_3`) - 독늪의 여왕
 
+> **색 변경 (2026-12-29 사용자 결정):** 보스 색이 보라로 몰려 있어 거미는 독 초록으로 바꿨다. 껍질은 짙은 이끼 초록, 알주머니는 독 연두, 눈은 주황 그대로다. 그림은 다시 생성하지 않고 `idle`과 `groggy`의 보라색만 초록으로 바꿨다 (바꾸기 전 파일은 `assets/_raw/boss_3_idle_purple.png`, `boss_3_groggy_purple.png`). 아래 블록으로 다시 생성할 때는 plum·violet을 `dark mossy green`·`glossy toxic lime-green`으로 바꿔 쓴다.
+
 **IDENTITY**
 ```
 A terrifying giant swamp spider queen brooding corrupted void eggs: colossal dark charcoal-plum and mossy toxic-green armored arachnid carapace crowned with jagged chitin horns, cluster of glossy bright spider eyes staring straight ahead, huge dripping dark venomous fangs tipped in toxic chartreuse-green, eight long segmented razor-barbed chitin legs banded with swamp moss and toxic olive, and a swollen ornate dark plum abdomen patterned with deep violet void egg-sacs.
