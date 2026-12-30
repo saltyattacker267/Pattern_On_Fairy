@@ -47,7 +47,8 @@
     },
     list: {
       kasumi: {
-        id: 'kasumi', name: '카스미', color: '#B36BFF', fx: 'tear', gaugeCells: 6, card: { cx: 0.56, top: 0.10, faceY: 0.225 }, face: { x: 0.625, y: 0.260, size: 0.060, look: 1 }, backHead: { x: 0.39, y: 0.08 },
+        id: 'kasumi', name: '카스미', color: '#B36BFF', fx: 'tear', gaugeCells: 6, card: { cx: 0.56, top: 0.10, faceY: 0.225 }, face: { x: 0.625, y: 0.260, size: 0.060, look: 1 }, backHead: { x: 0.48, y: 0.128 },
+        wings: { sec: 0.50, lag: 0.30, beats: 2, left: { root: 0.4832, tip: 0.0515 }, right: { root: 0.5417, tip: 0.9259 }, clear: true },
         active: { type: 'halve', hpPct: 0.5, minPct: 4.0, bossPct: 4.0, label: '그림자 가르기' }, // 액티브 이름을 바꾸면 skill_text_bake.py를 다시 실행한다 (컷인 글자 그림)
         passive: { type: 'missShield', count: 1, label: '실수 무효' },
         // 현재 체력 절반(hpPct)은 고정 (2026-12-27 사용자 결정)
@@ -59,6 +60,7 @@
       bjorn: {
         id: 'bjorn', name: '비요른', color: '#FF5A3A', backScale: 1.08, edge: 'fire', gaugeCells: 7, // [임시값] 4칸은 버프(5초) 중에 다시 차서 연속 발동 → 8칸 (2026-12-13 실기기 피드백) → 7칸 (2026-12-27 밸런스 점검)
         card: { cx: 0.548, top: 0.10, faceY: 0.267 }, face: { x: 0.555, y: 0.280, size: 0.065, look: 1 }, backHead: { x: 0.48, y: 0.15 },
+        wings: { sec: 0.40, lag: 0.00, beats: 4, left: { root: 0.4531, tip: 0.0497 }, right: { root: 0.5039, tip: 0.9358 }, clear: true, front: true },
         active: { type: 'slashBuff', addPct: 1.0, sec: 5.0, label: '참격 강화' },
         passive: { type: 'critAfterSkill', label: '확정 치명타' },
         growth: [
@@ -70,6 +72,7 @@
       roxana: {
         id: 'roxana', name: '록사나', color: '#FF7EB6', backScale: 1.18, fx: 'pierce', gaugeCells: 4,
         card: { cx: 0.50, top: 0.05, faceY: 0.19 }, face: { x: 0.508, y: 0.215, size: 0.051, look: 1 }, backHead: { x: 0.49, y: 0.17 },
+        wings: { sec: 0.40, lag: 0.25, beats: 3, left: { root: 0.4630, tip: 0.0995 }, right: { root: 0.5191, tip: 0.8420 }, clear: true, front: true },
         active: { type: 'strike', atkPct: 2.0, label: '관통 사격' },
         passive: { type: 'weakCrit', hpBelow: 0.5, critAdd: 0.3, label: '약점 포착' },
         growth: [
@@ -81,6 +84,7 @@
         id: 'catalina', name: '카탈리나', color: '#6EC8FF', backScale: 1.08, fx: 'gust', edge: 'wind', gaugeCells: 4,
         card: { cx: 0.52, top: 0.05, faceY: 0.19 }, face: { x: 0.535, y: 0.213, size: 0.063, look: 1 }, backHead: { x: 0.45, y: 0.095 },
         // 밧줄 절반 속도 (2026-12-28 사용자 승인: 드로잉 제한 시간이 없어 "판정 시간 2배"를 바꿈)
+        wings: { sec: 0.25, lag: 0.00, beats: 3, left: { root: 0.5023, tip: 0.1071 }, right: { root: 0.5637, tip: 0.9248 }, clear: true },
         active: { type: 'strike', atkPct: 1.0, ropeMult: 2.0, label: '순풍' },
         passive: { type: 'comboKeep', keepPct: 0.5, label: '콤보 유지' },
         growth: [
@@ -92,6 +96,7 @@
       aias: {
         id: 'aias', name: '아이아스', color: '#9AA7B8', backScale: 1.08, fx: 'bash', edge: 'steel', gaugeCells: 4,
         card: { cx: 0.50, top: 0.04, faceY: 0.18 }, face: { x: 0.503, y: 0.203, size: 0.068, look: -1 }, backHead: { x: 0.44, y: 0.105 },
+        wings: { sec: 0.25, lag: 0.00, beats: 4, left: { root: 0.4311, tip: 0.0729 }, right: { root: 0.5567, tip: 0.8877 }, clear: true, front: true },
         active: { type: 'strike', atkPct: 1.0, stunSec: 1.5, defPct: 0.4, defSec: 8.0, label: '방패 강타' },
         passive: { type: 'survive', count: 1, healPct: 5.0, invulnSec: 2.0, label: '불굴' },
         growth: [
@@ -105,6 +110,7 @@
       eirin: {
         id: 'eirin', name: '에이린', color: '#5ED17A', backScale: 1.2, edge: 'leaf', gaugeCells: 6,
         card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.498, y: 0.195, size: 0.062, look: -1 }, backHead: { x: 0.51, y: 0.165 },
+        wings: { sec: 0.55, lag: 0.30, beats: 3, left: { root: 0.4722, tip: 0.0833 }, right: { root: 0.5197, tip: 0.8061 }, clear: true, front: true },
         active: { type: 'heal', healPct: 4.0, label: '생명의 숨결' },
         passive: { type: 'attackShield', count: 1, label: '숲의 가호' },
         growth: [
@@ -115,6 +121,7 @@
         id: 'aleksei', name: '알렉세이', color: '#9EE6FF', backScale: 1.12, edge: 'ice', gaugeCells: 5,
         card: { cx: 0.49, top: 0.03, faceY: 0.175 }, face: { x: 0.498, y: 0.194, size: 0.063, look: -1 }, backHead: { x: 0.52, y: 0.1 },
         // 보스는 절반 시간만 정지 (2026-12-28 사용자 승인, 이전 보스 면역)
+        wings: { sec: 0.60, lag: 0.00, beats: 3, left: { root: 0.4323, tip: 0.0590 }, right: { root: 0.4838, tip: 0.8328 }, clear: true },
         active: { type: 'freeze', freezeSec: 4.0, bossMult: 0.5, label: '완전 결빙' },
         passive: { type: 'ropeAdd', addSec: 0.3, label: '냉기' },
         growth: [
@@ -126,6 +133,7 @@
         id: 'daon', name: '다온', color: '#F0B8FF', backScale: 1.06, edge: 'prism', gaugeCells: 4,
         card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.499, y: 0.208, size: 0.060, look: -1 }, backHead: { x: 0.51, y: 0.155 },
         // 줄 동료가 없거나 이미 가득 차 있어도 발동은 막지 않는다 (2026-12-28 사용자 결정: 유저가 판단)
+        wings: { sec: 0.70, lag: 0.30, beats: 3, left: { root: 0.4734, tip: 0.0625 }, right: { root: 0.5226, tip: 0.9352 }, clear: true, front: true },
         active: { type: 'energyGive', givePct: 0.4, label: '공명' },
         passive: { type: 'startEnergy', startPct: 0.3, label: '시작 충전' },
         growth: [
@@ -138,6 +146,7 @@
         id: 'ada', name: '에이다', color: '#FFC83D', backScale: 1.03, edge: 'gear', gaugeCells: 7,
         card: { cx: 0.50, top: 0.06, faceY: 0.21 }, face: { x: 0.503, y: 0.246, size: 0.072, look: -1 }, backHead: { x: 0.49, y: 0.10 },
         // 스테이지 제한 시간이 없어 "타이머 +5초"를 바꿨다
+        wings: { sec: 0.45, lag: 0.00, beats: 2, left: { root: 0.4565, tip: 0.0731 }, right: { root: 0.5050, tip: 0.7963 } },
         active: { type: 'rewind', sec: 5.0, slowMult: 2.0, label: '시간 되감기' },
         passive: { type: 'lateStart', lateSec: 2.0, label: '시간 벌기' },
         growth: [
@@ -149,6 +158,7 @@
         id: 'scheherazade', name: '셰헤라자드', color: '#2EC4A0', backScale: 1.14, fx: 'pages', edge: 'page', gaugeCells: 5,
         card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.492, y: 0.214, size: 0.072, look: -1 }, backHead: { x: 0.5, y: 0.14 },
         // 피버가 없는 일반 전투에서는 자기 게이지를 채운다
+        wings: { sec: 0.25, lag: 0.00, beats: 3, left: { root: 0.4988, tip: 0.0810 }, right: { root: 0.5428, tip: 0.9456 }, clear: true },
         active: { type: 'strike', atkPct: 1.0, chargePct: 0.25, label: '천일야화' },
         passive: { type: 'story', feverSec: 1.0, killPct: 0.1, label: '이어지는 이야기' },
         growth: [
@@ -161,6 +171,8 @@
       camilla: {
         id: 'camilla', name: '카밀라', color: '#C2364F', backScale: 1.0, fx: 'bats', edge: 'blood', gaugeCells: 6,
         card: { cx: 0.50, top: 0.03, faceY: 0.17 }, face: { x: 0.493, y: 0.206, size: 0.067, look: -1 }, backHead: { x: 0.49, y: 0.045 },
+        // 날갯짓: 날개 뿌리와 바깥 끝의 가로 위치 (그림 폭 비율, 오른쪽을 보는 그림 기준)
+        wings: { sec: 1.00, lag: 0.25, beats: 2, left: { root: 0.4606, tip: 0.0347 }, right: { root: 0.5208, tip: 0.9699 } },
         active: { type: 'strike', atkPct: 1.0, healPct: 1.0, label: '흡혈' },
         passive: { type: 'regen', everySec: 5.0, healPct: 1.0, label: '재생' }, // 회복 비율은 그대로, 돌파는 주기만 줄인다 (기획서 2.4)
         growth: [

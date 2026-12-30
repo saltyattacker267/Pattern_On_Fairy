@@ -47,6 +47,8 @@
     this.partners = partners;
     this.cfg = skillCfg;
     this.mirror = mirrorGrid;
+    this.legFade = null;  // LegFade (main.js가 연결)
+    this.wingFlap = null; // WingFlap (날개가 있는 동료의 날갯짓, main.js가 연결)
     this.field = null;   // FieldRenderer (번갈아 공격할 때 동료가 자리를 비웠는지 읽는다, main.js가 연결)
     this.topH = view.height * view.topRatio;
     this.midH = view.height * view.midRatio;
@@ -128,6 +130,7 @@
       var pd = this.partners[p];
       if (!pd) continue;
       if (this.sprites) this.sprites.preloadPartnerBack(pd.id);
+      if (this.sprites && pd.wings) this.sprites.preloadPartnerWings(pd.id, !!pd.wings.front);
       if (pd.active.type === 'slashBuff') this._buffSlot = p;
       if (pd.active.defPct) this._defSlot = p;
     }
@@ -138,18 +141,19 @@
   }
 
   // 중단 필드 동료 백뷰 + 몬스터 위 스킬 연출 (FieldRenderer.renderHero 다음 = 주인공 위, FieldRenderer.renderFront 이전에 그린다)
-  // 동료 백뷰는 컨트롤 존 경계에서 잘린다.
+  // 동료 백뷰의 다리는 컨트롤 존에서 흐려진다 (LegFade. 주인공까지 그린 뒤 여기서 한 번에 덮는다).
   SkillFx.prototype.renderField = function (ctx, realDt) {
     this._time += realDt;
     var v = this.view;
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, v.width, this.topH + this.midH);
+    ctx.rect(0, 0, v.width, this.legFade ? this.legFade.bottom : this.topH + this.midH);
     ctx.clip();
     for (var s = 0; s < this.partners.length; s++) {
       if (this.partners[s]) this._drawPartnerBack(ctx, s, v.partnerBackX[s]);
     }
     ctx.restore();
+    if (this.legFade) this.legFade.end(ctx);
     if (this._slashT >= 0) {
       this._slashT += realDt;
       if (this._slashT >= SLASH_SEC) this._slashT = -1;
@@ -451,13 +455,15 @@
     var combat = this.combat;
     var t = this._time;
     var hh = POF.PartnerPose.height(this.view, pd, slot);
-    var bob = Math.sin(t * 2 + slot * 1.7) * 3;
+    var parts = this.wingFlap && pd.wings && this.sprites ? this.sprites.partnerWings(pd.id) : null;
+    var bob = parts ? this.wingFlap.bob(t, hh, pd.wings) : Math.sin(t * 2 + slot * 1.7) * 3; // 날갯짓하는 동료는 날개와 박자를 맞춘다
     var cy = POF.PartnerPose.centerY(this.view, pd, slot) + bob;
     var away = this.field !== null && this.field.isAway(slot); // 돌진 중에는 완충 표시도 잠시 숨긴다
     var full = !away && combat.energy[slot] >= combat.energyCap[slot];
     var facing = this.view.partnerBackFacing[slot];
     var img = this.sprites ? this.sprites.partnerBack(pd.id, facing) : null;
     var hw = img ? hh * img.naturalWidth / img.naturalHeight : hh * 0.6;
+    if (img && parts) img = this.wingFlap.compose(slot, parts, pd.wings, t, hh * ctx.canvas.height / this.view.height, facing === 'left');
 
     // 완충 오오라: 일러스트 테두리에서 열기가 피어오른다 / 스킬 적용 직후 섬광
     var flash = this._applyT >= 0 && this._applySlot === slot ? 1 - this._applyT / 0.4 : 0;
@@ -516,7 +522,8 @@
   // 1) 바깥 빛 번짐(맥동) 2) 위로 밀리며 흔들리고 흐려지는 실루엣 여러 겹 → 외곽선에서 열기가 피어오르는 느낌.
   // full: 완충 오오라 세기(0/1), flash: 스킬 적용 직후 섬광(1→0)
   SkillFx.prototype._drawHeatAura = function (ctx, slot, img, cx, cy, hw, hh, full, flash) {
-    var sil = this._getSilhouette(slot, img);
+    // 날갯짓하는 동료는 지금 날개 모양으로 매번 만든다
+    var sil = img.naturalWidth ? this._getSilhouette(slot, img) : this.wingFlap.silhouette(slot, this.partners[slot].color);
     if (!sil) return;
     var t = this._time;
     var color = this.partners[slot].color;

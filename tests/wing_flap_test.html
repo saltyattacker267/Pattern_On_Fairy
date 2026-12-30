@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>날갯짓 시험 (카밀라)</title>
+<style>
+body { margin: 0; padding: 16px; background: #15122B; color: #EDEAFF; font-family: sans-serif; line-height: 1.5; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 16px; margin: 24px 0 8px; color: #B9A8FF; }
+p { margin: 0; font-size: 14px; color: #C8C2EE; max-width: 640px; }
+.row { display: flex; gap: 12px; flex-wrap: wrap; }
+figure { margin: 0; }
+figcaption { margin-top: 4px; font-size: 14px; text-align: center; }
+canvas { display: block; border-radius: 8px; }
+#tune { display: flex; gap: 20px; flex-wrap: wrap; align-items: flex-start; }
+#sliders { width: 320px; max-width: 100%; }
+label { display: block; margin-bottom: 10px; font-size: 14px; }
+label span { float: right; color: #FFE600; }
+input[type=range] { width: 100%; box-sizing: border-box; height: 28px; margin: 0; }
+button { min-height: 44px; padding: 0 16px; margin: 0 8px 8px 0; border: 1px solid #B9A8FF; border-radius: 8px; background: #2A2450; color: #EDEAFF; font-size: 15px; }
+#out { font-family: monospace; font-size: 13px; color: #C8C2EE; overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<h1>날갯짓 시험 (카밀라)</h1>
+<p>1번은 지금 게임의 정지 그림입니다. 2~5번을 비교해 보고, 아래에서 직접 조절할 수도 있습니다. 게임에는 5번 값으로 넣었습니다.</p>
+
+<h2>게임에서 보이는 크기</h2>
+<div class="row" id="small"></div>
+
+<h2>직접 조절</h2>
+<div id="tune">
+  <canvas id="big"></canvas>
+  <div id="sliders">
+    <div id="presets"></div>
+    <div id="ranges"></div>
+    <button type="button" id="pause">멈춤</button>
+    <p id="out"></p>
+  </div>
+</div>
+
+<script>
+// 값: sec 한 번 치는 시간(초), fold 접는 정도(폭 비율), lift 날개 끝이 오르내리는 폭(그림 높이 비율),
+//     lag 끝이 늦게 따라오는 정도(주기 비율), bob 몸이 오르내리는 폭(그림 높이 비율)
+var PRESETS = [
+  { name: '1 지금 (정지)', sec: 1, fold: 0, lift: 0, lag: 0, bob: 0 },
+  { name: '2 잔잔하게', sec: 1.6, fold: 0.14, lift: 0.025, lag: 0.10, bob: 0.006 },
+  { name: '3 보통', sec: 0.9, fold: 0.26, lift: 0.045, lag: 0.12, bob: 0.010 },
+  { name: '4 빠르고 크게', sec: 0.5, fold: 0.38, lift: 0.060, lag: 0.14, bob: 0.012 },
+  { name: '5 사용자 선택 (12-30)', sec: 0.5, fold: 0.6, lift: 0, lag: 0.3, bob: 0.01 }
+];
+var FIELDS = [
+  ['sec', '한 번 치는 시간 (초)', 0.2, 3, 0.05], ['fold', '접는 정도', 0, 0.6, 0.02], ['lift', '날개 끝이 오르내리는 폭', 0, 0.12, 0.005],
+  ['lag', '끝이 늦게 따라오는 정도', 0, 0.3, 0.01], ['bob', '몸이 오르내리는 폭', 0, 0.03, 0.001]
+];
+// 저장된 그림(864x1152) 기준 날개 뿌리와 바깥 끝
+var W = 864, H = 1152, STRIPS = 28;
+var WINGS = { left: { root: 398, tip: 30 }, right: { root: 450, tip: 838 } };
+var img = {}, bg = new Image(), views = [], t = 0, last = 0, paused = false;
+var tune = {};
+
+function wave(phase) { return Math.sin(phase * Math.PI * 2); }
+
+// 날개를 세로 띠로 나눠 뿌리에서 바깥으로 이어 그린다. 띠마다 폭을 줄이고 기울여서 끊긴 곳 없이 휜다
+function drawWing(g, image, wing, p, phase) {
+  var dir = wing.tip > wing.root ? 1 : -1;
+  var len = Math.abs(wing.tip - wing.root);
+  var step = len / STRIPS;
+  // 뿌리 안쪽 (움직이지 않음)
+  var inner = dir > 0 ? wing.root - 40 : wing.root;
+  g.drawImage(image, inner, 0, 40, H, inner, 0, 40, H);
+  var x = wing.root, y = 0;
+  for (var i = 0; i < STRIPS; i++) {
+    var u1 = (i + 1) / STRIPS;
+    var s = 1 - p.fold * (0.5 - 0.5 * wave(phase - p.lag * u1 + 0.25)) * Math.min(1, u1 * 3);
+    var ny = -p.lift * H * Math.pow(u1, 1.4) * wave(phase - p.lag * u1);
+    var sx = wing.root + dir * i * step;              // 원본에서 띠의 안쪽 x
+    var over = i < STRIPS - 1 ? 1.5 : 30;             // 띠 사이가 비지 않게 조금 겹친다
+    g.save();
+    // x' = x + s*(원본x - sx), y' = 원본y + y + 기울기*(원본x - sx)
+    var k = (ny - y) / (dir * step);
+    g.transform(s, k, 0, 1, x - s * sx, y - k * sx);
+    var left = dir > 0 ? sx : sx - step - over;
+    g.drawImage(image, left, 0, step + over, H, left, 0, step + over, H);
+    g.restore();
+    x += dir * step * s;
+    y = ny;
+  }
+}
+
+function draw(v) {
+  var g = v.ctx, c = v.canvas, p = v.p;
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  var bs = Math.max(c.width / bg.naturalWidth, c.height / bg.naturalHeight);
+  g.drawImage(bg, (c.width - bg.naturalWidth * bs) / 2, c.height - bg.naturalHeight * bs, bg.naturalWidth * bs, bg.naturalHeight * bs);
+  var k = c.height / (H * 1.08);
+  var phase = t / p.sec;
+  // 날개를 내려칠 때 몸이 떠오른다 (날개 끝과 반대 방향)
+  var bob = p.bob * H * wave(phase - 0.05);
+  g.setTransform(k, 0, 0, k, (c.width - W * k) / 2, (H * 0.05 + bob) * k);
+  g.drawImage(img.body, 0, 0);
+  drawWing(g, img.left, WINGS.left, p, phase);
+  drawWing(g, img.right, WINGS.right, p, phase);
+}
+
+function addView(canvas, w, h, p) {
+  var dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
+  canvas.style.width = w + 'px'; canvas.style.height = h + 'px';
+  var ctx = canvas.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  views.push({ canvas: canvas, ctx: ctx, p: p });
+}
+
+function setTune(p) {
+  FIELDS.forEach(function (f) { tune[f[0]] = p[f[0]]; });
+  syncTune();
+}
+function syncTune() {
+  var parts = [];
+  FIELDS.forEach(function (f) {
+    var el = document.getElementById('r_' + f[0]);
+    el.value = tune[f[0]];
+    el.parentNode.querySelector('span').textContent = tune[f[0]];
+    parts.push(f[0] + ' ' + tune[f[0]]);
+  });
+  document.getElementById('out').textContent = '지금 값: ' + parts.join(', ');
+}
+
+function build() {
+  PRESETS.forEach(function (p, i) {
+    var fig = document.createElement('figure');
+    var c = document.createElement('canvas');
+    var cap = document.createElement('figcaption');
+    cap.textContent = p.name;
+    fig.appendChild(c); fig.appendChild(cap);
+    document.getElementById('small').appendChild(fig);
+    addView(c, 200, 265, p); // 그림 높이 약 245px = 게임의 partnerBackHeight
+    if (i === 0) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.textContent = p.name;
+    b.addEventListener('click', function () { setTune(p); });
+    document.getElementById('presets').appendChild(b);
+  });
+  FIELDS.forEach(function (f) {
+    var l = document.createElement('label');
+    var r = document.createElement('input');
+    var s = document.createElement('span');
+    l.textContent = f[1];
+    r.type = 'range'; r.id = 'r_' + f[0]; r.min = f[2]; r.max = f[3]; r.step = f[4];
+    r.addEventListener('input', function () { tune[f[0]] = +r.value; syncTune(); });
+    l.appendChild(s); l.appendChild(r);
+    document.getElementById('ranges').appendChild(l);
+  });
+  setTune(PRESETS[4]);
+  var bw = Math.min(480, document.documentElement.clientWidth - 32);
+  addView(document.getElementById('big'), bw, Math.round(bw * 1.3), tune);
+  document.getElementById('pause').addEventListener('click', function () {
+    paused = !paused;
+    this.textContent = paused ? '재생' : '멈춤';
+  });
+  requestAnimationFrame(loop);
+}
+
+function loop(now) {
+  var dt = Math.min(0.05, (now - last) / 1000);
+  last = now;
+  if (!paused) t += dt;
+  views.forEach(draw);
+  requestAnimationFrame(loop);
+}
+
+var wait = 4;
+function loaded() { if (--wait === 0) build(); }
+function fail() { document.querySelector('p').textContent = '그림을 불러오지 못했습니다: ' + this.src; }
+bg.onload = loaded; bg.onerror = fail; bg.src = '../assets/backgrounds/bg_stage_1.png';
+['body', 'left', 'right'].forEach(function (n) {
+  img[n] = new Image();
+  img[n].onload = loaded; img[n].onerror = fail;
+  img[n].src = '../assets/characters/partners/wings/camilla_' + n + '.png';
+});
+</script>
+</body>
+</html>

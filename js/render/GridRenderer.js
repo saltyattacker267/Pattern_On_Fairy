@@ -20,6 +20,7 @@
     this.ringSize = 0;    // 룬 고리 지름 (px)
     this.keyLabels = null;
     this.showKeyLabels = false;
+    this._mirrorDrawn = false; // 이번 프레임에 상단 궤적을 먼저 그렸는지 (renderMirror)
   }
 
   GridRenderer.prototype._strokePath = function (ctx, grid, lineWidth) {
@@ -32,6 +33,21 @@
       ctx.lineTo(grid.x[path.nodes[i]], grid.y[path.nodes[i]]);
     }
     ctx.stroke();
+  };
+
+  // 상단 미러링 궤적을 먼저 그린다: 은폐 중에는 FieldRenderer가 덮개 바로 전에 불러 덮개 밑으로 들어가게 한다
+  // (홀딩으로 남아 있는 궤적이 덮개 위에 보여 가린 모양이 드러나던 문제, 2026-12-30)
+  GridRenderer.prototype.renderMirror = function (ctx) {
+    this._mirrorDrawn = true;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = PATH_COLOR;
+    ctx.shadowColor = PATH_COLOR;
+    ctx.shadowBlur = 12;
+    ctx.globalAlpha = 0.9;
+    this._strokePath(ctx, this.mirrorGrid, 6);
+    ctx.restore();
   };
 
   GridRenderer.prototype.render = function (ctx) {
@@ -61,9 +77,12 @@
     }
 
     // 상단 미러링 궤적
-    ctx.globalAlpha = 0.9;
-    this._strokePath(ctx, this.mirrorGrid, 6);
-    ctx.globalAlpha = 1;
+    if (!this._mirrorDrawn) {
+      ctx.globalAlpha = 0.9;
+      this._strokePath(ctx, this.mirrorGrid, 6);
+      ctx.globalAlpha = 1;
+    }
+    this._mirrorDrawn = false;
     ctx.shadowBlur = 0;
 
     // 하단 노드 (고리 그림이 있으면 바깥 원 대신 쓴다)

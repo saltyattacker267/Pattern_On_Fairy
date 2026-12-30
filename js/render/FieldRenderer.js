@@ -107,11 +107,14 @@
     this._rotDisp = 0;         // 보스 이미지 회전 표시값 (90° 단위, +1: 시계 방향 / -1: 반시계 방향, 보간)
     this._bossSwayX = 0;       // 기믹 예고 흔들림 오프셋
     this._teleFade = 1;        // 보스 순간이동 표시 배율 (1: 평소, 0: 사라진 순간)
+    this.legFade = null;       // LegFade (다리를 컨트롤 존 쪽으로 흐려지게, main.js가 넣는다)
+    this.traceRenderer = null; // GridRenderer (은폐 중 상단 궤적을 덮개 밑에 그린다, main.js가 넣는다)
     this._concealT = 0;        // 은폐 경과 시간 (음수: 무리 은폐 미리보기 남은 시간)
     this._lineX = 0;           // 은폐 줄 화면 사각형 (_concealRect)
     this._lineY = 0;
     this._lineW = 0;
     this._lineH = 0;
+    this.wingFlap = null; // WingFlap (주인공 날갯짓, main.js가 연결)
     this._heroImg = null;
     this._heroW = 0;
     this._heroH = 0;
@@ -835,6 +838,7 @@
       } else if (combat.isConcealed() && this._concealT < 0) {
         this._drawConcealMark(ctx, cell, 1 + this._concealT / bc.conceal.swarmPreviewSec);
       } else if (combat.isConcealed()) {
+        if (this.traceRenderer) this.traceRenderer.renderMirror(ctx); // 그은 궤적도 덮개 밑에 둔다
         this._drawConcealCover(ctx, cell, clamp01(this._concealT / bc.conceal.pageInSec));
       }
     }
@@ -943,7 +947,7 @@
   };
 
   // 주인공 백뷰 (캐릭터 중 가장 아래 레이어: 몬스터와 대치할 때 맨 앞에 선 주인공이므로 동료가 겹치면 동료가 위에 보인다).
-  // 동료 백뷰(SkillFx.renderField)보다 먼저 그린다 (2026-12-13 사용자 결정). 컨트롤 존 경계(botTop)에서 잘린다.
+  // 동료 백뷰(SkillFx.renderField)보다 먼저 그린다 (2026-12-13 사용자 결정). 다리는 컨트롤 존에서 흐려진다 (LegFade).
   // 이번 타격의 공격 캐릭터를 정한다. 확정 치명타 동료는 차례를 바꾸지 않고 끼어든다.
   FieldRenderer.prototype._pickAttacker = function () {
     if (this._forcedWho !== HERO) {
@@ -987,19 +991,21 @@
     var heroAlpha = this.homeAlpha(HERO);
 
     var heroImg = this.sprites ? this.sprites.hero() : null;
-    var bob = Math.sin(this._time * 2) * 4;
+    var parts = heroImg && this.wingFlap ? this.sprites.partnerWings('hero') : null;
+    var bob = parts ? this.wingFlap.bob(this._time, v.heroHeight, this.wingFlap.cfg.hero) : Math.sin(this._time * 2) * 4; // 날갯짓하면 날개와 박자를 맞춘다
     this._heroImg = heroImg;
     this._heroX = v.heroX;
     if (heroImg) {
       this._heroH = v.heroHeight;
       this._heroW = this._heroH * heroImg.naturalWidth / heroImg.naturalHeight;
       this._heroY = v.charTop + this._heroH / 2 + bob;
+      if (parts) this._heroImg = this.wingFlap.compose(0, parts, this.wingFlap.cfg.hero, this._time, this._heroH * ctx.canvas.height / v.height, false);
     } else {
       this._heroY = this.topH + this.midH * 0.55 + bob;
     }
     ctx.save();
     ctx.beginPath();
-    ctx.rect(0, 0, w, botTop);
+    ctx.rect(0, 0, w, this.legFade ? this.legFade.bottom : botTop);
     ctx.clip();
     this._drawHeroAt(ctx, this._heroX, this._heroY, 1, heroAlpha);
     ctx.restore();

@@ -66,6 +66,7 @@
     root.appendChild(this.countdown);
     this.summonFx = new POF.SummonFx(root);
     this.screenFx = new POF.ScreenFx();
+    this.portraitFit = new POF.PortraitFit(opts.assets.portraitFitPx);
     root.appendChild(this.modal);
     root.appendChild(this.toast);
 
@@ -180,17 +181,20 @@
     var px = Math.max(0, Math.min(100, (cx * z - 0.5) / (z - 1) * 100));
     var py = Math.max(0, Math.min(100, (fy * hz - 0.5) / (hz - 1) * 100));
     var d = el('div', 'ui-portrait ' + (cls || ''));
-    d.style.backgroundImage = 'url("' + (id === HERO_ID ? a.heroCutin : a.partnerCutinPrefix + id + a.ext) + '")';
+    var src = a.portraitPrefix + id + a.ext;
+    d.style.backgroundImage = 'url("' + src + '")';
     d.style.backgroundSize = (z * 100) + '% auto';
     d.style.backgroundPosition = px + '% ' + py + '%';
+    this.portraitFit.add(d, src, z, px, py);
     return d;
   };
 
-  // 전신 일러스트 (자르지 않고 상자 안에 맞춘다)
-  MenuUI.prototype._fullArt = function (id, cls) {
+  // 전신 일러스트 (자르지 않고 상자 안에 맞춘다). large: 크게 보기는 원본, 나머지는 줄인 그림
+  MenuUI.prototype._fullArt = function (id, cls, large) {
     var a = this.o.assets;
     var d = el('div', 'ui-fullart ' + (cls || ''));
-    d.style.backgroundImage = 'url("' + (id === HERO_ID ? a.heroCutin : a.partnerCutinPrefix + id + a.ext) + '")';
+    var original = id === HERO_ID ? a.heroCutin : a.partnerCutinPrefix + id + a.ext;
+    d.style.backgroundImage = 'url("' + (large ? original : a.portraitPrefix + id + a.ext) + '")';
     return d;
   };
 
@@ -200,7 +204,7 @@
     var m = this.modal;
     m.textContent = '';
     var view = el('div', 'ui-fullart-view');
-    view.appendChild(this._fullArt(c.id, owned ? '' : 'unowned'));
+    view.appendChild(this._fullArt(c.id, owned ? '' : 'unowned', true));
     var name = el('div', 'ui-fullart-name', c.name);
     name.style.color = c.color;
     view.appendChild(name);
@@ -314,13 +318,20 @@
     m.classList.remove('hidden');
   };
 
-  // 아티팩트 아이콘 (코드로 그린 SVG, 등급 색으로 칠하고 테두리도 등급 색). onClick이 있으면 누를 수 있다
+  // 아티팩트 아이콘 (부위 그림 + 등급 색 테두리와 바탕). onClick이 있으면 누를 수 있다
   MenuUI.prototype._equipIcon = function (item, cls, onClick) {
     var eq = this.o.equip;
-    var color = eq.grades[item.grade].color;
+    var grade = eq.grades[item.grade];
+    var part = eq.parts[item.part];
+    var src = eq.iconPrefix + part.id + '.png';
     var d = el('div', 'ui-equip-icon ' + (cls || ''));
-    d.style.borderColor = color;
-    d.innerHTML = POF.ArtifactIcons.svg(eq.parts[item.part].id, color);
+    d.style.borderColor = grade.color;
+    d.style.background = 'radial-gradient(circle, ' + grade.bg[0] + ', ' + grade.bg[1] + ' 75%)';
+    var pic = el('div', 'ui-equip-pic');
+    pic.style.backgroundImage = 'url("' + src + '")';
+    pic.style.backgroundSize = part.iconScale * 100 + '% auto';
+    this.portraitFit.add(pic, src, part.iconScale, 50, 50);
+    d.appendChild(pic);
     if (onClick) d.addEventListener('click', function (e) {
       e.stopPropagation();
       onClick();

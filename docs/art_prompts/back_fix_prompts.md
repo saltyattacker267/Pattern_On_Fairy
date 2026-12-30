@@ -205,3 +205,51 @@ Art style: thick, dark, clearly visible ink outlines around the entire silhouett
 
 No text, no watermark, no border, no ground shadow, no background effects.
 ```
+
+## 9. 카스미 뒷모습 (`kasumi`) - 게임 적용 완료 (2026-12-30, 1회 생성)
+- 이유: 등에 앞섶처럼 여미는 V자 깃과 사선 띠가 있다 (사용자 지적). `partners.md` 3.1 OUTFIT_BACK의 "X자 tasuki 끈" 문장이 원인으로 보여 뺐다. 정면에는 없는 요소다. 사용자 결정: 정면을 기준으로 뒷모습을 새로 그리고, 승인 뒤 날개를 지운 그림을 만든다.
+- 첨부: `assets/_raw/attach/kasumi_2_front.png` 1장만. 저장: `assets/_raw/battle_back_kasumi_v3.png`
+- 확인할 점: 등판이 막혀 있고 솔기 하나만 있는지, 묶은 머리가 날개와 겹치지 않는지, 날개가 4장이고 아랫날개에 긴 꼬리가 있는지, 닌자도와 쿠나이가 날개에 가려지지 않는지, 허리 뒤 큰 리본이 있는지
+```
+Create a new full body illustration of the character in the attached image, seen from behind. The attached image shows her front; use it only as the reference for her costume, colors, wing pattern and line quality. Turn her around completely: we now look at her back. Do not copy the front view or its pose.
+
+Vertical 3:4 portrait composition, entire figure inside the frame from head to feet with empty margin around the wing tips and weapons, centered, isolated on a solid pure white background. Rear back view, camera behind her at mid height, her body facing away toward an opponent in the upper right. We see the back of her head and one long pointed ear. Her face is turned away, at most a sliver of cheek shows.
+
+Her back: the back of her sleeveless top is one plain closed panel of dark violet cloth, high up to the neck, with a single thin vertical seam down the center and thin lavender piping only along the armholes. The overlapping kimono collar, the neckline opening and the chainmail are on the front of her body and are not visible. In the middle of this plain back, between the shoulder blades, four moth wings grow out of the fabric, their four roots close together and fully visible.
+
+Hair: black hair with violet streaks tied in one long high ponytail with a violet hair tie. The ponytail is blown upward and arches in the open white gap above her head, between the two upper wings, its tip curling to the left above the left upper wing. The ponytail does not touch or cover any wing, and it does not hang down over her back.
+
+Wings: exactly four wings, opaque, spread symmetrically and wide. Two large upper wings rise diagonally up and out to the left and right. Two smaller lower wings point diagonally down and out, each ending in one long narrow swallowtail tip with a rounded end. Same pattern as in the attached image: deep violet with darker violet scalloped bands, one dark round eyespot on each wing, black veins, a silver-dusted edge line. The wings are the closest thing to the viewer and pass over the back of her shoulders.
+
+Pose: a shadow assassin gliding forward to strike. Both arms reach out sideways through the open gaps between the upper and lower wings, so her forearms, hands and weapons are clearly visible against the white background beyond the wings. Her left hand, on the left side of the picture, holds a short straight ninjato with a violet-wrapped grip and a square guard low and away from her body, the blade pointing down and outward. Her right hand, on the right side of the picture, holds one black kunai up at shoulder height, pointing toward the upper right. One knee is drawn up, the other leg extends straight down, hovering in mid-air.
+
+Character: lean, agile young adult female fairy, 7 heads tall. Lavender cloth scarf wrapped around her neck, its knot at the left side. Bare shoulders, detached dark violet kimono sleeves tied with lavender ribbon bows at the upper arms, black arm guards with silver edged plates over black fingerless gloves. Wide black obi sash around her waist with one large black bow at the back, two long tattered black obi tails flowing down from the bow. Very short dark violet pleated skirt with a lavender hem band, black thigh-high stockings, knee-high black shin guards with silver edges, black split-toe tabi boots.
+
+Art style: thick, dark, clearly visible ink outlines around the entire silhouette including the wings, American comic inspired linework combined with rich European painterly gouache texture. Deep, rich, saturated colors: deep violet, black, lavender, silver accents. No pale or washed-out areas. Light comes from directly above, with bright highlights on top surfaces and deep, clearly defined shadows underneath.
+
+No text, no watermark, no border, no ground shadow, no background effects.
+```
+
+## 10. 주인공 뒷모습 (`hero`) - 만들지 않기로 함 (2026-12-30 사용자 결정: 디자인이 복잡해 새로 만들면 모자 등에서 오류가 잦다. 지금 그림을 그대로 쓴다)
+- 이유: 등판은 정상이지만 정면과 다리 갑옷, 왼쪽 어깨 갑옷, 칼집 색, 붉은 뒷자락이 다르다. 날갯짓을 넣기 전에 한 번 새로 만들어 비교한다. 사용자는 지금 그림도 잘 나왔다고 본다 → 새 그림이 더 낫지 않으면 지금 그림(`fairy_battle_back.png`)을 그대로 쓴다.
+- 첨부: `assets/_raw/attach/hero_2_front.png` 1장만. 저장: `assets/_raw/battle_back_hero_v4.png`
+- 확인할 점: 날개 4장(잠자리형, 금색 격자)이 가려지지 않는지, 묶은 머리가 날개 위로 가지 않는지, 어깨 갑옷이 양쪽에 있는지, 허벅지·무릎 갑옷, 갈색 칼집, 한 장으로 이어진 뒷자락, 깃털 모자
+```
+Create a new full body illustration of the character in the attached image, seen from behind. The attached image shows her front; use it only as the reference for her costume, colors, wing design and line quality. Turn her around completely: we now look at her back. Do not copy the front view or its pose.
+
+Vertical 3:4 portrait composition, entire figure inside the frame from head to feet with empty margin around the wing tips, the hat plumes and the sabre, centered, isolated on a solid pure white background. Rear back view, camera behind her at mid height, her body facing away toward an opponent in the upper right. We see the back of her hat, the back of her head and one long pointed ear. Her face is turned away, at most a sliver of cheek shows.
+
+Her back: a royal blue cavalry officer jacket with a high collar, one plain closed back panel with a single vertical center seam and thin gold braid along the two curved side seams. The gold hussar braiding, the steel gorget and the corset laces are on the front of her body and are not visible. In the middle of the jacket back, between the shoulder blades, four wings grow out of the cloth, their four roots close together and fully visible.
+
+Hair: platinum ash-blonde hair gathered into one narrow low ponytail that hangs straight down along the center line of her back, between the left and right wings. The hair does not touch or cover any wing.
+
+Wings: exactly four long narrow dragonfly-like wings with pointed tips, spread symmetrically and wide. Two larger upper wings rise diagonally up and out to the left and right. Two smaller lower wings point diagonally down and out, ending at the height of her thighs. Pale ice-blue crystal membrane, clearly tinted blue and not white, with a geometric gold filigree lattice of veins and a dark blue outline. The wings are the closest thing to the viewer and pass over the back of her shoulders.
+
+Pose: a proud duelist hovering in mid-air, calm and ready. Her right arm, on the right side of the picture, reaches out sideways through the gap between the upper and lower right wings, and her hand holds a long curved silver cavalry sabre with a golden D-guard upright, the blade rising beyond the right wings against the white background. Her left arm, on the left side of the picture, reaches out and slightly down through the gap between the upper and lower left wings, the gloved hand open and relaxed beyond the wings. Legs hang loosely, one knee slightly bent, toes pointing down.
+
+Character: slender, graceful young adult female fairy, 7 heads tall. Black bicorne hat with gold trim and large curling red and white plumes that sweep up above the hat, between the two upper wings. Gold fringed epaulettes on both shoulders, and curved polished steel plates on both upper arms below them, the same on the left and the right. Steel gauntlets with gold engraving on both forearms. Brown leather corset band and brown leather belt around the waist. One single wide crimson red half-cape attached across the back of the belt, one unbroken piece of cloth, blown toward the lower left so that her right leg is visible from the thigh down. Full polished silver leg armor with gold trim, covering the thigh, the knee and the shin, and pointed steel shoes. A brown leather sabre scabbard with gold fittings hangs at her left hip, on the left side of the picture. A red cord with two hanging tassels hangs at her right hip.
+
+Art style: thick, dark, clearly visible ink outlines around the entire silhouette including the wings and the white plumes, American comic inspired linework combined with rich European painterly gouache texture. Deep, rich, saturated colors: royal blue, crimson red, antique gold, polished silver, brown leather. No pale or washed-out areas. Light comes from directly above, with bright highlights on top surfaces and deep, clearly defined shadows underneath.
+
+No text, no watermark, no border, no ground shadow, no background effects.
+```

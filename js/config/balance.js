@@ -427,8 +427,11 @@
       hero: 'assets/characters/fairy/fairy_battle_back.png', // 주인공 전투 백뷰 (기획서 1.3)
       heroCutin: 'assets/characters/fairy/fairy_base.png',   // 주인공 기본 일러스트 (피버 컷인 얼굴 크롭)
       partnerCutinPrefix: 'assets/characters/partners/cutin_', // + 동료 아이디 + .png (초상화·컷인은 얼굴 영역 크롭)
+      portraitPrefix: 'assets/characters/portraits/',          // + 동료 아이디 또는 hero + .png (메뉴용 작은 그림, portrait_bake.py)
+      portraitFitPx: 250,                                      // 그림 폭이 화면 픽셀로 이 값 이하면(편성 슬롯 이하) 화면 픽셀에 딱 맞춰 그린다 (PortraitFit)
       skillTextPrefix: 'assets/ui/skill_',                     // + 동료 아이디 + .png (컷인의 스킬 이름, skill_text_bake.py)
       partnerBackPrefix: 'assets/characters/partners/battle_back_', // + 동료 아이디 + _left/_right + .png (중단 필드 동료 백뷰, 이미지가 바라보는 방향)
+      partnerWingPrefix: 'assets/characters/partners/wings/',      // + 동료 아이디 + _body/_left/_right + .png (날갯짓용으로 나눈 뒷모습, wing_split.py)
       ext: '.png',
       // 노드·기믹 효과 그림. box: 이미지에서 쓸 부분 [x, y, 폭, 높이], bake: 미리 줄여 둘 폭 (px)
       fx: {
@@ -489,6 +492,23 @@
     breath: {
       amp: 0.02,             // 커지고 작아지는 정도 (크기 비율 ±)
       sec: 3.0               // 한 번 숨 쉬는 시간 (무리 전체가 같은 박자)
+    },
+
+    // 주인공·동료 뒷모습 날갯짓 (js/render/WingFlap.js, 2026-12-30 사용자 결정값). 동료는 partners.js에 wings가 있어야 움직인다
+    wingFlap: {
+      // 캐릭터별 값 (partners.js의 wings, 주인공은 아래 hero): sec 한 번 치는 시간(초),
+      // lag 날개 끝이 늦게 따라오는 정도(주기 비율), beats 몸이 한 번 오르내리는 동안 날개를 치는 횟수
+      fold: 0.95,            // 접는 정도 (폭 비율, 모든 캐릭터 공통). 1이면 다 접힌 순간 두께가 0이 되어 날개가 사라진다
+      bob: 0.01,             // 몸이 오르내리는 폭 (그림 높이 비율 ±)
+      strips: 28,            // 날개를 나누는 세로 띠 수
+      detail: 3,             // 화면에 보이는 크기의 몇 배로 합칠지 (1이면 흐려진다)
+      hero: { sec: 0.25, lag: 0.00, beats: 4, left: { root: 0.4654, tip: 0.0290 }, right: { root: 0.5089, tip: 0.9107 }, clear: true, front: true } // 주인공 날개 위치 (wing_split.py hero, 동료는 partners.js)
+    },
+
+    // 캐릭터 다리가 터치 영역에서 흐려지는 정도 (js/render/LegFade.js, 2026-12-30 사용자 결정)
+    legFade: {
+      height: 100,           // 터치 영역 위쪽 끝에서 완전히 사라질 때까지의 거리 (px)
+      stops: [[0, 1], [0.24, 0.6], [0.8, 0.12], [1, 0]] // [거리 비율, 캐릭터가 보이는 정도]
     },
 
     // 돌진 가루 (js/render/DashDust.js, 2026-12-29 사용자 요청) [임시값]

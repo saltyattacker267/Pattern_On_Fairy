@@ -53,15 +53,17 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
 
 ## 2. 아티팩트 아이콘 (계정 장비, 기획서 2.1)
 
-이미지를 생성하지 않는다 (2026-12-13 사용자 결정). 코드로 그린 단순 SVG 실루엣(`js/ui/ArtifactIcons.js`)을 등급 색(일반 #A8ADB5 / 고급 #4DA3FF / 희귀 #B66BFF)으로 칠한다.
+**이미지 5장을 쓴다 (2026-12-29 사용자 결정, 2026-12-30 게임 연결).** 프롬프트는 `batch_artifact_icons.md`에 있다. 등급은 칸의 테두리와 바탕색으로 구분한다 (`js/config/equipment.js`).
+
+이전에는 코드로 그린 SVG(`js/ui/ArtifactIcons.js`, 삭제함)를 썼다 (2026-12-13 결정).
 
 | 아이디 | 아티팩트 | 상태 |
 |---|---|---|
-| `crown` | 요정왕의 왕관 | 코드 아이콘 |
-| `sword` | 의장검 | 코드 아이콘 |
-| `pendant` | 펜던트 | 코드 아이콘 |
-| `pouch` | 요정 가루 주머니 | 코드 아이콘 |
-| `lantern` | 반딧불 랜턴 | 코드 아이콘 |
+| `crown` | 요정왕의 왕관 | 이미지 |
+| `sword` | 의장검 | 이미지 |
+| `pendant` | 펜던트 | 이미지 |
+| `pouch` | 요정 가루 주머니 | 이미지 |
+| `lantern` | 반딧불 랜턴 | 이미지 |
 
 ## 3. UI 부품 (기획서 3.6, 2026-12-16 추가)
 

@@ -53,7 +53,7 @@
 [LAYER_ICON_HEAD] + [아이콘 대상 묘사] + [PALETTE] + [STYLE_BASE_UI] + [LAYER_SPRITE_TAIL]
 ```
 - 블록 원문은 `docs/art_prompts/ui.md`에 있다.
-- **예외 (2026-12-13 사용자 결정):** 아티팩트 아이콘은 이미지를 생성하지 않고 코드로 그린 단순 SVG 아이콘(`js/ui/ArtifactIcons.js`)을 쓴다. 다른 에셋 생성 작업이 많아 우선순위를 낮춘 것으로, 등급은 아이콘 색으로 구분한다. 임의 대체재 금지 규칙(CLAUDE.md)의 사용자 승인 예외이며, 다른 에셋에는 적용하지 않는다.
+- 아티팩트 아이콘은 코드로 그린 SVG를 쓰던 예외(2026-12-13)를 끝내고 이미지로 바꿨다 (2026-12-29 사용자 결정, `docs/art_prompts/batch_artifact_icons.md`).
 
 ### 1.2.2 UI 부품 (`--rembg` 사용, 2026-12-16 추가)
 ```

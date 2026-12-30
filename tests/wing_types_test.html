@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>날개 종류별 움직임 시험</title>
+<style>
+body { margin: 0; padding: 16px 16px 340px; background: #15122B; color: #EDEAFF; font-family: sans-serif; line-height: 1.5; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+p { margin: 0 0 12px; font-size: 14px; color: #C8C2EE; max-width: 640px; }
+#grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.card { min-width: 0; padding: 8px; border: 2px solid #3A3366; border-radius: 8px; background: #57604F; color: #FFFFFF; font: inherit; text-align: center; cursor: pointer; }
+.card.on { border-color: #FFE600; }
+.card canvas { display: block; margin: 0 auto; max-width: 100%; }
+.card b { display: block; font-size: 15px; }
+.card span { display: block; font-size: 13px; }
+#panel { position: fixed; left: 0; right: 0; bottom: 0; padding: 12px 16px; background: #211C44; border-top: 1px solid #B9A8FF; }
+#inner { max-width: 760px; margin: 0 auto; }
+#who { font-size: 16px; font-weight: bold; }
+#ranges { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin: 4px 0 8px; }
+label { font-size: 13px; }
+label i { float: right; font-style: normal; color: #FFE600; }
+input[type=range] { width: 100%; box-sizing: border-box; height: 28px; margin: 0; }
+button.act { min-height: 44px; padding: 0 12px; margin: 0 4px 4px 0; border: 1px solid #B9A8FF; border-radius: 8px; background: #2A2450; color: #EDEAFF; font-size: 14px; }
+button.act.on { background: #B9A8FF; color: #15122B; }
+#out { width: 100%; box-sizing: border-box; height: 44px; font-size: 12px; background: #15122B; color: #C8C2EE; border: 1px solid #3A3366; }
+</style>
+</head>
+<body>
+<h1>날개 종류별 움직임 시험</h1>
+<p>캐릭터를 누르면 아래에서 그 캐릭터만 조절할 수 있습니다. 여기서 바꾼 값은 이 페이지에만 저장되고 게임에는 들어가지 않습니다.</p>
+<div id="grid"></div>
+<div id="panel"><div id="inner">
+  <div id="who"></div>
+  <div id="ranges"></div>
+  <div>
+    <button type="button" class="act" id="now">모두 게임 값</button><button type="button" class="act" id="plan">모두 처음 제안 값</button><button type="button" class="act" id="one">이 캐릭터만 게임 값</button><button type="button" class="act" id="pause">멈춤</button><button type="button" class="act" id="copy">값 복사</button>
+  </div>
+  <textarea id="out" readonly aria-label="지금 값"></textarea>
+</div></div>
+
+<script src="../js/config/balance.js"></script>
+<script src="../js/config/partners.js"></script>
+<script src="../js/render/WingFlap.js"></script>
+<script>
+(function () {
+  'use strict';
+  var F = POF.Balance.wingFlap;
+  // 처음 제안 값 (게임 값은 config에서 읽는다): sec 한 번 치는 시간, fold 접는 정도, lag 끝이 늦게 따라오는 정도, beats 몸이 한 번 오르내리는 동안 날개를 치는 횟수
+  var LIST = [
+    ['hero', '주인공', '잠자리형', 0.25, 0.30, 0.15, 3],
+    ['catalina', '카탈리나', '잠자리', 0.25, 0.30, 0.15, 3],
+    ['scheherazade', '셰헤라자드', '풀잠자리', 0.30, 0.35, 0.15, 2],
+    ['bjorn', '비요른', '잠자리 (묵직하게)', 0.40, 0.50, 0.20, 2],
+    ['aias', '아이아스', '딱정벌레 속날개', 0.20, 0.35, 0.10, 3],
+    ['kasumi', '카스미', '나방', 0.60, 0.65, 0.30, 1],
+    ['daon', '다온', '모르포 나비', 0.70, 0.65, 0.30, 1],
+    ['roxana', '록사나', '나비', 0.60, 0.65, 0.30, 1],
+    ['ada', '에이다', '금속 나비', 0.50, 0.50, 0, 1],
+    ['aleksei', '알렉세이', '눈꽃 나방', 0.60, 0.40, 0.25, 1],
+    ['eirin', '에이린', '나뭇잎', 0.55, 0.45, 0.30, 1],
+    ['camilla', '카밀라', '박쥐', 0.50, 0.60, 0.30, 1]
+  ];
+  var RANGES = [
+    ['sec', '한 번 치는 시간 (초)', 0.15, 1.2, 0.05],
+    ['fold', '접는 정도', 0.1, 1, 0.01],
+    ['lag', '끝이 늦게 따라오는 정도', 0, 0.4, 0.05],
+    ['beats', '몸 1번에 날개 몇 번', 1, 4, 1]
+  ];
+  var KEY = 'pof_wing_types_test_2';
+  var H = 220;       // 카드 안의 그림 높이 (css px)
+  var $ = function (id) { return document.getElementById(id); };
+  var dpr = Math.min(3, window.devicePixelRatio || 1);
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { saved = {}; }
+  var cur = null;
+  var paused = false;
+  var clock = 0;
+  var last = 0;
+
+  function pick(v) { return { sec: v.sec, fold: v.fold, lag: v.lag, beats: v.beats }; }
+
+  function load(id, part) {
+    var img = new Image();
+    img.src = '../assets/characters/partners/wings/' + id + '_' + part + '.png';
+    return img;
+  }
+
+  var chars = LIST.map(function (r) {
+    var id = r[0];
+    var plan = { sec: r[3], fold: r[4], lag: r[5], beats: r[6] };
+    var src = id === 'hero' ? F.hero : POF.Partners.list[id].wings;
+    var game = { sec: src.sec, fold: F.fold, lag: src.lag, beats: src.beats };
+    var wings = Object.assign({}, src);
+    var v = pick(saved[id] || game);
+    var c = {
+      id: id, name: r[1], type: r[2], plan: plan, game: game, v: v, wings: wings,
+      parts: { body: load(id, 'body'), left: load(id, 'left'), right: load(id, 'right'), front: wings.front ? load(id, 'front') : null },
+      flap: new POF.WingFlap({ fold: v.fold, bob: F.bob, strips: F.strips, detail: 1.5 }, 1)
+    };
+    var el = document.createElement('button');
+    el.type = 'button';
+    el.className = 'card';
+    c.canvas = document.createElement('canvas');
+    c.canvas.width = Math.round(H * 0.75 * dpr);
+    c.canvas.height = Math.round((H + 8) * dpr);
+    c.canvas.style.width = Math.round(H * 0.75) + 'px';
+    c.g = c.canvas.getContext('2d');
+    c.g.imageSmoothingQuality = 'high';
+    el.appendChild(c.canvas);
+    var b = document.createElement('b');
+    b.textContent = c.name;
+    el.appendChild(b);
+    c.info = document.createElement('span');
+    el.appendChild(c.info);
+    el.addEventListener('click', function () { select(c); });
+    $('grid').appendChild(el);
+    c.el = el;
+    return c;
+  });
+
+  function ready(c) {
+    var p = c.parts;
+    return [p.body, p.left, p.right, p.front].every(function (i) { return !i || (i.complete && i.naturalWidth > 0); });
+  }
+
+  function apply(c) {
+    c.flap.cfg.fold = c.v.fold;
+    c.wings.sec = c.v.sec;
+    c.wings.lag = c.v.lag;
+    c.wings.beats = c.v.beats;
+    c.info.textContent = c.type + ' · ' + c.v.sec.toFixed(2) + '초 · ' + c.v.fold.toFixed(2);
+  }
+
+  function refresh() {
+    chars.forEach(apply);
+    var all = {};
+    chars.forEach(function (c) { all[c.id] = pick(c.v); });
+    try { localStorage.setItem(KEY, JSON.stringify(all)); } catch (e) { /* 저장이 안 되면 이번에만 쓴다 */ }
+    $('out').value = chars.map(function (c) {
+      return c.name + ' ' + c.v.sec.toFixed(2) + '/' + c.v.fold.toFixed(2) + '/' + c.v.lag.toFixed(2) + '/' + c.v.beats;
+    }).join(', ');
+    $('who').textContent = cur.name + ' (' + cur.type + ')';
+    RANGES.forEach(function (r) {
+      $('r_' + r[0]).value = cur.v[r[0]];
+      $('t_' + r[0]).textContent = r[0] === 'beats' ? cur.v.beats : cur.v[r[0]].toFixed(2);
+    });
+  }
+
+  function select(c) {
+    if (cur) cur.el.classList.remove('on');
+    cur = c;
+    c.el.classList.add('on');
+    refresh();
+  }
+
+  RANGES.forEach(function (r) {
+    var l = document.createElement('label');
+    l.innerHTML = r[1] + '<i id="t_' + r[0] + '"></i><input type="range" id="r_' + r[0] + '" min="' + r[2] + '" max="' + r[3] + '" step="' + r[4] + '">';
+    $('ranges').appendChild(l);
+    $('r_' + r[0]).addEventListener('input', function () {
+      cur.v[r[0]] = Number(this.value);
+      refresh();
+    });
+  });
+  $('now').addEventListener('click', function () { chars.forEach(function (c) { c.v = pick(c.game); }); refresh(); });
+  $('plan').addEventListener('click', function () { chars.forEach(function (c) { c.v = pick(c.plan); }); refresh(); });
+  $('one').addEventListener('click', function () { cur.v = pick(cur.game); refresh(); });
+  $('pause').addEventListener('click', function () {
+    paused = !paused;
+    this.classList.toggle('on', paused);
+    this.textContent = paused ? '다시 움직이기' : '멈춤';
+  });
+  $('copy').addEventListener('click', function () {
+    var btn = this;
+    $('out').select();
+    var ok = document.execCommand('copy');
+    btn.textContent = ok ? '복사했습니다' : '아래 글을 직접 복사해 주세요';
+    setTimeout(function () { btn.textContent = '값 복사'; }, 1500);
+  });
+
+  function frame(ms) {
+    requestAnimationFrame(frame);
+    var dt = Math.min(0.1, (ms - last) / 1000);
+    last = ms;
+    if (!paused) clock += dt;
+    for (var i = 0; i < chars.length; i++) {
+      var c = chars[i];
+      var box = c.el.getBoundingClientRect();
+      if (box.bottom < 0 || box.top > window.innerHeight || !ready(c)) continue; // 화면 밖은 그리지 않는다
+      var img = c.flap.compose(0, c.parts, c.wings, clock, H * dpr, false);
+      var hh = H * dpr;
+      var ww = hh * img.width / img.height;
+      var y = 4 * dpr + c.flap.bob(clock, hh, c.wings);
+      c.g.clearRect(0, 0, c.canvas.width, c.canvas.height);
+      c.g.drawImage(img, (c.canvas.width - ww) / 2, y, ww, hh);
+    }
+  }
+
+  select(chars[0]);
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

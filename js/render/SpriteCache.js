@@ -16,6 +16,7 @@
     this._fx = null;      // 노드·기믹 효과 그림 이름 -> 줄여 둔 캔버스 (첫 스테이지에서 로드)
     this._partners = {};  // 동료 아이디 -> 컷인 일러스트 항목 (초상화·컷인 크롭용)
     this._skillTexts = {}; // 동료 아이디 -> 컷인의 스킬 이름 그림 항목
+    this._partnerWings = {}; // 동료 아이디 -> { ok, body, left, right } 날갯짓용으로 나눈 뒷모습
     this._partnerBacks = {}; // 동료 아이디 -> { left, right } 전투 백뷰 항목 (중단 플레이어 필드, 이미지가 바라보는 방향별)
   }
 
@@ -150,6 +151,28 @@
     if (!pair) return null;
     var e = facing === 'right' ? pair.right : pair.left;
     return e.ok ? e.img : null;
+  };
+
+  // 날갯짓용으로 나눈 뒷모습 미리 요청 (partners.js에 wings가 있는 동료만)
+  // front: 날개보다 앞에 그리는 조각이 있는지
+  SpriteCache.prototype.preloadPartnerWings = function (id, front) {
+    if (this._partnerWings[id]) return;
+    var p = this.cfg.partnerWingPrefix + id;
+    this._partnerWings[id] = {
+      entries: [load(p + '_body' + this.cfg.ext), load(p + '_left' + this.cfg.ext), load(p + '_right' + this.cfg.ext), front ? load(p + '_front' + this.cfg.ext) : null],
+      parts: null // 모두 불러오면 채운다
+    };
+  };
+
+  // { body, left, right, front }. 하나라도 없으면 null (정지 그림으로 대신한다)
+  SpriteCache.prototype.partnerWings = function (id) {
+    var w = this._partnerWings[id];
+    if (!w) return null;
+    var e = w.entries;
+    if (!w.parts && e[0].ok && e[1].ok && e[2].ok && (!e[3] || e[3].ok)) {
+      w.parts = { body: e[0].img, left: e[1].img, right: e[2].img, front: e[3] ? e[3].img : null };
+    }
+    return w.parts;
   };
 
   SpriteCache.prototype.monster = function (id) {

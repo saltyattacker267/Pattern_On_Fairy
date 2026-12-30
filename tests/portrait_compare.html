@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>캐릭터 그림 자글거림 비교</title>
+<style>
+body { margin: 0; padding: 16px; background: #15122B; color: #EDEAFF; font-family: sans-serif; line-height: 1.5; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+h2 { font-size: 15px; margin: 20px 0 8px; color: #B9A8FF; }
+p { margin: 0; font-size: 14px; color: #C8C2EE; }
+.p canvas { display: block; border-radius: 8px; }
+.row { display: flex; gap: 16px; flex-wrap: wrap; }
+figure { margin: 0; }
+figcaption { margin-top: 6px; font-size: 14px; text-align: center; }
+.p { box-sizing: border-box; background-color: #1A1030; background-repeat: no-repeat; border: 2px solid #B36BFF; border-radius: 10px; }
+</style>
+</head>
+<body>
+<h1>캐릭터 그림 자글거림 비교 (카스미)</h1>
+<p>1 지금 게임 그림, 2 미리 줄인 그림(폭 640px), 3 화면 픽셀에 딱 맞춘 그림, 4 딱 맞춘 뒤 조금 부드럽게 한 그림입니다. 브라우저 확대는 100%로 두고 비교해 주세요.</p>
+<div id="list"></div>
+<script>
+// 게임의 MenuUI._portrait와 같은 계산 (카스미 card 값)
+var CX = 0.56, FY = 0.225;
+var BIG = '../assets/characters/partners/cutin_kasumi.png';
+var SMALL = '../assets/test/portrait_kasumi_640.png';
+var KINDS = ['1 지금', '2 줄인 그림', '3 딱 맞춤', '4 딱 맞춤+부드럽게'];
+// [이름, 칸 폭, 칸 높이, 확대 배율(0: 전신을 칸에 맞춤)]
+var SIZES = [['목록 칸, 휴대폰 크기', 82, 82, 2.6], ['목록 칸, PC 크기', 119, 119, 2.6], ['편성 슬롯, PC 크기', 108, 108, 2.2], ['캐릭터 상세 전신, PC 크기', 275, 367, 0]];
+
+function step(src, w, h) {
+  var c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  var g = c.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, w, h);
+  return c;
+}
+// 절반씩 줄여 가며 목표 폭에 맞춘다 (한 번에 많이 줄이면 가는 선이 끊긴다)
+function shrink(img, w) {
+  var asp = img.naturalHeight / img.naturalWidth;
+  var cur = img, cw = img.naturalWidth;
+  while (cw / 2 >= w) { cw = Math.round(cw / 2); cur = step(cur, cw, Math.round(cw * asp)); }
+  return cw === w ? cur : step(cur, w, Math.round(w * asp));
+}
+function place(s, iw, ih, w, h) { // 칸 안에서 그림의 왼쪽 위 위치
+  if (!s[3]) return [(w - iw) / 2, (h - ih) / 2];
+  return [Math.max(w - iw, Math.min(0, w / 2 - CX * iw)), Math.max(h - ih, Math.min(0, h / 2 - FY * ih))];
+}
+function build(big, small) {
+  var dpr = window.devicePixelRatio || 1;
+  var asp = big.naturalHeight / big.naturalWidth;
+  var list = document.getElementById('list');
+  list.textContent = '';
+  SIZES.forEach(function (s) {
+    var title = document.createElement('h2');
+    title.textContent = s[0];
+    list.appendChild(title);
+    var row = document.createElement('div');
+    row.className = 'row';
+    KINDS.forEach(function (name, k) {
+      var f = document.createElement('figure');
+      var d = document.createElement('div');
+      d.className = 'p';
+      d.style.width = s[1] + 'px';
+      d.style.height = s[2] + 'px';
+      var w = s[1] - 4, h = s[2] - 4; // 테두리 2px씩 제외
+      var iw = s[3] ? w * s[3] : Math.min(w, h / asp);
+      if (k < 2) {
+        var at = place(s, iw, iw * asp, w, h);
+        d.style.backgroundImage = 'url("' + (k ? SMALL : BIG) + '")';
+        d.style.backgroundSize = iw + 'px auto';
+        d.style.backgroundPosition = at[0] + 'px ' + at[1] + 'px';
+      } else {
+        var px = Math.round(iw * dpr);
+        var img = shrink(px > small.naturalWidth ? big : small, px);
+        if (k === 3) img = step(step(img, Math.round(px * 0.8), Math.round(img.height * 0.8)), px, img.height);
+        var c = document.createElement('canvas');
+        c.width = Math.round(w * dpr);
+        c.height = Math.round(h * dpr);
+        c.style.width = c.width / dpr + 'px';
+        c.style.height = c.height / dpr + 'px';
+        var q = place(s, img.width, img.height, c.width, c.height);
+        c.getContext('2d').drawImage(img, Math.round(q[0]), Math.round(q[1]));
+        d.appendChild(c);
+      }
+      var cap = document.createElement('figcaption');
+      cap.textContent = name;
+      f.appendChild(d); f.appendChild(cap); row.appendChild(f);
+    });
+    list.appendChild(row);
+  });
+}
+var big = new Image(), small = new Image(), left = 2;
+big.onload = small.onload = function () { if (--left === 0) build(big, small); };
+big.src = BIG; small.src = SMALL;
+window.addEventListener('resize', function () { if (left <= 0) build(big, small); });
+</script>
+</body>
+</html>

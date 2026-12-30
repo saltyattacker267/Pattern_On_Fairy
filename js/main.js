@@ -51,6 +51,7 @@
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
   gridRenderer.sprites = sprites;
   gridRenderer.ringSize = B.fxView.runeInput;
+  fieldRenderer.traceRenderer = gridRenderer; // 은폐 중에는 그은 궤적을 덮개 밑에 그린다
 
   // 계정 저장 데이터 (계정 이름, 편성, 클리어 기록, 보유 동료)
   var EQ = POF.EquipmentData;
@@ -98,6 +99,12 @@
   // 번갈아 공격하는 연출: 돌진은 FieldRenderer, 동료 제자리 그림은 SkillFx가 그린다
   fieldRenderer.partners = party;
   skillFx.field = fieldRenderer;
+  skillFx.wingFlap = new POF.WingFlap(B.wingFlap, 2);
+  fieldRenderer.wingFlap = new POF.WingFlap(B.wingFlap, 1); // 주인공
+  sprites.preloadPartnerWings('hero', B.wingFlap.hero.front);
+  var legFade = new POF.LegFade(V, V.height * (V.topRatio + V.midRatio), B.legFade);
+  fieldRenderer.legFade = legFade;
+  skillFx.legFade = legFade;
   // 동료별 스킬 발동 연출과 화면 테두리 효과 (2026-12-28)
   var strikeFx = new POF.StrikeFx(V, combat, bus, party, mirrorGrid, sprites);
   var attackFx = new POF.AttackFx(B.attackFx);
@@ -238,6 +245,7 @@
       }
       background.frozen = !battleRunning();
       fieldRenderer.render(ctx, realDt);
+      legFade.begin(ctx); // 캐릭터를 그리기 전의 배경을 떠 둔다 (덮는 것은 skillFx.renderField)
       fieldRenderer.renderHero(ctx, realDt);
       skillFx.renderField(ctx, realDt);
       strikeFx.render(ctx, realDt);

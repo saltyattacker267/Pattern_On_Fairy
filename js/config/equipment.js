@@ -18,22 +18,26 @@
     },
     statOrder: ['maxHp', 'attack', 'crit', 'energyEff'],
 
-    // icon: 아이콘 모양 (ui/ArtifactIcons.js, 등급 색으로 칠한다)
+    // 그림은 iconPrefix + 아이디 + .png. 부위마다 1장이고 등급은 칸의 테두리와 바탕색으로 구분한다 (2026-12-29 사용자 결정)
+    // iconScale: 칸 폭 대비 그림 폭. 그림 파일은 끝단 기준으로 상하좌우 여백이 같고, 칸 한가운데에 놓는다.
+    //   같은 배율로 칸에 꽉 맞춘다. 줄이면 그림이 자글거린다. 주머니만 칸을 꽉 채워 보여 조금 줄였다 (2026-12-30 사용자 결정)
+    iconPrefix: 'assets/ui/ui_icon_',
     parts: [
-      { id: 'crown', name: '요정왕의 왕관', main: 'maxHp' },
-      { id: 'sword', name: '의장검', main: 'attack' },
-      { id: 'pendant', name: '펜던트', main: 'crit' },
-      { id: 'pouch', name: '요정 가루 주머니', main: 'energyEff' },
-      { id: 'lantern', name: '반딧불 랜턴', main: 'maxHp' }
+      { id: 'crown', name: '요정왕의 왕관', main: 'maxHp', iconScale: 0.92 },
+      { id: 'sword', name: '의장검', main: 'attack', iconScale: 0.92 },
+      { id: 'pendant', name: '펜던트', main: 'crit', iconScale: 0.92 },
+      { id: 'pouch', name: '요정 가루 주머니', main: 'energyEff', iconScale: 0.8 },
+      { id: 'lantern', name: '반딧불 랜턴', main: 'maxHp', iconScale: 0.92 }
     ],
 
+    // color: 테두리, bg: 칸 바탕 [가운데, 가장자리]
     // main: 주옵션 능력치별 [최소, 최대], sellGem: [임시값] 판매가 (Gem, 2026-12-13 골드 폐지)
     grades: [
-      { name: '일반', color: '#A8ADB5', subCount: 0, sellGem: 2,
+      { name: '일반', color: '#A8ADB5', bg: ['#5C606C', '#24262E'], subCount: 0, sellGem: 2,
         main: { maxHp: [5, 5], attack: [0, 0], crit: [0.05, 0.05], energyEff: [0.10, 0.10] } },
-      { name: '고급', color: '#4DA3FF', subCount: 1, sellGem: 5,
+      { name: '고급', color: '#4DA3FF', bg: ['#2C5FA0', '#10243F'], subCount: 1, sellGem: 5,
         main: { maxHp: [5, 5], attack: [2, 3], crit: [0.05, 0.10], energyEff: [0.10, 0.20] } },
-      { name: '희귀', color: '#B66BFF', subCount: 2, sellGem: 20,
+      { name: '희귀', color: '#B66BFF', bg: ['#7440A8', '#2A1444'], subCount: 2, sellGem: 20,
         main: { maxHp: [10, 10], attack: [4, 6], crit: [0.10, 0.15], energyEff: [0.20, 0.30] } }
     ],
 
