@@ -1,4 +1,8 @@
 html,
+/* 엘리스 디지털배움체 (2026-12-30 사용자 선택). 수정 재배포가 금지되어 원본 파일을 그대로 쓴다 */
+@font-face { font-family: GameFont; font-weight: 400; src: url('../assets/fonts/EliceDigitalBaeumOTF_Regular.otf') format('opentype'); }
+@font-face { font-family: GameFont; font-weight: 700; src: url('../assets/fonts/EliceDigitalBaeumOTF_Bold.otf') format('opentype'); }
+
 body {
   margin: 0;
   width: 100%;
@@ -14,7 +18,9 @@ body {
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  font-family: sans-serif;
+  -webkit-text-size-adjust: 100%; /* 휴대폰이 글자를 마음대로 키우지 않게 */
+  text-size-adjust: 100%;
+  font-family: GameFont, sans-serif;
 }
 
 /* Safe Area 패딩 */
@@ -294,6 +300,23 @@ body {
 .ui-top3-rank { font-size: calc(var(--u) * 12); color: #FFD86B; }
 .ui-top3-kills { font-size: calc(var(--u) * 15); font-weight: bold; }
 .ui-top3-time { font-size: calc(var(--u) * 11); color: #C8C2EE; }
+.ui-season { display: flex; flex-direction: column; gap: calc(var(--u) * 5); align-self: stretch; flex: 0 0 auto; }
+.ui-season-title { font-size: calc(var(--u) * 13); font-weight: bold; color: #FFE9A8; text-align: center; }
+.ui-season-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: calc(var(--u) * 6); }
+.ui-season-cell {
+  display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 7) 0; box-sizing: border-box;
+  background: rgba(8, 8, 20, 0.45); border: calc(var(--u) * 1) solid rgba(200, 190, 255, 0.25); border-radius: calc(var(--u) * 6);
+}
+.ui-season-cell.got { border-color: #4FBF86; background: rgba(28, 92, 62, 0.55); }
+.ui-season-cell.got .ui-season-kills { color: #CFEFDD; }
+.ui-season-cell.got .ui-season-mark { color: #7CF0B0; font-weight: bold; }
+.ui-season-cell.can { cursor: pointer; border-color: #FFD86B; background: rgba(150, 112, 30, 0.6); animation: ui-season-glow 1.2s ease-in-out infinite alternate; }
+@keyframes ui-season-glow {
+  from { box-shadow: 0 0 calc(var(--u) * 2) rgba(255, 216, 107, 0.4); }
+  to { box-shadow: 0 0 calc(var(--u) * 10) rgba(255, 216, 107, 0.9); }
+}
+.ui-season-kills { font-size: calc(var(--u) * 14); font-weight: bold; }
+.ui-season-mark { font-size: calc(var(--u) * 12); line-height: 1.2; color: #FFD86B; }
 .ui-kill-grades { display: flex; gap: calc(var(--u) * 6); align-self: stretch; }
 .ui-kill-grade {
   flex: 1 1 0; display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 2);
@@ -314,6 +337,10 @@ body {
 .ui-record-row.first .ui-record-rank { color: #FFD86B; }
 .ui-record-kills { font-size: calc(var(--u) * 20); font-weight: bold; margin-right: auto; }
 .ui-record-portrait { width: calc(var(--u) * 36); height: calc(var(--u) * 36); flex: 0 0 auto; border-radius: calc(var(--u) * 6); }
+/* 기록 창: 5위까지 스크롤 없이 보이도록 등급별 처치를 한 줄로 */
+.ui-record-list { gap: calc(var(--u) * 5); }
+.ui-record-row { gap: calc(var(--u) * 5); padding: calc(var(--u) * 6) calc(var(--u) * 10); }
+.ui-record-row .ui-kill-grade { flex-direction: row; justify-content: center; align-items: baseline; gap: calc(var(--u) * 5); padding: calc(var(--u) * 3) 0; }
 .ui-record-info { font-size: calc(var(--u) * 12); color: #C8C2EE; text-align: left; }
 
 /* 동료 돌파 */
@@ -326,6 +353,11 @@ body {
   background: rgba(8, 8, 20, 0.6); border: calc(var(--u) * 2) solid rgba(200, 190, 255, 0.45);
 }
 .ui-pip.on { background: currentColor; border-color: #FFFFFF; box-shadow: 0 0 calc(var(--u) * 8) currentColor; }
+.ui-roman { /* 목록 초상화 오른쪽 아래 구석의 돌파 단계 (로마자) */
+  position: absolute; right: 0; bottom: 0; min-width: calc(var(--u) * 13); text-align: center;
+  padding: calc(var(--u) * 3) calc(var(--u) * 6); background: rgba(5, 5, 15, 0.78); pointer-events: none;
+  font: bold calc(var(--u) * 19)/1 Georgia, 'Times New Roman', 'Noto Serif', serif; color: #FFE9A8;
+}
 .ui-pip.pop { animation: ui-pip-pop 0.8s ease-out both; }
 .ui-dust {
   position: absolute; left: 50%; top: 50%; width: calc(var(--u) * 5); height: calc(var(--u) * 5); margin: calc(var(--u) * -2.5);
@@ -427,8 +459,10 @@ body {
 .ui-settings { display: flex; flex-direction: column; gap: calc(var(--u) * 10); }
 .ui-set-title { font-size: calc(var(--u) * 14); color: #B9A8FF; margin-top: calc(var(--u) * 8); }
 .ui-set-volume { align-self: center; width: calc(var(--u) * 64); text-align: center; font-size: calc(var(--u) * 18); font-weight: bold; }
+.ui-set-credit { font-size: calc(var(--u) * 12); line-height: 1.4; opacity: 0.75; }
 .ui-input {
   font: inherit;
+  font-size: max(16px, 1em); /* 16px보다 작으면 아이폰이 입력할 때 화면을 확대한다 */
   color: #EDE8FF;
   background: #15122C;
   border: calc(var(--u) * 2) solid rgba(200, 190, 255, 0.35);
@@ -887,14 +921,29 @@ body {
 
 /* ===== 시작 컷씬 (js/ui/Cutscene.js) ===== */
 .cut { position: absolute; inset: 0; overflow: hidden; background: #000; pointer-events: auto; cursor: pointer; }
-.cut-group { position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease; }
-.cut-group.on { opacity: 1; animation: cut-zoom 14s linear forwards; }
+/* 만화 칸: 종이 여백 위에 살짝 기운 네모 칸과 먹선. 묶음마다 기운 방향이 다르다 (2026-12-30 사용자 요청) */
+.cut-group { position: absolute; inset: 0; opacity: 0; transition: opacity 0.9s ease; background: #EFE8D8; --a: 0; --b: 9; --c: 0; --d: 9; }
+.cut-group:nth-child(even) { --a: 9; --b: 0; --c: 9; --d: 0; }
+.cut-group.on { opacity: 1; }
+.cut-panel {
+  position: absolute; inset: calc(var(--u) * 14); overflow: hidden; background: #0B0B12;
+  clip-path: polygon(0 calc(var(--u) * var(--a)), 100% calc(var(--u) * var(--b)), 100% calc(100% - var(--u) * var(--c)), 0 calc(100% - var(--u) * var(--d)));
+}
+.cut-panel::after { /* 먹선: 칸 모양을 따라 두르는 굵은 선 */
+  content: ''; position: absolute; inset: 0; background: #0B0B12;
+  clip-path: polygon(evenodd,
+    0 0, 100% 0, 100% 100%, 0 100%, 0 0,
+    calc(var(--u) * 6) calc(var(--u) * (var(--a) + 6)), calc(100% - var(--u) * 6) calc(var(--u) * (var(--b) + 6)),
+    calc(100% - var(--u) * 6) calc(100% - var(--u) * (var(--c) + 6)), calc(var(--u) * 6) calc(100% - var(--u) * (var(--d) + 6)),
+    calc(var(--u) * 6) calc(var(--u) * (var(--a) + 6)));
+}
+.cut-group.on img { animation: cut-zoom 14s linear forwards; }
 .cut-group img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.9s ease; pointer-events: none; }
 .cut-group img.on { opacity: 1; }
 .cut-flash { position: absolute; inset: 0; background: #E9DCFF; opacity: 0; pointer-events: none; }
 .cut-flash.on { animation: cut-flash 1.1s ease-out; }
-.cut-shake .cut-group:first-child img { animation: cut-shake 0.7s linear; }
-@keyframes cut-zoom { from { transform: scale(1.02); } to { transform: scale(1.12); } }
+.cut-shake .cut-group:first-child img { animation: cut-zoom 14s linear forwards, cut-shake 0.7s linear; }
+@keyframes cut-zoom { from { scale: 1.02; } to { scale: 1.12; } }
 @keyframes cut-flash { 0% { opacity: 0; } 8% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes cut-shake {
   0%, 100% { transform: none; }

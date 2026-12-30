@@ -198,11 +198,11 @@
     ctx.textBaseline = 'middle';
     ctx.lineWidth = 8;
     ctx.strokeStyle = '#1A1430';
-    ctx.font = 'bold 54px sans-serif';
+    ctx.font = 'bold 54px GameFont, sans-serif';
     ctx.strokeText('피버 종료', 0, 0);
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('피버 종료', 0, 0);
-    ctx.font = 'bold 28px sans-serif';
+    ctx.font = 'bold 28px GameFont, sans-serif';
     var text = this._tapTexts[this.combat.feverTaps < MAX_TAP_TEXT ? this.combat.feverTaps : MAX_TAP_TEXT - 1];
     ctx.strokeText(text, 0, 54);
     ctx.fillStyle = GOLD;
@@ -248,7 +248,7 @@
     ctx.rotate(-0.04);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 44px sans-serif';
+    ctx.font = 'bold 44px GameFont, sans-serif';
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#7A3A00';
     ctx.strokeText('FEVER', 0, 0);
@@ -297,7 +297,7 @@
     }
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = 'bold 11px GameFont, sans-serif';
     ctx.fillStyle = GOLD;
     ctx.fillText('열정', barX - 6, y + 2);
   };
@@ -467,7 +467,7 @@
 
     // 이름
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 26px GameFont, sans-serif';
     ctx.fillStyle = color;
     ctx.shadowColor = color;
     ctx.shadowBlur = 12;
@@ -494,7 +494,7 @@
     ctx.rotate(-0.06);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 72px sans-serif';
+    ctx.font = 'bold 72px GameFont, sans-serif';
     ctx.lineWidth = 8;
     ctx.strokeStyle = '#7A3A00';
     ctx.strokeText('FEVER!', 0, 0);
@@ -518,7 +518,7 @@
     ctx.globalAlpha = blink;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 64px sans-serif';
+    ctx.font = 'bold 64px GameFont, sans-serif';
     ctx.fillStyle = GOLD;
     ctx.shadowColor = '#FFB000';
     ctx.shadowBlur = 24;
@@ -540,7 +540,7 @@
     var taps = this.combat.feverTaps;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 24px sans-serif';
+    ctx.font = 'bold 24px GameFont, sans-serif';
     ctx.fillStyle = taps >= this.cfg.healTaps ? '#4CFF8A' : '#FFFFFF';
     ctx.fillText(this._tapTexts[taps < MAX_TAP_TEXT ? taps : MAX_TAP_TEXT - 1], cx, by + 36);
   };
@@ -550,7 +550,7 @@
     var i = Math.ceil(this.combat.feverTapSec() * (1 - p) * 10 - 1e-6);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 28px sans-serif';
+    ctx.font = 'bold 28px GameFont, sans-serif';
     ctx.fillStyle = GOLD;
     ctx.fillText(this._secTexts[i < 0 ? 0 : i], cx, y);
   };
@@ -562,7 +562,7 @@
     var cy = this.botTop + (v.height - this.botTop) * 0.42;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 34px sans-serif';
+    ctx.font = 'bold 34px GameFont, sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('피버 유지 중', cx, cy);
     this._drawSec(ctx, cx, cy + 54, p);
@@ -583,7 +583,7 @@
     ctx.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 28px sans-serif';
+    ctx.font = 'bold 28px GameFont, sans-serif';
     ctx.fillStyle = '#4CFF8A';
     ctx.shadowColor = '#0A6B2E';
     ctx.shadowBlur = 10;

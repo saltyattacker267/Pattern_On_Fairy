@@ -14,9 +14,9 @@
     tapGuardMs: 350, // 연달아 눌려 두 장·두 단계가 한꺼번에 넘어가지 않게 하는 간격
 
     stageIndex: 0,
-    party: ['kasumi', 'bjorn'],   // 편성과 상관없이 늘 같은 동료로 배운다
-    // 웨이브별 체력 (공격력 5, 장비 제외). 첫 몬스터는 1타와 카스미 스킬(20)로 쓰러지고, 나머지 5마리는 실전 2타씩 (도중에 게이지가 다시 차서 스킬을 써 볼 수 있다)
-    waveHp: [25, 10, 10, 10, 10, 10],
+    party: ['roxana', 'eirin'],   // 편성과 상관없이 늘 같은 동료로 배운다. 시작 동료와 같다 (2026-12-30 사용자 결정)
+    // 웨이브별 체력 (공격력 5, 장비 제외). 첫 몬스터는 1타와 록사나 스킬(10)로 쓰러지고, 나머지 5마리는 실전 2타씩 (도중에 게이지가 다시 차서 스킬을 써 볼 수 있다)
+    waveHp: [15, 10, 10, 10, 10, 10],
     skillSlot: 0,                 // 게이지를 채워 주는 동료
     loadWaitSec: 5,
 
@@ -28,7 +28,7 @@
     // pcText·pcHint: 키보드·마우스로 할 때의 문구 (없으면 text·hint를 같이 쓴다). {digits}·{letters}: 그을 순서의 키
     tapHint: '화면을 누르면 다음으로',
     pcTapHint: 'Enter 또는 클릭하면 다음으로',
-    skillKeys: ['1 , /', '2 , *'], // 게이지 위에 띄우는 스킬 키 (왼쪽·오른쪽 동료, balance.js input.skillKeyMap)
+    skillKeys: ['1 / 0', '2 / .'], // 게이지 위에 띄우는 스킬 키 (왼쪽·오른쪽 동료, balance.js input.skillKeyMap)
     steps: [
       { type: 'load' },
       { type: 'wait', sec: 1.0 },
@@ -43,10 +43,20 @@
       { type: 'fill', sec: 1.0 },
       { type: 'wait', sec: 1.4 },
       { type: 'skill', target: 'gauge', text: '게이지가 차면 터치해서\n동료 스킬을 사용할 수 있습니다.', hint: '빛나는 게이지를 눌러 보세요',
-        pcText: '게이지가 차면 스킬 키를 눌러\n동료 스킬을 사용할 수 있습니다.', pcHint: '한 손: 숫자패드로 그리면 / 와 *,  글자 키로 그리면 1 과 2\n두 손: 그 반대쪽 키가 편합니다' },
+        pcText: '게이지가 차면 스킬 키를 눌러\n동료 스킬을 사용할 수 있습니다.', pcHint: '한 손: 숫자패드로 그리면 0 과 .(점),  글자 키로 그리면 1 과 2\n두 손: 그 반대쪽 키가 편합니다' },
       { type: 'next', sec: 0.7, maxSec: 6 },
       { type: 'tap', target: 'pause', text: '이제 전투를 시작해 보겠습니다.\n추가 설명이 필요하다면 일시정지의 도움말을 통해\n확인할 수 있습니다.' },
       { type: 'battle' }
+    ],
+    // 메인 화면 안내 (2026-12-30 사용자 결정): 처음 로비에 들어왔을 때 버튼을 하나씩 밝힌다. target은 MenuUI 로비 버튼의 화면 이름
+    // 순서: 동료를 얻고(소환) 키워서(캐릭터) 싸우고(일반 전투) 장비를 얻어(아티팩트) 기록에 도전한다(무한 전투)
+    lobbySteps: [
+      { type: 'tap', target: 'summon', text: 'Gem으로 새로운 동료와\n아티팩트를 소환합니다.' },
+      { type: 'tap', target: 'codex', text: '동료의 스킬을 살펴보는 곳입니다.\n같은 동료를 또 얻으면 돌파해서\n더 강하게 만들 수 있습니다.' },
+      { type: 'tap', target: 'stages', text: '스테이지를 골라 도전합니다.\n출전하기 전에 함께 싸울 동료 2명을\n편성할 수 있습니다.' },
+      { type: 'tap', target: 'equip', text: '스테이지를 클리어하면 아티팩트를 얻습니다.\n장착하면 능력치가 올라갑니다.' },
+      { type: 'tap', target: 'endless', text: '쓰러질 때까지 몬스터를 처치하며\n최고 기록에 도전합니다.' },
+      { type: 'tap', target: 'quests', text: '매일, 매주 목표를 달성하면\n소환에 쓰는 Gem을 받습니다.' }
     ],
     handImage: 'assets/ui/touch_hand.png',
     keySec: 0.6,      // PC 안내에서 키 하나가 빛나는 시간

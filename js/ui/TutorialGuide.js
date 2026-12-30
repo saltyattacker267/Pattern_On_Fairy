@@ -1,7 +1,8 @@
 // 튜토리얼 전투 안내 (단계 진행 + 하이라이트 화면). 단계 데이터는 config/tutorial.js
 // 전투 규칙은 건드리지 않고, 멈출지(frozen)와 어떤 입력을 받을지(allows)만 main.js에 알려 준다.
 // 안내는 터치용과 PC용(키 표시)이 있다. 기기를 보고 고르고, 도중에 다른 방법으로 조작하면 바로 바뀐다 (2026-12-29 사용자 결정)
-// h: { loading(), reveal(), rects(target) -> [{ x, y, w, h }], trace() -> [{ x, y, digit, letter }], fill(ratio), nextReady(), clearStroke(), onBattle(), onSkip() }
+// h: { loading(), reveal(), rects(target) -> [{ x, y, w, h }], trace() -> [{ x, y, digit, letter }], fill(ratio), nextReady(), clearStroke(), onBattle(), onEnd(), onSkip() }
+// 메인 화면 안내도 같은 화면을 쓴다 (설명 단계만 있고, 마지막 단계 뒤에 onEnd)
 (function (POF) {
   'use strict';
 
@@ -148,6 +149,11 @@
 
   TutorialGuide.prototype._enter = function (index) {
     var s = this.cfg.steps[index];
+    if (!s) {
+      this.stop();
+      this.h.onEnd();
+      return;
+    }
     this._index = index;
     this._step = s;
     this._t = 0;

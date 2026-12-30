@@ -25,13 +25,14 @@
       if (!g) {
         g = groups[cuts[i].group] = document.createElement('div');
         g.className = 'cut-group';
+        g.appendChild(document.createElement('div')).className = 'cut-panel'; // 만화 칸 (테두리 안에 그림)
         box.appendChild(g);
       }
       var img = document.createElement('img');
       img.src = cuts[i].img;
       img.alt = '';
       img.draggable = false;
-      g.appendChild(img);
+      g.firstChild.appendChild(img);
       this._imgs.push(img);
     }
     this._flash = document.createElement('div');
@@ -85,7 +86,7 @@
       return;
     }
     // 새 묶음은 앞 묶음 위에 떠오르고, 같은 묶음은 앞 그림 위에 겹쳐 떠오른다
-    img.parentNode.classList.add('on');
+    img.parentNode.parentNode.classList.add('on');
     img.classList.add('on');
     if (cut.impact) {
       this._flash.classList.add('on');

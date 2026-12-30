@@ -19,6 +19,28 @@
     // 누르면 버튼 소리를 내는 메뉴 요소
     clickSelector: 'button, .ui-stage-card, .ui-slot, .ui-tile, .ui-codex-art, .ui-equip-icon',
 
+    // 배경 음악 (audio/MusicPlayer.js). 출처와 다듬은 방법은 assets/music/CREDITS.md
+    music: {
+      volumeDefault: 0.5,  // 처음 음악 음량 (0 ~ 1)
+      fadeSec: 0.8,        // 곡이 바뀔 때 겹치는 시간
+      feverRate: 1.25,     // 피버 때 빠르기. 음높이는 그대로 (2026-12-31 사용자 결정)
+      feverInSec: 0.35,    // 빨라지는 데 걸리는 시간
+      feverOutSec: 0.7,    // 원래 빠르기로 돌아오는 시간
+      pauseVolume: 0.4,    // 일시정지 때 음량 비율
+      pauseFadeSec: 0.6,
+      // restart: 다시 나올 때 처음부터 (없으면 멈춘 자리부터 잇는다)
+      tracks: {
+        lobby: { src: 'assets/music/lobby.ogg' },
+        battle: { src: 'assets/music/battle.ogg' },
+        boss: { src: 'assets/music/boss.ogg', restart: true }
+      },
+      // 설정 화면에 적는 만든 사람 (로비 곡은 작곡가가 이름 표기를 부탁했다)
+      credits: [
+        '메인 화면: A New Town — The Cynic Project / cynicmusic.com / pixelsphere.org',
+        "전투·보스: The Bard's Tale, Battle — RandomMind"
+      ]
+    },
+
     // 음색: [기본음 대비 높이, 크기] 목록. 높은 배음일수록 빨리 사라진다
     tones: {
       harp:  [[1, 1], [2, 0.5], [3, 0.22], [4, 0.1]],

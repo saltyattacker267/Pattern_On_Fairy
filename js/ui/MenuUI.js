@@ -2,7 +2,7 @@
 // 흐름 (2026-12-13 사용자 결정): 로비 → 일반 전투 → 스테이지 선택 → 편성 → 전투 → 결과 → (확인) 스테이지 선택 / (한 번 더·재시도) 전투
 // - 전투를 제외한 모든 화면에 HOME 버튼 (로비로 바로 복귀). 전투 화면에는 일시정지 버튼 → 진행(카운트다운 후 재개) / 포기
 // - 로비 메뉴: 계정 이름, 일반 전투, 무한 전투, 캐릭터(도감), 아티팩트, 소환, 퀘스트, 설정
-//   무한 전투는 편성 화면으로 바로 들어간다 (피로도 소모·보상 없음, 기획서 6.6).
+//   무한 전투는 편성 화면으로 바로 들어간다 (피로도 소모 없음, 시즌 보상만 있음, 기획서 6.6).
 // - 재화 표시줄(피로도 + 회복 버튼, Gem): 전투 화면을 제외한 모든 화면 (2026-12-13 사용자 결정)
 // - 소환(페어리 + 아티팩트 통합), 퀘스트(일일·주간)
 // - 아티팩트 화면(계정 공용 장비): 슬롯 5개 + 능력치 합계 + 인벤토리. 아티팩트를 누르면 능력치 창 → 장착(같은 슬롯 맞교체) / 판매
@@ -821,7 +821,10 @@
     L.onclick = null;
     if (name === 'title') this._buildTitle(L);
     else if (name === 'name') this._buildName(L);
-    else if (name === 'lobby') this._buildLobby(L);
+    else if (name === 'lobby') {
+      this._buildLobby(L);
+      if (this.h.onLobby) this.h.onLobby();
+    }
     else if (name === 'stages') this._buildStages(L);
     else if (name === 'party') this._buildParty(L);
     else if (name === 'codex') this._buildCodex(L);
@@ -939,7 +942,8 @@
 
     var menu = el('div', 'ui-lobby-menu');
     var row1 = el('div', 'ui-row');
-    row1.appendChild(button('ui-big ui-primary', '일반 전투', function () { self.show('stages'); }));
+    this._lobbyBtns = {}; // 메인 화면 안내가 가리킬 버튼
+    row1.appendChild(this._lobbyBtns.stages = button('ui-big ui-primary', '일반 전투', function () { self.show('stages'); }));
     var best = this.o.save.endlessBest();
     var endlessBtn = button('ui-big', '무한 전투', function () {
       self.endless = true;
@@ -949,16 +953,24 @@
       endlessBtn.classList.add('has-sub');
       endlessBtn.appendChild(el('span', 'ui-btn-sub', '최고 기록 처치 ' + best));
     }
-    row1.appendChild(endlessBtn);
+    row1.appendChild(this._lobbyBtns.endless = withDot(endlessBtn, this.o.save.hasSeasonReward()));
     menu.appendChild(row1);
     var row2 = el('div', 'ui-row');
     var save = this.o.save;
-    row2.appendChild(withDot(button('', '캐릭터', function () { self.show('codex'); }), save.data.newPartners.length > 0 || save.hasBreakable()));
-    row2.appendChild(withDot(button('', '아티팩트', function () { self.show('equip'); }), save.hasNewItem()));
-    row2.appendChild(button('', '소환', function () { self.show('summon'); }));
-    row2.appendChild(withDot(button('', '퀘스트', function () { self.show('quests'); }), save.hasQuestReward()));
+    row2.appendChild(this._lobbyBtns.codex = withDot(button('', '캐릭터', function () { self.show('codex'); }), save.data.newPartners.length > 0 || save.hasBreakable()));
+    row2.appendChild(this._lobbyBtns.equip = withDot(button('', '아티팩트', function () { self.show('equip'); }), save.hasNewItem()));
+    row2.appendChild(this._lobbyBtns.summon = button('', '소환', function () { self.show('summon'); }));
+    row2.appendChild(this._lobbyBtns.quests = withDot(button('', '퀘스트', function () { self.show('quests'); }), save.hasQuestReward()));
     menu.appendChild(row2);
     L.appendChild(menu);
+  };
+
+  // 로비 버튼의 자리 (논리 좌표, 메인 화면 안내용)
+  MenuUI.prototype.lobbyRect = function (name, viewWidth) {
+    var root = this.layer.getBoundingClientRect();
+    var r = this._lobbyBtns[name].getBoundingClientRect();
+    var k = viewWidth / root.width;
+    return { x: (r.left - root.left) * k - 4, y: (r.top - root.top) * k - 4, w: r.width * k + 8, h: r.height * k + 8 };
   };
 
   MenuUI.prototype._buildStages = function (L) {
@@ -1014,7 +1026,7 @@
     if (this.endless) {
       var head = el('div', 'ui-endless-head');
       head.appendChild(this._topThree(0));
-      head.appendChild(button('ui-small', '기록 보기', function () { self.openRecords(); }));
+      head.appendChild(this._recordButton());
       L.appendChild(head);
     } else {
       L.appendChild(el('div', 'ui-party-stage', 'STAGE ' + st.stage + '  ' + st.region));
@@ -1050,7 +1062,7 @@
       })(s);
     }
     L.appendChild(slots);
-    L.appendChild(el('div', 'ui-hint', this.endless ? '슬롯을 고른 뒤 동료를 누르세요. 피로도와 보상 없이 기록에 도전합니다.'
+    L.appendChild(el('div', 'ui-hint', this.endless ? '슬롯을 고른 뒤 동료를 누르세요. 피로도 없이 기록에 도전합니다.'
       : '슬롯을 고른 뒤 동료를 누르세요. 빈 슬롯으로 출전할 수 있습니다. 피로도는 클리어 시에만 소모됩니다.'));
 
     var grid = el('div', 'ui-scroll ui-grid');
@@ -1116,6 +1128,9 @@
     }
     return row;
   }
+
+  // 목록 초상화 구석의 돌파 표시: 로마자 (0돌파는 그리지 않는다, 2026-12-30 사용자 요청)
+  var ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
 
   function stoneText(count, color) {
     var e = el('div', 'ui-stone');
@@ -1226,7 +1241,7 @@
         tile.appendChild(el('div', 'ui-tile-name', cc.name));
         tile.appendChild(el('div', 'ui-grade ui-tile-grade', cc.id === HERO_ID ? '주인공' : stars(cc.grade)));
         if (!own) tile.appendChild(el('div', 'ui-tile-badge', '미보유'));
-        if (own && o.save.breakLevel(cc.id) > 0) tile.appendChild(el('div', 'ui-tile-badge', '돌파 ' + o.save.breakLevel(cc.id)));
+        if (own && cc.id !== HERO_ID && o.save.breakLevel(cc.id) > 0) pp.appendChild(el('div', 'ui-roman', ROMAN[o.save.breakLevel(cc.id)]));
         withDot(tile, o.save.isNewPartner(cc.id) || o.save.canBreak(cc.id));
         tile.addEventListener('click', function () {
           o.save.seePartner(cc.id);
@@ -1237,6 +1252,39 @@
       })(i);
     }
     L.appendChild(grid);
+  };
+
+  // 설정의 음량 한 줄 (음량 -, 값, +, 끄기). kind: 'music' / 'sound'
+  MenuUI.prototype._addVolumeRow = function (box, title, kind) {
+    var self = this;
+    var save = this.o.save;
+    var state = save.data[kind];
+    var step = POF.Sound.volumeStep;
+    box.appendChild(el('div', 'ui-set-title', title));
+    var row = el('div', 'ui-row');
+    var volText = el('div', 'ui-set-volume');
+    function apply(volume, muted) {
+      save.setVolume(kind, volume, muted);
+      self.h.onSoundChange();
+      refresh();
+    }
+    var muteBtn = button('', '', function () { apply(state.volume, !state.muted); });
+    function refresh() {
+      volText.textContent = Math.round(state.volume * 100) + '%';
+      volText.style.opacity = state.muted ? 0.4 : 1;
+      muteBtn.textContent = state.muted ? '소리 켜기' : '소리 끄기';
+    }
+    // 음량을 바꾸면 음소거도 풀린다
+    var downBtn = button('', '−', function () { apply(state.volume - step, false); });
+    var upBtn = button('', '+', function () { apply(state.volume + step, false); });
+    downBtn.setAttribute('aria-label', title + ' 작게');
+    upBtn.setAttribute('aria-label', title + ' 크게');
+    row.appendChild(downBtn);
+    row.appendChild(volText);
+    row.appendChild(upBtn);
+    row.appendChild(muteBtn);
+    refresh();
+    box.appendChild(row);
   };
 
   MenuUI.prototype._buildSettings = function (L) {
@@ -1258,34 +1306,9 @@
     }));
     box.appendChild(nameRow);
 
-    // 효과음: 고치던 이름이 지워지지 않게 화면을 다시 만들지 않고 글자만 바꾼다
-    box.appendChild(el('div', 'ui-set-title', '효과음'));
-    var soundRow = el('div', 'ui-row');
-    var volText = el('div', 'ui-set-volume');
-    var snd = o.save.data.sound;
-    var step = POF.Sound.volumeStep;
-    function applySound(volume, muted) {
-      o.save.setSound(volume, muted);
-      self.h.onSoundChange();
-      showSound();
-    }
-    var muteBtn = button('', '', function () { applySound(snd.volume, !snd.muted); });
-    function showSound() {
-      volText.textContent = Math.round(snd.volume * 100) + '%';
-      volText.style.opacity = snd.muted ? 0.4 : 1;
-      muteBtn.textContent = snd.muted ? '소리 켜기' : '소리 끄기';
-    }
-    // 음량을 바꾸면 음소거도 풀린다
-    var downBtn = button('', '−', function () { applySound(snd.volume - step, false); });
-    var upBtn = button('', '+', function () { applySound(snd.volume + step, false); });
-    downBtn.setAttribute('aria-label', '효과음 작게');
-    upBtn.setAttribute('aria-label', '효과음 크게');
-    soundRow.appendChild(downBtn);
-    soundRow.appendChild(volText);
-    soundRow.appendChild(upBtn);
-    soundRow.appendChild(muteBtn);
-    showSound();
-    box.appendChild(soundRow);
+    // 고치던 이름이 지워지지 않게 화면을 다시 만들지 않고 글자만 바꾼다
+    this._addVolumeRow(box, '배경 음악', 'music');
+    this._addVolumeRow(box, '효과음', 'sound');
 
     box.appendChild(el('div', 'ui-set-title', '키 표시 (PC)'));
     var keyRow = el('div', 'ui-row');
@@ -1305,6 +1328,7 @@
     var introRow = el('div', 'ui-row');
     introRow.appendChild(button('', '스토리 보기', function () { self.h.onStory(); }));
     introRow.appendChild(button('', '튜토리얼 하기', function () { self.h.onTutorial(); }));
+    introRow.appendChild(button('', '메인 화면 안내', function () { self.h.onLobbyGuide(); }));
     box.appendChild(introRow);
 
     if (o.outgame.build === 'test') {
@@ -1318,6 +1342,9 @@
         self.showToast('보유 동료에게 영혼석을 1개씩 지급했습니다');
       }));
     }
+
+    box.appendChild(el('div', 'ui-set-title', '음악'));
+    POF.Sound.music.credits.forEach(function (line) { box.appendChild(el('div', 'ui-set-credit', line)); });
 
     box.appendChild(el('div', 'ui-set-title', '데이터'));
     box.appendChild(button('ui-danger', '데이터 초기화', function () {
@@ -1463,6 +1490,47 @@
     return d.getFullYear() + '.' + pad2(d.getMonth() + 1) + '.' + pad2(d.getDate()) + ' ' + pad2(d.getHours()) + ':' + pad2(d.getMinutes());
   }
 
+  // 기록 보기 버튼 (편성·결과 화면). 받을 시즌 보상이 있으면 빨간 점
+  MenuUI.prototype._recordButton = function () {
+    var self = this;
+    this._recordBtn = withDot(button('ui-small', '기록 보기', function () { self.openRecords(); }), this.o.save.hasSeasonReward());
+    return this._recordBtn;
+  };
+
+  // 시즌 보상 단계 (기록 창). 받을 수 있는 단계는 빛나고, 누르면 받는다
+  MenuUI.prototype._seasonRow = function () {
+    var self = this;
+    var save = this.o.save;
+    var cfg = this.o.outgame.season;
+    var s = save.season();
+    var box = el('div', 'ui-season');
+    box.appendChild(el('div', 'ui-season-title', Number(s.key.slice(5)) + '월 시즌 보상'));
+    var row = el('div', 'ui-season-row');
+    for (var i = 1; i <= cfg.steps; i++) {
+      (function (step) {
+        var got = !!s.got[step];
+        var can = save.canClaimSeason(step);
+        var cell = el('div', 'ui-season-cell' + (got ? ' got' : can ? ' can' : ''));
+        cell.appendChild(el('span', 'ui-season-kills', '처치 ' + step * cfg.every));
+        cell.appendChild(el('span', 'ui-season-mark', got ? '✓ 완료' : '💎 ' + cfg.gem));
+        if (can) {
+          withDot(cell, true);
+          cell.addEventListener('click', function () {
+            var g = save.claimSeason(step);
+            if (g <= 0) return;
+            if (self._recordBtn && !save.hasSeasonReward()) clearDot(self._recordBtn);
+            self._updateRes();
+            self.openRecords();
+            self.showToast(g + ' Gem을 받았습니다');
+          });
+        }
+        row.appendChild(cell);
+      })(i);
+    }
+    box.appendChild(row);
+    return box;
+  };
+
   // 3위까지의 처치 수와 시간 (편성·결과 화면). mark: 강조할 순위 (0: 없음)
   MenuUI.prototype._topThree = function (mark) {
     var top = this.o.save.data.endlessTop;
@@ -1486,6 +1554,7 @@
     m.textContent = '';
     var box = el('div', 'ui-modal-box ui-record-box');
     box.appendChild(el('div', 'ui-modal-title', '무한 전투 기록'));
+    box.appendChild(this._seasonRow());
     var list = el('div', 'ui-scroll ui-record-list');
     if (top.length === 0) list.appendChild(el('div', 'ui-hint', '아직 기록이 없습니다.'));
     for (var i = 0; i < top.length; i++) {
@@ -1530,7 +1599,7 @@
     box.appendChild(el('div', 'ui-result-time', '버틴 시간 ' + formatLongTime(r.timeSec)));
     box.appendChild(this._topThree(r.rank));
     box.appendChild(el('div', 'ui-result-msg', r.abandoned ? ENDLESS_ABANDON_LINE : ENDLESS_LINES[(Math.random() * ENDLESS_LINES.length) | 0]));
-    box.appendChild(button('ui-small', '기록 보기', function () { self.openRecords(); }));
+    box.appendChild(this._recordButton());
     L.appendChild(box);
     var foot = el('div', 'ui-row ui-footer');
     foot.appendChild(button('', '한 번 더', function () { self.h.onRetry(); }));

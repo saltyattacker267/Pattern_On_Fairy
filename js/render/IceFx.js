@@ -57,10 +57,10 @@
 
   // 명암은 남기고 색만 얼음색으로 바꾼 뒤 위쪽에 서리를 옅게 얹는다
   function bakeTint(img) {
-    var c = makeCanvas(TINT_PX);
+    var n = img.naturalWidth ? TINT_PX : img.width; // 미리 줄여 둔 몬스터 그림은 그 크기 그대로
+    var c = makeCanvas(n);
     var g = c ? c.getContext('2d') : null;
     if (!g) return null;
-    var n = TINT_PX;
     g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, n, n);
     g.globalCompositeOperation = 'color';

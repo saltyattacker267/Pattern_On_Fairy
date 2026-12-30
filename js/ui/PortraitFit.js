@@ -66,7 +66,7 @@
     if (!c) {
       c = f.canvas = document.createElement('canvas');
       c.className = 'ui-portrait-fit';
-      box.appendChild(c);
+      box.insertBefore(c, box.firstChild); // 초상화 위에 얹은 표시(돌파 줄 등)를 가리지 않게 맨 뒤에 둔다
     }
     c.style.display = '';
     box.style.backgroundImage = 'none'; // 뒤의 줄인 그림과 두 겹으로 겹치지 않게

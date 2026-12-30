@@ -2,6 +2,8 @@
 // - backHead: 전투 백뷰 이미지에서 머리 위치 비율 (머리 높이 맞춤, PartnerPose). _left(왼쪽을 보는) 이미지 기준,
 //   _right 이미지는 좌우 반전본이므로 x를 1 - x로 쓴다.
 // - backScale: 전투 백뷰 크기 배율 (그림 안의 몸 크기 차이를 맞춘다, 없으면 1)
+// - ranged: 원거리 동료. 직접 돌진하지 않고 제자리에 있으며, 윤곽과 같은 모양의 그림자가 대신 날아가 공격한다 (2026-12-30 사용자 결정, 연출만)
+// - shot: 원거리 동료가 그림자 대신 날리는 것 (Balance.partnerShot의 키, 2026-12-30 사용자 결정: 록사나는 화살)
 // - gaugeCells: 에너지 게이지 칸 수. 게이지 최대치 = 칸 수 x Balance.combo.cellPoints (6칸 120, 8칸 160).
 //   타격 점수는 동료 공통이므로 칸 수가 많을수록 완충이 느리다.
 //   (2026-12-12 사용자 결정: 1타 = n점 x 버프, 예) 카스미 6칸, 비요른 4칸. 수치는 [임시값])
@@ -30,7 +32,7 @@
 // - edge: 지속 효과·발동 순간의 화면 테두리 연출 (fire 불꽃 / wind 바람 / steel 강철 빛 / leaf 나뭇잎 / ice 살얼음 / prism 무지개빛 / gear 톱니바퀴 / page 책장 / blood 핏빛 안개, js/render/EdgeFx.js)
 // - growth: 돌파로 커지는 수치 (skill: active/passive, key, fmt: pct 비율 / sec 시간 / times 배수 / int 정수, inv: 배율로 나눔(주기), label: 돌파 창 표시). 여기 없는 수치는 고정
 //     위에 적힌 active·passive 수치는 2돌파 기준이다 (js/core/Breakthrough.js)
-// - party: 기본 편성 (저장된 편성이 없을 때). 편성 화면에서 바꾼 편성은 SaveData에 저장된다. 2026-12-12 사용자 승인: 뒷모습 이미지가 있는 카스미 + 비요른
+// - party: 기본 편성 (저장된 편성이 없을 때). 편성 화면에서 바꾼 편성은 SaveData에 저장된다. 2026-12-30 사용자 결정: 시작 동료 록사나 + 에이린
 (function (POF) {
   'use strict';
 
@@ -49,7 +51,7 @@
       kasumi: {
         id: 'kasumi', name: '카스미', color: '#B36BFF', fx: 'tear', gaugeCells: 6, card: { cx: 0.56, top: 0.10, faceY: 0.225 }, face: { x: 0.625, y: 0.260, size: 0.060, look: 1 }, backHead: { x: 0.48, y: 0.128 },
         wings: { sec: 0.50, lag: 0.30, beats: 2, left: { root: 0.4832, tip: 0.0515 }, right: { root: 0.5417, tip: 0.9259 }, clear: true },
-        active: { type: 'halve', hpPct: 0.5, minPct: 4.0, bossPct: 4.0, label: '그림자 가르기' }, // 액티브 이름을 바꾸면 skill_text_bake.py를 다시 실행한다 (컷인 글자 그림)
+        active: { type: 'halve', hpPct: 0.5, minPct: 5.0, bossPct: 5.0, label: '그림자 가르기' }, // 액티브 이름을 바꾸면 skill_text_bake.py를 다시 실행한다 (컷인 글자 그림)
         passive: { type: 'missShield', count: 1, label: '실수 무효' },
         // 현재 체력 절반(hpPct)은 고정 (2026-12-27 사용자 결정)
         growth: [
@@ -70,7 +72,7 @@
       },
       // 아래 6명의 gaugeCells는 [임시값] (2026-12-28 사용자 승인): 피해가 1~2타 분량인 스킬은 자주 쓰게 칸을 적게 잡았다
       roxana: {
-        id: 'roxana', name: '록사나', color: '#FF7EB6', backScale: 1.18, fx: 'pierce', gaugeCells: 4,
+        id: 'roxana', name: '록사나', color: '#FF7EB6', ranged: true, shot: 'arrow', backScale: 1.18, fx: 'pierce', gaugeCells: 4,
         card: { cx: 0.50, top: 0.05, faceY: 0.19 }, face: { x: 0.508, y: 0.215, size: 0.051, look: 1 }, backHead: { x: 0.49, y: 0.17 },
         wings: { sec: 0.40, lag: 0.25, beats: 3, left: { root: 0.4630, tip: 0.0995 }, right: { root: 0.5191, tip: 0.8420 }, clear: true, front: true },
         active: { type: 'strike', atkPct: 2.0, label: '관통 사격' },
@@ -94,7 +96,7 @@
         ]
       },
       aias: {
-        id: 'aias', name: '아이아스', color: '#9AA7B8', backScale: 1.08, fx: 'bash', edge: 'steel', gaugeCells: 4,
+        id: 'aias', name: '아이아스', color: '#9AA7B8', backScale: 1.08, fx: 'bash', edge: 'steel', gaugeCells: 6,
         card: { cx: 0.50, top: 0.04, faceY: 0.18 }, face: { x: 0.503, y: 0.203, size: 0.068, look: -1 }, backHead: { x: 0.44, y: 0.105 },
         wings: { sec: 0.25, lag: 0.00, beats: 4, left: { root: 0.4311, tip: 0.0729 }, right: { root: 0.5567, tip: 0.8877 }, clear: true, front: true },
         active: { type: 'strike', atkPct: 1.0, stunSec: 1.5, defPct: 0.4, defSec: 8.0, label: '방패 강타' },
@@ -108,7 +110,7 @@
         ]
       },
       eirin: {
-        id: 'eirin', name: '에이린', color: '#5ED17A', backScale: 1.2, edge: 'leaf', gaugeCells: 6,
+        id: 'eirin', name: '에이린', color: '#5ED17A', ranged: true, backScale: 1.2, edge: 'leaf', gaugeCells: 6,
         card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.498, y: 0.195, size: 0.062, look: -1 }, backHead: { x: 0.51, y: 0.165 },
         wings: { sec: 0.55, lag: 0.30, beats: 3, left: { root: 0.4722, tip: 0.0833 }, right: { root: 0.5197, tip: 0.8061 }, clear: true, front: true },
         active: { type: 'heal', healPct: 4.0, label: '생명의 숨결' },
@@ -118,7 +120,7 @@
         ]
       },
       aleksei: {
-        id: 'aleksei', name: '알렉세이', color: '#9EE6FF', backScale: 1.12, edge: 'ice', gaugeCells: 5,
+        id: 'aleksei', name: '알렉세이', color: '#9EE6FF', ranged: true, backScale: 1.12, edge: 'ice', gaugeCells: 6,
         card: { cx: 0.49, top: 0.03, faceY: 0.175 }, face: { x: 0.498, y: 0.194, size: 0.063, look: -1 }, backHead: { x: 0.52, y: 0.1 },
         // 보스는 절반 시간만 정지 (2026-12-28 사용자 승인, 이전 보스 면역)
         wings: { sec: 0.60, lag: 0.00, beats: 3, left: { root: 0.4323, tip: 0.0590 }, right: { root: 0.4838, tip: 0.8328 }, clear: true },
@@ -130,7 +132,7 @@
         ]
       },
       daon: {
-        id: 'daon', name: '다온', color: '#F0B8FF', backScale: 1.06, edge: 'prism', gaugeCells: 4,
+        id: 'daon', name: '다온', color: '#F0B8FF', ranged: true, backScale: 1.06, edge: 'prism', gaugeCells: 4,
         card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.499, y: 0.208, size: 0.060, look: -1 }, backHead: { x: 0.51, y: 0.155 },
         // 줄 동료가 없거나 이미 가득 차 있어도 발동은 막지 않는다 (2026-12-28 사용자 결정: 유저가 판단)
         wings: { sec: 0.70, lag: 0.30, beats: 3, left: { root: 0.4734, tip: 0.0625 }, right: { root: 0.5226, tip: 0.9352 }, clear: true, front: true },
@@ -143,7 +145,7 @@
       },
       // 2차 3명 (2026-12-28 사용자 승인). gaugeCells는 [임시값]
       ada: {
-        id: 'ada', name: '에이다', color: '#FFC83D', backScale: 1.03, edge: 'gear', gaugeCells: 7,
+        id: 'ada', name: '에이다', color: '#FFC83D', ranged: true, backScale: 1.03, edge: 'gear', gaugeCells: 8,
         card: { cx: 0.50, top: 0.06, faceY: 0.21 }, face: { x: 0.503, y: 0.246, size: 0.072, look: -1 }, backHead: { x: 0.49, y: 0.10 },
         // 스테이지 제한 시간이 없어 "타이머 +5초"를 바꿨다
         wings: { sec: 0.45, lag: 0.00, beats: 2, left: { root: 0.4565, tip: 0.0731 }, right: { root: 0.5050, tip: 0.7963 } },
@@ -169,11 +171,11 @@
         ]
       },
       camilla: {
-        id: 'camilla', name: '카밀라', color: '#C2364F', backScale: 1.0, fx: 'bats', edge: 'blood', gaugeCells: 6,
+        id: 'camilla', name: '카밀라', color: '#C2364F', backScale: 1.0, fx: 'bats', edge: 'blood', gaugeCells: 5,
         card: { cx: 0.50, top: 0.03, faceY: 0.17 }, face: { x: 0.493, y: 0.206, size: 0.067, look: -1 }, backHead: { x: 0.49, y: 0.045 },
         // 날갯짓: 날개 뿌리와 바깥 끝의 가로 위치 (그림 폭 비율, 오른쪽을 보는 그림 기준)
         wings: { sec: 1.00, lag: 0.25, beats: 2, left: { root: 0.4606, tip: 0.0347 }, right: { root: 0.5208, tip: 0.9699 } },
-        active: { type: 'strike', atkPct: 1.0, healPct: 1.0, label: '흡혈' },
+        active: { type: 'strike', atkPct: 2.0, healPct: 1.5, label: '흡혈' },
         passive: { type: 'regen', everySec: 5.0, healPct: 1.0, label: '재생' }, // 회복 비율은 그대로, 돌파는 주기만 줄인다 (기획서 2.4)
         growth: [
           { skill: 'active', key: 'atkPct', fmt: 'pct', label: '피해' },
@@ -182,22 +184,22 @@
         ]
       }
     },
-    party: ['kasumi', 'bjorn'],
+    party: ['roxana', 'eirin'],
 
-    // 동료 도감 (기획서 5장, 11인). 등급은 임시 (2026-12-13: 스킬 연출에 공을 들인 동료 = 5성).
+    // 동료 도감 (기획서 5장, 11인). 5성은 외모와 인기로 내세울 동료다 (2026-12-30 사용자 결정: 카스미, 카밀라, 알렉세이).
     // list에 전투 데이터가 있는 동료만 편성할 수 있다 (나머지는 스킬 미구현 = 준비 중).
     // 설명의 {이름}은 돌파 단계에 맞는 수치로 바꿔 보여 준다 (growth의 key).
     // card가 없으면 기본 크롭 (cx 0.5, faceY 0.22).
     catalog: [
       { id: 'kasumi', name: '카스미', grade: 5, color: '#B36BFF', element: '심연',
         active: '적의 현재 체력 절반 피해, 최소 공격력의 {minPct} (보스는 공격력의 {bossPct} 피해)', passive: '오입력(Miss) 피해 최초 1회 완전 무효화 (무한 전투는 보스를 잡을 때마다 다시 충전)' },
-      { id: 'ada', name: '에이다', grade: 5, color: '#FFC83D', element: '시간',
+      { id: 'ada', name: '에이다', grade: 4, color: '#FFC83D', element: '시간',
         active: '밧줄을 가득 되감고 {sec}간 절반 속도로 태움, 그동안 콤보가 끊기지 않음', passive: '엘리트와 보스의 첫 공격이 {lateSec} 늦어짐' },
       { id: 'bjorn', name: '비요른', grade: 4, color: '#FF5A3A', element: '화염',
         active: '{sec}간 일반 참격마다 공격력의 {addPct} 추가 피해', passive: '스킬 직후 첫 일반 참격 치명타 확률 100%' },
       { id: 'roxana', name: '록사나', grade: 4, color: '#FF7EB6', element: '관통',
         active: '공격력의 {atkPct} 관통 피해', passive: '적 체력이 50% 이하이면 치명타 확률 +{critAdd}' },
-      { id: 'camilla', name: '카밀라', grade: 4, color: '#C2364F', element: '흡혈',
+      { id: 'camilla', name: '카밀라', grade: 5, color: '#C2364F', element: '흡혈',
         active: '공격력의 {atkPct} 피해, 공격력의 {healPct}만큼 체력 회복', passive: '{everySec}마다 공격력의 100%만큼 체력 회복' },
       { id: 'catalina', name: '카탈리나', grade: 4, color: '#6EC8FF', element: '질풍',
         active: '공격력의 {atkPct} 피해, 다음 타격까지 밧줄 시간 {ropeMult}', passive: '콤보가 끊길 때 {keepPct} 유지' },
@@ -207,12 +209,12 @@
         active: '공격력의 {healPct}만큼 체력 회복', passive: '적 공격을 1회 막는 실드를 두르고 시작 (무한 전투는 보스를 잡을 때마다 다시 충전)' },
       { id: 'scheherazade', name: '셰헤라자드', grade: 4, color: '#2EC4A0', element: '충전',
         active: '공격력의 {atkPct} 피해, 피버 {chargePct} 충전 (일반 전투는 자기 게이지 충전)', passive: '피버 시간 +{feverSec} (일반 전투는 적을 처치할 때마다 자기 게이지 {killPct} 충전)' },
-      { id: 'aleksei', name: '알렉세이', grade: 4, color: '#9EE6FF', element: '빙결',
+      { id: 'aleksei', name: '알렉세이', grade: 5, color: '#9EE6FF', element: '빙결',
         active: '적을 {freezeSec} 얼려 공격 타이머 정지 (보스는 절반 시간)', passive: '적 공격 타이머 +{addSec}' },
       { id: 'daon', name: '다온', grade: 4, color: '#F0B8FF', element: '공명',
         active: '다른 동료의 게이지 {givePct} 충전', passive: '게이지를 {startPct} 채우고 시작 (무한 전투는 보스를 잡을 때마다 {startPct} 추가)' }
     ],
-    // [임시값] 처음 보유한 동료 (소환 미구현). 뒷모습 이미지가 있는 3인
-    ownedDefault: ['kasumi', 'bjorn', 'ada']
+    // 시작할 때 주는 동료 (2026-12-30 사용자 결정: 초보자에게 좋은 공격 1명, 회복 1명)
+    ownedDefault: ['roxana', 'eirin']
   };
 })(window.POF = window.POF || {});

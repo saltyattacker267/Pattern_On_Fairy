@@ -150,5 +150,6 @@
     }
   };
 
+  WingFlap.shrink = shrink; // 몬스터 그림도 같은 방법으로 줄인다 (SpriteCache.monster)
   POF.WingFlap = WingFlap;
 })(window.POF = window.POF || {});

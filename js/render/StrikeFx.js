@@ -13,11 +13,14 @@
   var TAU = Math.PI * 2;
   var STRIKE_SEC = 0.55;
   var LONG_STRIKE_SEC = 0.95; // 책, 박쥐 떼
+  var PIERCE_SEC = 0.8;       // 관통 화살
+  var PIERCE_FLY = 0.42;      // 관통 화살이 끝까지 날아가는 진행률. 그 절반(HIT_AT 무렵)에 몬스터를 꿰뚫는다
   var HEAL_SEC = 1.0;
   var HEAL_CROSSES = 7;
   var CLOCK_SEC = 1.0;
   var BATS = 9;
   var SHEETS = 12;
+  var SHARDS = 7;          // 관통한 뒤 뒤로 튀는 파편
   var HIT_AT = 0.2;        // 피해 스킬 연출에서 적에게 닿는 진행률
   var FROST_SEC = 0.5;
   var TEXT_SEC = 1.0;      // 회복량·방어 글자
@@ -40,6 +43,7 @@
     this.partners = partners;
     this.mirror = mirrorGrid;
     this.sprites = sprites;
+    this.arrowCfg = null; // 화살 잔상 값 (Balance.partnerShot.arrow, main.js가 연결)
     this.heroY = view.charTop + view.heroHeight * 0.4; // 주인공 몸 가운데
     this.bottomY = view.height * (view.topRatio + view.midRatio);
     this._shell = shellSprite();
@@ -47,6 +51,7 @@
     this._time = 0;
     this._strikeT = -1;
     this._strikeSlot = 0;
+    this._strikeSec = STRIKE_SEC;
     this._clockT = -1;
     this._page = POF.EdgeFx.pageSprite();
     this._glow = glowSprite();
@@ -130,26 +135,38 @@
     return t >= sec ? -1 : t;
   }
 
-  // 주인공·동료 위, 피해 숫자 아래에 그린다 (SkillFx.renderField 다음)
-  StrikeFx.prototype.render = function (ctx, realDt) {
+  // 진행 시간. 적 뒤(renderBehind)와 앞(render)이 같은 순간을 그리도록 그리기 전에 한 번만 부른다
+  StrikeFx.prototype.update = function (realDt) {
     this._time += realDt;
     var pd = this.partners[this._strikeSlot];
-    var sec = pd && (pd.fx === 'pages' || pd.fx === 'bats') ? LONG_STRIKE_SEC : STRIKE_SEC;
-    this._strikeT = step(this._strikeT, realDt, sec);
+    this._strikeSec = pd && (pd.fx === 'pages' || pd.fx === 'bats') ? LONG_STRIKE_SEC : (pd && pd.fx === 'pierce' ? PIERCE_SEC : STRIKE_SEC);
+    this._strikeT = step(this._strikeT, realDt, this._strikeSec);
     this._clockT = step(this._clockT, realDt, CLOCK_SEC);
     this._frostT = step(this._frostT, realDt, FROST_SEC);
     this._textT = step(this._textT, realDt, TEXT_SEC);
     this._healT = step(this._healT, realDt, HEAL_SEC);
     this._blockT = step(this._blockT, realDt, BLOCK_SEC);
     this._giveT = step(this._giveT, realDt, GIVE_SEC);
+  };
+
+  // 배경과 적 사이에 그린다: 적을 꿰뚫고 뒤로 나간 관통 화살
+  StrikeFx.prototype.renderBehind = function (ctx) {
+    var pd = this.partners[this._strikeSlot];
+    if (this._strikeT < 0 || !pd || pd.fx !== 'pierce') return;
+    this._drawPierce(ctx, this._strikeT / this._strikeSec, pd.color, true);
+  };
+
+  // 주인공·동료 위, 피해 숫자 아래에 그린다 (SkillFx.renderField 다음)
+  StrikeFx.prototype.render = function (ctx) {
+    var pd = this.partners[this._strikeSlot];
     ctx.save();
     ctx.beginPath();
     ctx.rect(0, 0, this.view.width, this.bottomY); // 컨트롤 존은 가리지 않는다
     ctx.clip();
     this._drawShield(ctx);
     if (this._strikeT >= 0) {
-      var p = this._strikeT / sec;
-      if (pd && pd.fx === 'pierce') this._drawPierce(ctx, p, pd.color);
+      var p = this._strikeT / this._strikeSec;
+      if (pd && pd.fx === 'pierce') this._drawPierce(ctx, p, pd.color, false);
       else if (pd && pd.fx === 'gust') this._drawGust(ctx, p, pd.color);
       else if (pd && pd.fx === 'bash') this._drawBash(ctx, p);
       else if (pd && pd.fx === 'pages') this._drawBook(ctx, p);
@@ -165,57 +182,102 @@
     ctx.restore();
   };
 
-  // 관통 화살: 동료 위치에서 몬스터 가운데를 지나 화면 밖까지 꿰뚫는 빛줄기 + 지나간 자리의 고리
-  StrikeFx.prototype._drawPierce = function (ctx, p, color) {
+  // 관통 화살: 몬스터 가운데를 꿰뚫고 뒤쪽 멀리 날아가 반짝이며 사라진다 (2026-12-30 사용자 결정)
+  // 가운데 노드까지는 적 앞(behind false), 그 뒤부터는 적보다 뒤(behind true)에 그려서 진짜로 지나간 것처럼 보인다
+  StrikeFx.prototype._drawPierce = function (ctx, p, color, behind) {
+    var c = this.arrowCfg;
     var mx = this.mirror.x[5];
     var my = this.mirror.y[5];
     var sx = this.view.partnerBackX[this._strikeSlot];
     var sy = this.view.charTop + 60;
-    var ang = Math.atan2(my - sy, mx - sx);
     var dist = Math.sqrt((mx - sx) * (mx - sx) + (my - sy) * (my - sy));
-    var full = dist + 420;
-    var head = full * clamp01(p / 0.3); // 빛줄기 끝 = 화살촉
-    var fade = 1 - clamp01((p - 0.3) / 0.7);
+    var fly = clamp01(p / PIERCE_FLY);
+    var past = clamp01(fly * 2 - 1);      // 꿰뚫은 뒤의 진행률
+    var far = past * (2 - past);          // 멀어질수록 느려 보인다
+    var tip = past > 0 ? dist + c.skillDepth * far : dist * fly * 2;
+    var len = past > 0 ? c.skillLenHit + (c.skillLenEnd - c.skillLenHit) * far : c.skillLen + (c.skillLenHit - c.skillLen) * fly * 2;
+    var head = Math.max(0, tip - len * 0.8); // 빛줄기 끝 = 화살 꼬리
+    var fade = 1 - clamp01((p - PIERCE_FLY) / 0.4);
+    var i;
     ctx.save();
     ctx.translate(sx, sy);
-    ctx.rotate(ang);
-    ctx.globalAlpha = 0.4 * fade;
-    ctx.fillStyle = color;
-    beam(ctx, head, 34 * fade + 2);
-    ctx.globalAlpha = 0.9 * fade;
-    beam(ctx, head, 18 * fade + 2);
-    ctx.globalAlpha = fade;
-    ctx.fillStyle = '#FFFFFF';
-    beam(ctx, head, 6 * fade + 1);
-    var arrow = this.sprites.fx('arrow');
-    if (arrow && p < 0.4) {
-      var aw = 170;
-      var ah = aw * arrow.height / arrow.width;
-      ctx.globalAlpha = 1;
-      ctx.drawImage(arrow, full * (p / 0.3) - aw, -ah / 2, aw, ah);
+    ctx.rotate(Math.atan2(my - sy, mx - sx));
+    ctx.beginPath();
+    if (behind) ctx.rect(dist, -400, 900, 800);
+    else ctx.rect(-300, -400, 300 + dist, 800);
+    ctx.clip();
+    if (fade > 0) {
+      ctx.globalAlpha = 0.4 * fade;
+      ctx.fillStyle = color;
+      beam(ctx, head, 34 * fade + 2);
+      ctx.globalAlpha = 0.9 * fade;
+      beam(ctx, head, 18 * fade + 2);
+      ctx.globalAlpha = fade;
+      ctx.fillStyle = '#FFFFFF';
+      beam(ctx, head, 6 * fade + 1);
     }
-    var h = clamp01((p - HIT_AT) / (1 - HIT_AT));
-    if (h > 0 && h < 1) {
-      ctx.strokeStyle = color;
-      for (var i = 0; i < 3; i++) {
-        var r = (26 + i * 16) * (0.4 + h * 1.1);
-        ctx.globalAlpha = (1 - h) * 0.9;
-        ctx.lineWidth = 5 * (1 - h) + 1;
-        ctx.beginPath();
-        ctx.ellipse(dist - 34 + i * 40, 0, r * 0.28, r, 0, 0, TAU);
-        ctx.stroke();
+    var arrow = this.sprites.fxShade('arrow', color, c.glow); // 기본 공격과 같은 단색 잔상 (2026-12-30 사용자 결정)
+    if (arrow && fly < 1) {
+      ctx.globalAlpha = 1 - clamp01((past - 0.75) / 0.25);
+      this.sprites.drawFxShade(ctx, arrow, tip, len, c.thin);
+    }
+    // 뚫린 자리의 고리: 앞에 큰 고리, 뒤로 갈수록 작은 고리가 차례로 퍼진다
+    ctx.strokeStyle = color;
+    for (i = 0; i < 4; i++) {
+      var h = clamp01((p - PIERCE_FLY / 2 - i * 0.05) / 0.45);
+      if (h <= 0 || h >= 1) continue;
+      var r = (62 - i * 13) * (0.35 + 0.65 * h * (2 - h));
+      ctx.globalAlpha = (1 - h) * 0.95;
+      ctx.lineWidth = (6 - i) * (1 - h) + 1;
+      ctx.beginPath();
+      ctx.ellipse(dist - 16 + i * 52, 0, r * 0.3, r, 0, 0, TAU);
+      ctx.stroke();
+    }
+    if (behind) {
+      // 뒤로 터져 나가는 파편
+      var b = clamp01((p - PIERCE_FLY / 2) / 0.4);
+      if (b > 0 && b < 1) {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 1 - b;
+        for (i = 0; i < SHARDS; i++) {
+          var q = (i / (SHARDS - 1) - 0.5) * 1.5;
+          var d = 30 + (90 + 30 * (i % 3)) * b * (2 - b);
+          star(ctx, dist + Math.cos(q) * d, Math.sin(q) * d, (9 - 2 * (i % 3)) * (1 - 0.7 * b));
+        }
+      }
+      // 저 멀리에서 반짝
+      var g = clamp01((p - PIERCE_FLY * 0.95) / 0.3);
+      if (g > 0 && g < 1) {
+        var gr = 34 * Math.sin(g * Math.PI);
+        ctx.globalAlpha = 0.9;
+        ctx.fillStyle = color;
+        glint(ctx, dist + c.skillDepth, 0, gr);
+        ctx.fillStyle = '#FFFFFF';
+        glint(ctx, dist + c.skillDepth, 0, gr * 0.6);
       }
     }
     ctx.restore();
   };
 
-  // 앞으로 갈수록 굵어지다 끝이 뾰족한 빛줄기
+  // 네 갈래로 길게 반짝이는 별
+  function glint(ctx, x, y, r) {
+    ctx.beginPath();
+    for (var i = 0; i < 8; i++) {
+      var q = i * Math.PI / 4;
+      var rr = i % 2 ? r * 0.14 : r;
+      ctx.lineTo(x + Math.cos(q) * rr, y + Math.sin(q) * rr);
+    }
+    ctx.fill();
+  }
+
+  // 쏜 쪽이 굵고 멀어질수록 가늘어지는 빛줄기 (원근감)
   function beam(ctx, len, w) {
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(len * 0.92, -w / 2);
-    ctx.lineTo(len, 0);
-    ctx.lineTo(len * 0.92, w / 2);
+    ctx.lineTo(len * 0.2, -w / 2);
+    ctx.lineTo(len, -w * 0.12);
+    ctx.lineTo(len, w * 0.12);
+    ctx.lineTo(len * 0.2, w / 2);
     ctx.fill();
   }
 
@@ -236,6 +298,7 @@
     ctx.save();
     ctx.rotate(ang);
     ctx.translate(-150 + 300 * e, 0);
+    ctx.scale(1.4 - 0.85 * e, 1.4 - 0.85 * e); // 멀어질수록 작아진다
     ctx.globalAlpha = Math.sin(k * Math.PI);
     ctx.fillStyle = color;
     moon(ctx, 96, 34);
@@ -338,7 +401,8 @@
         ctx.translate(x + Math.cos(ang) * d, y - 20 + Math.sin(ang) * d);
         ctx.rotate(ang + Math.PI / 2 + e * (i % 2 ? 2 : -2));
         var flip = Math.cos(q * 9 + i);
-        ctx.scale(Math.abs(flip) < 0.15 ? 0.15 : flip, 1);
+        var ps = 1.35 - 0.85 * e; // 멀리 날아갈수록 작아진다
+        ctx.scale((Math.abs(flip) < 0.15 ? 0.15 : flip) * ps, ps);
         ctx.globalAlpha = 1 - q * q;
         ctx.drawImage(this._page, -17, -22, 34, 44);
         ctx.restore();
@@ -379,7 +443,7 @@
           x = tx + (tx - mx) * f * 1.4;
           y = ty - 130 * f * f;
         }
-        var w = (56 + 16 * (i % 3)) * (0.7 + 0.5 * Math.min(1, k * 2));
+        var w = (56 + 16 * (i % 3)) * (k < 0.5 ? 1.35 - 1.1 * k : 0.8 - 0.8 * (k - 0.5)); // 멀어질수록 작아진다
         var h = w * img.height / img.width * (0.65 + 0.45 * Math.sin(p * 45 + i * 2)); // 날갯짓
         ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
         ctx.drawImage(img, x - w / 2, y - h / 2, w, h);
@@ -394,7 +458,7 @@
       var by = my + Math.sin(i * 2.4) * 50;
       ctx.globalAlpha = 0.95;
       ctx.beginPath();
-      ctx.arc(bx + (this.view.heroX - bx) * s + Math.sin(m * Math.PI) * (i % 2 ? 40 : -40), by + (this.heroY - by) * s, 4 + 5 * (1 - m), 0, TAU);
+      ctx.arc(bx + (this.view.heroX - bx) * s + Math.sin(m * Math.PI) * (i % 2 ? 40 : -40), by + (this.heroY - by) * s, 3 + 7 * s, 0, TAU); // 주인공 쪽으로 다가올수록 커진다
       ctx.fill();
     }
   };
@@ -630,7 +694,7 @@
     ctx.globalAlpha = p > 0.6 ? 1 - (p - 0.6) / 0.4 : 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 30px sans-serif';
+    ctx.font = 'bold 30px GameFont, sans-serif';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#0B0B1A';

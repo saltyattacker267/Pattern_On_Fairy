@@ -108,7 +108,7 @@
     // 키 표시 (숫자패드 숫자 또는 QWE 글자)
     if (this.showKeyLabels && this.keyLabels) {
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
-      ctx.font = 'bold 13px sans-serif';
+      ctx.font = 'bold 13px GameFont, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       for (n = 1; n <= 9; n++) {

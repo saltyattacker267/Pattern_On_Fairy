@@ -13,6 +13,8 @@
     this._dizzy = null;   // 그로기 헤롱거림 표시 (보스 공용)
     this._hero = null;    // 주인공 백뷰 (최초 요청 시 로드)
     this._heroCutin = null; // 주인공 기본 일러스트 (피버 컷인 크롭, 최초 요청 시 로드)
+    this._whites = new WeakMap(); // 그림 -> 하얀 윤곽 (white)
+    this._fxShades = {};  // 효과 그림 이름 -> 단색 잔상 (fxShade)
     this._fx = null;      // 노드·기믹 효과 그림 이름 -> 줄여 둔 캔버스 (첫 스테이지에서 로드)
     this._partners = {};  // 동료 아이디 -> 컷인 일러스트 항목 (초상화·컷인 크롭용)
     this._skillTexts = {}; // 동료 아이디 -> 컷인의 스킬 이름 그림 항목
@@ -61,6 +63,40 @@
   // 노드·기믹 효과 그림 (Balance.assets.fx의 이름). 아직 없으면 null (그리는 쪽이 Canvas 그림으로 대신한다)
   SpriteCache.prototype.fx = function (name) {
     return this._fx ? this._fx[name] : null;
+  };
+
+  // 연출 그림의 윤곽을 한 가지 색으로 채우고 빛을 번지게 한 그림 (록사나의 마법 화살). 처음 쓸 때 한 번만 굽는다.
+  // 그림보다 사방으로 pad만큼 크다. 아직 불러오는 중이면 null
+  SpriteCache.prototype.fxShade = function (name, color, glow) {
+    var img = this.fx(name);
+    if (!img) return null;
+    var s = this._fxShades[name];
+    if (s && s.src === img && s.color === color) return s;
+    var pad = glow * 2;
+    var body = document.createElement('canvas');
+    body.width = img.width;
+    body.height = img.height;
+    var g = body.getContext('2d');
+    g.drawImage(img, 0, 0);
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color;
+    g.fillRect(0, 0, img.width, img.height);
+    var out = document.createElement('canvas');
+    out.width = img.width + pad * 2;
+    out.height = img.height + pad * 2;
+    g = out.getContext('2d');
+    g.shadowColor = color;
+    g.shadowBlur = glow;
+    g.drawImage(body, pad, pad);
+    s = { src: img, color: color, canvas: out, pad: pad, w: img.width, h: img.height };
+    this._fxShades[name] = s;
+    return s;
+  };
+
+  // 화살 잔상 그리기: 오른쪽을 보는 그림의 끝(화살촉)을 (tipX, 0)에 맞춘다. len은 빛을 뺀 길이, thin은 폭 배율
+  SpriteCache.prototype.drawFxShade = function (ctx, s, tipX, len, thin) {
+    var k = len / s.w;
+    ctx.drawImage(s.canvas, tipX - len - s.pad * k, -(s.h / 2 + s.pad) * k * thin, s.canvas.width * k, s.canvas.height * k * thin);
   };
 
   // 스테이지에 등장하는 몬스터 3종과 보스·구조물 이미지를 미리 요청한다 (이미 요청한 것은 건너뜀)
@@ -175,9 +211,34 @@
     return w.parts;
   };
 
-  SpriteCache.prototype.monster = function (id) {
+  // px: 화면에 그려질 크기 (실제 픽셀) x Balance.monsterFit. 그 크기로 미리 줄여 둔 그림을 돌려준다 (크기가 바뀔 때만 다시 만든다)
+  SpriteCache.prototype.monster = function (id, px) {
     var e = this._monsters[id];
-    return e && e.ok ? e.img : null;
+    if (!e || !e.ok) return null;
+    var w = Math.max(1, Math.min(e.img.naturalWidth, Math.round(px)));
+    if (e.fitPx !== w) {
+      e.fitPx = w;
+      e.fit = POF.WingFlap.shrink(e.img, w, Math.round(w * e.img.naturalHeight / e.img.naturalWidth));
+    }
+    return e.fit;
+  };
+
+  // 그림의 윤곽을 하얗게 채운 것 (맞는 순간의 번쩍임). 그림마다 처음 한 번만 만든다. max: 긴 쪽 최대 크기
+  SpriteCache.prototype.white = function (img, max) {
+    var cv = this._whites.get(img);
+    if (cv) return cv;
+    var k = Math.min(1, max / Math.max(img.width, img.height));
+    cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(img.width * k));
+    cv.height = Math.max(1, Math.round(img.height * k));
+    var c = cv.getContext('2d');
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(img, 0, 0, cv.width, cv.height);
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = '#FFFFFF';
+    c.fillRect(0, 0, cv.width, cv.height);
+    this._whites.set(img, cv);
+    return cv;
   };
 
   SpriteCache.prototype.bossIdle = function (stageNo) {

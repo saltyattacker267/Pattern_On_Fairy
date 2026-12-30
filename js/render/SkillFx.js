@@ -215,7 +215,7 @@
     var dir = slot === 0 ? 1 : -1; // 화면 안쪽 방향
     var ip = clamp01(p / 0.2);
     var ease = 1 - (1 - ip) * (1 - ip);
-    var by = this.topH + this.midH / 2 - h / 2;
+    var by = c.y;
 
     ctx.save();
     ctx.translate(-(1 - ease) * w * dir, by);
@@ -278,7 +278,7 @@
     } else {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = 'bold 52px sans-serif';
+      ctx.font = 'bold 52px GameFont, sans-serif';
       ctx.fillStyle = '#FFFFFF';
       ctx.fillText(pd.active.label, 0, 0);
     }
@@ -371,7 +371,7 @@
     ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'italic bold 25px sans-serif';
+    ctx.font = 'italic bold 25px GameFont, sans-serif';
     ctx.lineJoin = 'round';
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#FFFFFF';
@@ -441,10 +441,10 @@
     if (slim) tx = left ? x + 14 : x + pw - 14;
     ctx.textAlign = left ? 'left' : 'right';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 12px sans-serif';
+    ctx.font = 'bold 12px GameFont, sans-serif';
     ctx.fillStyle = pd.color;
     ctx.fillText(pd.name, tx, y + 14);
-    ctx.font = 'bold 16px sans-serif';
+    ctx.font = 'bold 16px GameFont, sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(pd.passive.label, tx, y + 32);
     ctx.globalAlpha = 1;
@@ -716,7 +716,7 @@
     ctx.globalAlpha = p < 0.7 ? 1 : 1 - (p - 0.7) / 0.3;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 26px GameFont, sans-serif';
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);

@@ -44,6 +44,7 @@
   <script src="../js/render/AttackFx.js"></script>
   <script src="../js/audio/SoundSynth.js"></script>
   <script src="../js/audio/SoundFx.js"></script>
+  <script src="../js/audio/MusicPlayer.js"></script>
   <script id="testScript">
   (function (POF) {
     'use strict';
@@ -1430,9 +1431,11 @@
     // 7-0-9. 동료 스킬 (기획서 4.4, 5장): 카스미 체력 절반·오입력 무효화 / 비요른 참격 강화·확정 치명타, 쿨타임 없음
     var PL = POF.Partners.list;
     var skcfg = POF.Balance.skill;
-    check('스킬: 테스트 편성 카스미 + 비요른, 카스미 6칸 현재 체력 절반(보스 공격력 400%) / 비요른 7칸 참격 +공격력 100% 5초',
-      POF.Partners.party.join(',') === 'kasumi,bjorn' && PL.kasumi.gaugeCells === 6 && PL.kasumi.active.type === 'halve' && PL.kasumi.active.hpPct === 0.5 && PL.kasumi.active.minPct === 4.0 &&
-      PL.kasumi.active.bossPct === 4.0 && PL.kasumi.passive.type === 'missShield' && PL.kasumi.passive.count === 1 &&
+    check('편성: 시작 동료는 록사나와 에이린, 5성은 카스미·카밀라·알렉세이', POF.Partners.party.join(',') === 'roxana,eirin' && POF.Partners.ownedDefault.join(',') === 'roxana,eirin' &&
+      POF.Partners.catalog.filter(function (e) { return e.grade === 5; }).map(function (e) { return e.id; }).sort().join(',') === 'aleksei,camilla,kasumi');
+    check('스킬: 카스미 6칸 현재 체력 절반(보스 공격력 500%) / 비요른 7칸 참격 +공격력 100% 5초',
+      PL.kasumi.gaugeCells === 6 && PL.kasumi.active.type === 'halve' && PL.kasumi.active.hpPct === 0.5 && PL.kasumi.active.minPct === 5.0 &&
+      PL.kasumi.active.bossPct === 5.0 && PL.kasumi.passive.type === 'missShield' && PL.kasumi.passive.count === 1 &&
       PL.bjorn.gaugeCells === 7 && PL.bjorn.active.type === 'slashBuff' && PL.bjorn.active.addPct === 1.0 && PL.bjorn.active.sec === 5.0 &&
       PL.bjorn.passive.type === 'critAfterSkill');
     var skEvt = { skill: [], applied: 0, hit: [], passive: [], react: 0, dmg: [] };
@@ -1474,7 +1477,7 @@
     check('스킬: 컷인 중 전투 정지 (밧줄·경과 시간), 드로잉 무시', approx(c.ringTimer, skRing) && approx(c.elapsed, skElapsed) &&
       c.judgeStroke(golemP1, 3) === SC.STROKE_IGNORED && c.hp === 50 && skEvt.applied === 0);
     c.update(skcfg.cutinSec);
-    check('스킬: 컷인 종료 후 카스미 스킬 -> 보스는 공격력 400%(20) 피해', skEvt.applied === 1 && skEvt.hit.join(',') === '20' && c.hp === 30 &&
+    check('스킬: 컷인 종료 후 카스미 스킬 -> 보스는 공격력 500%(25) 피해', skEvt.applied === 1 && skEvt.hit.join(',') === '25' && c.hp === 25 &&
       !c.isSkillCutin() && c.state === SC.STATE_BATTLE);
     check('스킬: 스킬 피해는 모핑·이동·페이즈 전환·밧줄 보상 없음', c.phaseIndex === skPhase && c.posCol === skCol && skEvt.react === 0 &&
       approx(c.ringTimer, skRing));
@@ -1493,10 +1496,11 @@
     c.judgeStroke([9, 8, 7], 3);
     check('스킬: 무효화 소진 후 오입력은 정상 페널티', approx(c.ringTimer, skRing - cfg.missRopeBurnSec) && c.combo === 0);
     // 쿨타임 없음: 다시 차면 바로 발동
+    c.hp = 30;
     c.energy[0] = 120;
     check('스킬: 쿨타임 없음 - 게이지가 차면 바로 재발동', c.useSkill(0) === true);
     c.update(skcfg.cutinSec);
-    check('스킬: 스킬 피해는 남은 체력에서 뺀다 (30 -> 10)', c.hp === 10);
+    check('스킬: 스킬 피해는 남은 체력에서 뺀다 (30 -> 5)', c.hp === 5);
     // 타격 연출 중 발동: 남은 타격 반응을 먼저 처리
     c.update(skcfg.missImmuneSec);
     c.hp = 500;
@@ -1531,7 +1535,7 @@
     c.cancelHold();
     c.startStage(0);
     check('스킬: 스테이지 시작 시 무효화 재충전·버프 초기화', c.missShield[0] === 1 && c.slashBuffTimer === 0 && !c.critNext && !c.isSkillCutin());
-    // 무리 몬스터: 현재 체력의 절반(올림)과 공격력 400%(20) 중 큰 값
+    // 무리 몬스터: 현재 체력의 절반(올림)과 공격력 500%(25) 중 큰 값
     c = partyCombat(bosses, new POF.EventBus());
     queueRandom(c, [0, 0]);
     spawnKind(c, SC.KIND_ELITE);
@@ -1544,7 +1548,7 @@
     c.energy[0] = 120;
     c.useSkill(0);
     c.update(skcfg.cutinSec);
-    check('스킬: 절반이 최소 피해보다 작으면 공격력 400% (30 -> 10)', c.hp === 10 && c.state === SC.STATE_BATTLE);
+    check('스킬: 절반이 최소 피해보다 작으면 공격력 500% (30 -> 5)', c.hp === 5 && c.state === SC.STATE_BATTLE);
     c.energy[0] = 120;
     c.useSkill(0);
     c.update(skcfg.cutinSec);
@@ -1553,9 +1557,9 @@
     check('스킬: 스킬 처치 후 다음 몬스터 등장 대기', c.state === SC.STATE_SPAWN);
     var skKeys = POF.Balance.input.skillKeyMap;
     var nodeKeys = POF.Balance.input.keyMap;
-    check('스킬 키: 숫자패드 노드 + 숫자열 1/2, 화살표는 쓰지 않음 (+ NumLock·/·*)',
+    check('스킬 키: 숫자패드 노드 + 숫자열 1/2, 화살표는 쓰지 않음 (+ 숫자패드 0·.)',
       skKeys.Digit1 === 0 && skKeys.Digit2 === 1 && skKeys.ArrowLeft === undefined && skKeys.ArrowRight === undefined &&
-      skKeys.NumLock === 0 && skKeys.NumpadDivide === 0 && skKeys.NumpadMultiply === 1 &&
+      skKeys.Numpad0 === 0 && skKeys.NumpadDecimal === 1 && skKeys.NumLock === undefined && skKeys.NumpadDivide === undefined && skKeys.NumpadMultiply === undefined &&
       Object.keys(skKeys).every(function (k) { return nodeKeys[k] === undefined; }));
     check('스킬: 미편성 슬롯은 발동 불가', (function () {
       var c3 = new SC(POF.Balance, stages, bosses, new POF.EventBus());
@@ -1785,7 +1789,7 @@
       return v('ada', 'active', 'sec') === '4/5/6.5' && v('ada', 'passive', 'lateSec') === '1.6/2/2.6' && v('ada', 'active', 'slowMult') === '2/2/2' &&
         v('scheherazade', 'active', 'chargePct') === '0.2/0.25/0.33' && v('scheherazade', 'passive', 'feverSec') === '0.8/1/1.3' &&
         v('scheherazade', 'passive', 'killPct') === '0.08/0.1/0.13' &&
-        v('camilla', 'active', 'healPct') === '0.8/1/1.3' && v('camilla', 'passive', 'everySec') === '6.3/5/3.8' && v('camilla', 'passive', 'healPct') === '1/1/1' &&
+        v('camilla', 'active', 'atkPct') === '1.6/2/2.6' && v('camilla', 'active', 'healPct') === '1.2/1.5/1.95' && v('camilla', 'passive', 'everySec') === '6.3/5/3.8' && v('camilla', 'passive', 'healPct') === '1/1/1' &&
         rows[2].now === '6.3초' && rows[2].next === '5.6초';
     })());
     check('스킬3: 에이다 - 밧줄을 되감고 5초간 절반 속도 (타격해도 유지), 콤보는 시간 초과·오입력에도 유지', (function () {
@@ -1842,18 +1846,18 @@
       return approx(c2.passion, fv.passionMax * 0.25 + 5) && c2.energy[0] === 0 && approx(c2.feverTapSec(), fv.tapSec + 1) &&
         approx(sixCombat('kasumi').feverTapSec(), fv.tapSec);
     })());
-    check('스킬3: 카밀라 - 피해 + 체력 5 회복, 5초마다 5 회복 (가득이면 없음)', (function () {
+    check('스킬3: 카밀라 - 피해 10 + 체력 8 회복, 5초마다 5 회복 (가득이면 없음)', (function () {
       var b2 = new POF.EventBus();
       var heal = record(b2, POF.Events.SKILL_HEAL, []);
       var c2 = sixCombat('camilla', null, b2);
       c2.playerHp = 20;
       useNow(c2, 0);
-      var a = c2.hp === 995 && c2.playerHp === 25;
+      var a = c2.hp === 990 && c2.playerHp === 28;
       for (var i = 0; i < 10; i++) {
         c2.ringTimer = 3;
         c2.update(0.51);
       }
-      var b = c2.playerHp === 30;
+      var b = c2.playerHp === 33;
       c2.playerHp = c2.playerMaxHp();
       heal.length = 0;
       for (i = 0; i < 10; i++) {
@@ -1863,7 +1867,7 @@
       return a && b && heal.length === 0;
     })());
 
-    check('스킬: 회복은 공격력 비율 - 공격력 11이면 에이린 44, 카밀라 11', (function () {
+    check('스킬: 회복은 공격력 비율 - 공격력 11이면 에이린 44, 카밀라 17', (function () {
       function heal(id) {
         var c2 = sixCombat(id);
         c2.setEquipStats({ maxHp: 100, attack: 6, crit: 0, energyEff: 0 });
@@ -1871,7 +1875,7 @@
         useNow(c2, 0);
         return c2.playerHp - 20;
       }
-      return heal('eirin') === 44 && heal('camilla') === 11;
+      return heal('eirin') === 44 && heal('camilla') === 17;
     })());
     check('스킬: 아이아스 방어 강화 - 8초간 받는 피해 40% 감소, 끝나면 원래대로', (function () {
       var c2 = sixCombat('aias');
@@ -1972,7 +1976,7 @@
     c.energy[0] = 120;
     c.useSkill(0);
     c.update(skcfg.cutinSec);
-    check('피버: 스킬 피해 20도 열정 +20 (25)', c.passion === 25 && c.hp === 25);
+    check('피버: 스킬 피해 25도 열정 +25 (30)', c.passion === 30 && c.hp === 20);
     c.update(skcfg.missImmuneSec);
     c.hp = 500;
     c.maxHp = 500;
@@ -2554,15 +2558,56 @@
       fakeStore.pof_save_v2 = JSON.stringify({ accountName: '요정 기사' });
       return !reload().data.named;
     })());
-    check('효과음 설정: 저장·복원되고 데이터 초기화에도 남음', (function () {
+    check('효과음·배경 음악 설정: 저장·복원되고 데이터 초기화에도 남음', (function () {
       var sv = newSave();
       if (sv.data.sound.volume !== POF.Sound.volumeDefault || sv.data.sound.muted) return false;
-      sv.setSound(0.30000000000000004, true);
+      sv.setVolume('sound', 0.30000000000000004, true);
+      sv.setVolume('music', 0.2, false);
       sv.reset();
       var re = new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; });
       if (re.data.sound.volume !== 0.3 || !re.data.sound.muted) return false;
-      re.setSound(1.1, false);
+      if (re.data.music.volume !== 0.2 || re.data.music.muted) return false;
+      re.setVolume('sound', 1.1, false);
       return re.data.sound.volume === 1;
+    })());
+    check('메인 화면 안내: 새 계정은 한 번 보고, 예전 저장은 다시 보지 않는다', (function () {
+      var sv = newSave();
+      if (sv.data.lobbyGuideSeen) return false;
+      sv.markLobbyGuideSeen();
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      if (!reload().data.lobbyGuideSeen) return false;
+      fakeStore.pof_save_v2 = JSON.stringify({ accountName: '옛이름' });
+      if (!reload().data.lobbyGuideSeen) return false;
+      fakeStore.pof_save_v2 = JSON.stringify({ accountName: '새이름', tutorialDone: false });
+      return !reload().data.lobbyGuideSeen;
+    })());
+    check('시즌 보상: 20처치마다 200 Gem, 단계마다 한 번, 200처치까지 모두 2000, 달이 바뀌거나 초기화하면 처음부터', (function () {
+      var at = new Date(2026, 11, 30).getTime();
+      function make() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return at; }); }
+      fakeStore = {};
+      var sv = make();
+      var g0 = sv.data.gem;
+      if (sv.hasSeasonReward()) return false;
+      sv.addSeasonKills(19);
+      if (sv.hasSeasonReward() || sv.claimSeason(1) !== 0) return false;
+      sv.addSeasonKills(45);
+      sv.addSeasonKills(10); // 낮은 기록은 최고 기록을 내리지 않는다
+      if (sv.data.gem !== g0 || !sv.hasSeasonReward()) return false; // 누르기 전에는 받지 않는다
+      if (sv.claimSeason(2) !== 200 || sv.claimSeason(2) !== 0 || sv.claimSeason(3) !== 0 || !sv.canClaimSeason(1)) return false;
+      sv = make();
+      if (sv.canClaimSeason(2) || !sv.canClaimSeason(1)) return false;
+      sv.addSeasonKills(500);
+      for (var i = 0; i <= 12; i++) sv.claimSeason(i);
+      if (sv.data.gem !== g0 + 2000 || sv.hasSeasonReward()) return false;
+      at = new Date(2027, 0, 1).getTime();
+      if (sv.hasSeasonReward()) return false;
+      sv.addSeasonKills(20);
+      if (sv.claimSeason(1) !== 200) return false;
+      at = new Date(2026, 11, 30).getTime();
+      if (sv.claimSeason(1) !== 0) return false; // 날짜를 되돌려도 다시 받지 못한다
+      sv.addSeasonKills(100);
+      sv.reset();
+      return !sv.hasSeasonReward();
     })());
     check('알림: 새 아티팩트·동료는 볼 때까지 표시, 기본 장비와 장착한 것은 표시 없음', (function () {
       function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
@@ -2588,10 +2633,10 @@
       var b0 = BT.apply(PL.bjorn, 0);
       var b2 = BT.apply(PL.bjorn, 2);
       var b5 = BT.apply(PL.bjorn, 5);
-      return k0.active.bossPct === 3.2 && k0.active.minPct === 3.2 && k5.active.bossPct === 5.2 && k0.active.hpPct === 0.5 && k5.active.hpPct === 0.5 &&
+      return k0.active.bossPct === 4 && k0.active.minPct === 4 && k5.active.bossPct === 6.5 && k0.active.hpPct === 0.5 && k5.active.hpPct === 0.5 &&
         k5.passive.count === 1 && b0.active.addPct === 0.8 && b0.active.sec === 4 && b5.active.addPct === 1.3 && b5.active.sec === 6.5 &&
         b2.active.addPct === PL.bjorn.active.addPct && b2.active.sec === PL.bjorn.active.sec && b2.energyEff === 0 &&
-        b0.energyEff === -0.1 && b5.energyEff === 0.15 && PL.kasumi.active.bossPct === 4 && PL.kasumi.energyEff === undefined;
+        b0.energyEff === -0.1 && b5.energyEff === 0.15 && PL.kasumi.active.bossPct === 5 && PL.kasumi.energyEff === undefined;
     })());
     check('돌파: 창 수치와 스킬 설명이 단계를 따라감', (function () {
       var r = BT.rows(PL.bjorn, 0);
@@ -2611,6 +2656,7 @@
       function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
       fakeStore = {};
       var sv = reload();
+      sv.data.owned = ['kasumi', 'bjorn', 'ada'];
       if (sv.hasBreakable() || sv.breakThrough('kasumi')) return false;
       for (var i = 0; i < 7; i++) sv.grantTestStones();
       if (sv.stoneCount('kasumi') !== 5 || sv.stoneCount('ada') !== 5 || !sv.canBreak('ada') || sv.canBreak('roxana') || sv.breakThrough('roxana')) return false;
@@ -2623,6 +2669,7 @@
       fakeStore = {};
       var sv = reload();
       sv.data.gem = 1000;
+      sv.data.owned = ['kasumi'];
       sv.data.breaks.kasumi = 3;
       sv.data.stones.kasumi = 1;
       var only = [{ id: 'kasumi', grade: 5 }];
@@ -2695,7 +2742,7 @@
       sv.save();
       return same(reload());
     })());
-    check('스킬: 피해 스킬은 장비 공격력을 따라 오른다 (공격력 11: 카스미 44, 비요른 +11)', (function () {
+    check('스킬: 피해 스킬은 장비 공격력을 따라 오른다 (공격력 11: 카스미 55, 비요른 +11)', (function () {
       var c5 = new SC(POF.Balance, stages, bossesFlat, new POF.EventBus());
       c5.setPartner(0, PL.kasumi);
       c5.setPartner(1, PL.bjorn);
@@ -2707,7 +2754,7 @@
       c5.energy[0] = c5.energyCap[0];
       c5.useSkill(0);
       c5.update(5);
-      var kOk = c5.hp === 456;
+      var kOk = c5.hp === 445;
       c5.energy[1] = c5.energyCap[1];
       c5.useSkill(1);
       c5.update(5);
@@ -3006,7 +3053,7 @@
     // 도움말: 설명이 실제 설정과 어긋나지 않는지 (스킬 키, 밸런스 값 자리)
     (function () {
       var inp = POF.Balance.input;
-      var keyName = { '1': 'Digit1', '2': 'Digit2', '/': 'NumpadDivide', '*': 'NumpadMultiply' };
+      var keyName = { '1': 'Digit1', '2': 'Digit2', '0': 'Numpad0', '.': 'NumpadDecimal' };
       var vars = { hold: 1, miss: 1, lock: 1, feverSec: 1, feverTaps: 1, feverHeal: 1 };
       var keysOk = true;
       var varsOk = true;
@@ -3121,6 +3168,57 @@
     hLive = 0;
     for (hn = 0; hn < hfx.max; hn++) if (hfx.age[hn] >= 0) hLive++;
     check('피해 숫자: numberSec 후 소멸', hLive === 0);
+
+    // 11-1. 배경 음악 (MusicPlayer)
+    (function () {
+      var mc = POF.Sound.music;
+      var els = {};
+      var mp = new POF.MusicPlayer(mc, function (src) {
+        var a = { paused: true, volume: 1, playbackRate: 1, currentTime: 0, plays: 0,
+          play: function () { a.paused = false; a.plays++; }, pause: function () { a.paused = true; } };
+        els[src.replace(/^.*\/|\.ogg$/g, '')] = a;
+        return a;
+      });
+      function run(sec, id, fever, quiet) { for (var t = 0; t < sec; t += 0.05) mp.update(0.05, id, !!fever, !!quiet); }
+      mp.setVolume(0.5, false);
+      run(1, 'lobby');
+      check('배경 음악: 첫 입력 전에는 재생하지 않음', els.lobby.paused);
+      mp.unlock();
+      run(2, 'lobby');
+      check('배경 음악: 첫 입력 뒤 로비 곡만 재생', !els.lobby.paused && els.battle.paused && els.boss.paused && els.lobby.volume === 0.25 && els.lobby.plays === 1);
+      els.lobby.currentTime = 30;
+      run(mc.fadeSec / 2, 'battle');
+      check('배경 음악: 바뀌는 동안 두 곡이 겹침', !els.lobby.paused && !els.battle.paused && els.battle.volume < 0.25);
+      run(2, 'battle');
+      check('배경 음악: 바뀐 뒤 이전 곡은 멈춘 자리에 남음', els.lobby.paused && els.lobby.currentTime === 30 && els.battle.volume === 0.25);
+      run(mc.feverInSec + 0.1, 'battle', true);
+      check('배경 음악: 피버 때 음높이를 두고 빨라짐', els.battle.playbackRate === mc.feverRate && els.battle.preservesPitch === true);
+      run(mc.feverOutSec + 0.1, 'battle');
+      check('배경 음악: 피버가 끝나면 원래 빠르기', els.battle.playbackRate === 1);
+      run(2, 'battle', false, true);
+      check('배경 음악: 일시정지 때 작아짐', !els.battle.paused && Math.abs(els.battle.volume - 0.25 * mc.pauseVolume) < 1e-9);
+      run(2, 'boss');
+      els.boss.currentTime = 20;
+      run(2, 'battle');
+      check('배경 음악: 보스 곡은 다음에 처음부터', els.boss.paused && els.boss.currentTime === 0);
+      mp.setHidden(true);
+      run(1, 'battle');
+      var hid = els.battle.paused;
+      mp.setHidden(false);
+      run(0.1, 'battle');
+      check('배경 음악: 앱을 벗어나면 멈추고 돌아오면 이어짐', hid && !els.battle.paused);
+      mp.setVolume(0.5, true);
+      run(0.1, 'battle');
+      check('배경 음악: 음소거', els.battle.paused);
+      mp.setVolume(0.5, false);
+      run(0.1, 'battle');
+      els.battle.pause(); // 전화 등으로 밖에서 멈춤
+      run(1, 'battle');
+      var waits = els.battle.paused;
+      mp.unlock();
+      run(0.1, 'battle');
+      check('배경 음악: 밖에서 멈추면 다음 입력 때 다시 재생', waits && !els.battle.paused);
+    })();
 
     // 11-2. 효과음 (SoundSynth, SoundFx)
     var sdc = POF.Sound;
@@ -3296,9 +3394,10 @@
       c.startTutorial(T, 0);
       c.ropeHold = true;
       step(10);
+      check('튜토리얼: 시작 동료와 같은 동료로 배운다', T.party.join() === POF.Partners.ownedDefault.join());
       check('튜토리얼: 안내 중에는 밧줄이 타지 않고 피해도 없다', c.ringTimer === c.ringMax && c.playerHp === c.playerMaxHp());
       c._miss();
-      check('튜토리얼: 안내 중 오입력은 페널티 없음', c.ringTimer === c.ringMax && c.missShield[0] === 1);
+      check('튜토리얼: 안내 중 오입력은 페널티 없음', c.ringTimer === c.ringMax);
       check('튜토리얼: 손이 알려 준 순서대로 그으면 정타', hit() === POF.StageCombat.STROKE_HIT);
       step(1);
       check('튜토리얼: 1타로는 쓰러지지 않는다', c.waveIndex === 0 && c.hp > 0);
@@ -3333,6 +3432,13 @@
         if (path.length !== set.length || POF.PatternMatcher.progressSet(path.nodes, path.length, set) === POF.PatternMatcher.DEVIATE) bad++;
       }
       check('튜토리얼: 손이 그리는 순서는 늘 그 대형과 일치', made === 300 && bad === 0);
+      check('메인 화면 안내: 소환 → 캐릭터 → 일반 전투 → 아티팩트 → 무한 전투 → 퀘스트 순서',
+        T.lobbySteps.map(function (e) { return e.target; }).join() === 'summon,codex,stages,equip,endless,quests' &&
+        T.lobbySteps.every(function (e) { return e.type === 'tap' && e.text; }));
+      check('원거리: 록사나만 그림자 대신 화살을 쏜다', Object.keys(POF.Partners.list).every(function (id) {
+        var pd = POF.Partners.list[id];
+        return id === 'roxana' ? pd.ranged && POF.Balance.assets.fx[POF.Balance.partnerShot[pd.shot].fx] : !pd.shot;
+      }));
       var last = T.steps[T.steps.length - 1];
       check('튜토리얼: 안내는 실전으로 끝나고 컷씬은 5장', last.type === 'battle' && T.cuts.length === 5);
     })();

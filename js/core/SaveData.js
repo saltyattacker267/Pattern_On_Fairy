@@ -49,12 +49,15 @@
       accountName: DEFAULT_NAME,
       named: false,  // 처음 이름을 정했는지 (아니면 첫 화면에서 묻는다)
       tutorialDone: false,  // 시작 컷씬과 튜토리얼을 마쳤는지 (건너뛰어도 true)
+      lobbyGuideSeen: false, // 메인 화면 안내를 봤는지 (건너뛰어도 true)
       feverHelpSeen: false, // 무한 전투 첫 진입 때 피버 도움말을 봤는지
       sound: { volume: POF.Sound.volumeDefault, muted: false }, // 효과음 음량 (0 ~ 1), 음소거
+      music: { volume: POF.Sound.music.volumeDefault, muted: false }, // 배경 음악 음량, 음소거
       party: party,
       cleared: {},   // 스테이지 인덱스 -> true
       best: {},      // 스테이지 인덱스 -> 최고 클리어 시간 (초)
       endlessTop: [], // 무한 전투 처치 수 상위 기록 [{ kills, grades, timeSec, name, party, date }]
+      season: { key: '', best: 0, got: {} }, // 무한 전투 시즌 보상: 시즌(연-월), 이번 시즌 최고 처치 수, 받은 단계 { 단계: true }
       owned: this._ownedDefault.slice(),
       newPartners: [], // 새로 얻고 아직 캐릭터 화면에서 보지 않은 동료 (알림 점). 아티팩트는 item.isNew
       equipped: equipped,
@@ -81,8 +84,12 @@
         d.named = saved.named === true || d.accountName !== DEFAULT_NAME;
         d.feverHelpSeen = saved.feverHelpSeen === true;
         d.tutorialDone = saved.tutorialDone !== false; // 튜토리얼이 생기기 전 저장은 마친 것으로 본다
+        d.lobbyGuideSeen = saved.lobbyGuideSeen === undefined ? d.tutorialDone : saved.lobbyGuideSeen === true; // 안내가 생기기 전부터 하던 저장은 본 것으로 본다
         if (saved.sound && saved.sound.volume >= 0 && saved.sound.volume <= 1) {
           d.sound = { volume: saved.sound.volume, muted: saved.sound.muted === true };
+        }
+        if (saved.music && saved.music.volume >= 0 && saved.music.volume <= 1) {
+          d.music = { volume: saved.music.volume, muted: saved.music.muted === true };
         }
         if (saved.party && saved.party.length) {
           for (var i = 0; i < this.partySlots; i++) d.party[i] = saved.party[i] || null;
@@ -90,6 +97,7 @@
         if (saved.cleared) d.cleared = saved.cleared;
         if (saved.best) d.best = saved.best;
         if (Array.isArray(saved.endlessTop)) d.endlessTop = saved.endlessTop;
+        if (saved.season && saved.season.got) d.season = saved.season;
         if (saved.owned && saved.owned.length) d.owned = saved.owned;
         if (saved.newPartners) d.newPartners = saved.newPartners;
         if (saved.equipped && saved.equipped.length === d.equipped.length) d.equipped = saved.equipped;
@@ -141,14 +149,17 @@
   // 데이터 초기화 (설정 화면). 소리 설정은 게임 진행이 아니므로 그대로 둔다
   SaveData.prototype.reset = function () {
     var sound = this.data.sound;
+    var music = this.data.music;
     this.data = this._defaults();
     this.data.sound = sound;
+    this.data.music = music;
     this.save();
   };
 
-  SaveData.prototype.setSound = function (volume, muted) {
-    this.data.sound.volume = Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
-    this.data.sound.muted = muted;
+  // kind: 'sound' 효과음 / 'music' 배경 음악
+  SaveData.prototype.setVolume = function (kind, volume, muted) {
+    this.data[kind].volume = Math.round(Math.min(1, Math.max(0, volume)) * 100) / 100;
+    this.data[kind].muted = muted;
     this.save();
   };
 
@@ -164,6 +175,11 @@
 
   SaveData.prototype.markTutorialDone = function () {
     this.data.tutorialDone = true;
+    this.save();
+  };
+
+  SaveData.prototype.markLobbyGuideSeen = function () {
+    this.data.lobbyGuideSeen = true;
     this.save();
   };
 
@@ -210,6 +226,51 @@
     if (top.length > max) top.length = max;
     this.save();
     return pos + 1;
+  };
+
+  function monthKey(ms) {
+    return POF.Quests.dayKey(ms).slice(0, 7);
+  }
+
+  // 이번 시즌 상태. 달이 바뀌었으면 처음부터 (기기 날짜를 되돌려도 다시 받지 못하게 뒤로는 가지 않는다)
+  SaveData.prototype.season = function () {
+    var key = monthKey(this.now());
+    if (key > this.data.season.key) {
+      var best = 0;
+      var top = this.data.endlessTop; // 시즌 보상이 생기기 전에 세운 이번 달 기록도 인정한다
+      for (var i = 0; i < top.length; i++) if (monthKey(top[i].date) === key && top[i].kills > best) best = top[i].kills;
+      this.data.season = { key: key, best: best, got: {} };
+    }
+    return this.data.season;
+  };
+
+  // 한 판이 끝났을 때: 시즌 최고 처치 수를 올린다
+  SaveData.prototype.addSeasonKills = function (kills) {
+    var s = this.season();
+    if (kills <= s.best) return;
+    s.best = kills;
+    this.save();
+  };
+
+  SaveData.prototype.canClaimSeason = function (step) {
+    var s = this.season();
+    var cfg = this.outCfg.season;
+    return step >= 1 && step <= cfg.steps && !s.got[step] && s.best >= step * cfg.every;
+  };
+
+  // 받을 수 있는 시즌 보상이 있는지 (빨간 점)
+  SaveData.prototype.hasSeasonReward = function () {
+    for (var i = 1; i <= this.outCfg.season.steps; i++) if (this.canClaimSeason(i)) return true;
+    return false;
+  };
+
+  // 한 단계의 보상을 받는다. 반환: 받은 Gem (받을 수 없으면 0)
+  SaveData.prototype.claimSeason = function (step) {
+    if (!this.canClaimSeason(step)) return 0;
+    this.data.season.got[step] = true;
+    this.data.gem += this.outCfg.season.gem;
+    this.save();
+    return this.outCfg.season.gem;
   };
 
   SaveData.prototype.recordClear = function (stageIndex, timeSec) {

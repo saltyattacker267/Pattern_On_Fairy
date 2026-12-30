@@ -63,17 +63,26 @@
     AudioContext: window.AudioContext || window.webkitAudioContext,
     now: function () { return performance.now(); }
   });
+  // 배경 음악: 어느 곡을 낼지는 매 프레임 render에서 정한다
+  var music = new POF.MusicPlayer(POF.Sound.music, function (src) { return new Audio(src); });
   function applySound() {
     sound.setVolume(save.data.sound.volume, save.data.sound.muted);
+    music.setVolume(save.data.music.volume, save.data.music.muted);
   }
-  function unlockSound() { sound.unlock(); }
+  function unlockSound() {
+    sound.unlock();
+    music.unlock();
+  }
   applySound();
   sound.bindCombat(bus, combat);
   fieldRenderer.onImpact = function (crit) { sound.impact(crit); };
   window.addEventListener('pointerdown', unlockSound, true);
   window.addEventListener('pointerup', unlockSound, true);
   window.addEventListener('keydown', unlockSound, true);
-  document.addEventListener('visibilitychange', function () { sound.setHidden(document.hidden); });
+  document.addEventListener('visibilitychange', function () {
+    sound.setHidden(document.hidden);
+    music.setHidden(document.hidden);
+  });
   sound.warmUp(function (fn) { setTimeout(fn, 0); });
 
   var battleKills = 0; // 이번 전투 처치 수 (퀘스트 진행도, 결과·포기 때 반영)
@@ -107,12 +116,18 @@
   skillFx.legFade = legFade;
   // 동료별 스킬 발동 연출과 화면 테두리 효과 (2026-12-28)
   var strikeFx = new POF.StrikeFx(V, combat, bus, party, mirrorGrid, sprites);
+  strikeFx.arrowCfg = B.partnerShot.arrow;
+  fieldRenderer.behindFx = strikeFx;
   var attackFx = new POF.AttackFx(B.attackFx);
   fieldRenderer.attackFx = attackFx;
   attackFx.onLand = function () { sound.play('hurt'); };
   fieldRenderer.shotFx = new POF.ShotFx(B.attackFx);
   fieldRenderer.breathCfg = B.breath;
   fieldRenderer.dust = new POF.DashDust(B.dashDust);
+  fieldRenderer.shadeCfg = B.rangedShade;
+  fieldRenderer.shotCfg = B.partnerShot;
+  fieldRenderer.shadowCfg = B.swarmShadow;
+  fieldRenderer.monsterFit = B.monsterFit;
   fieldRenderer.iceFx = new POF.IceFx(B.iceFx, combat, bus, sprites); // 얼음은 몬스터 앞뒤에 그려야 해서 FieldRenderer가 부른다
   var edgeFx = new POF.EdgeFx(V, combat, bus, party, B.edgeFx);
   // 열정 게이지·피버 연출 (기획서 4.5)
@@ -234,6 +249,8 @@
     },
     function render(realDt) {
       if (!battleRunning()) sound.stopRope(); // 일시정지, 카운트다운, 안내, 결과 화면
+      var inBattle = screen === 'battle';
+      music.update(realDt, !inBattle ? 'lobby' : combat.isBoss() ? 'boss' : 'battle', inBattle && combat.isFeverActive(), paused);
       if (screen !== 'battle' && screen !== 'result') return; // 메뉴 화면에서는 캔버스를 그리지 않는다
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       // 맞았을 때 화면 흔들림: 흔들리는 만큼 살짝 키워 가장자리가 비치지 않게 한다. 입력 그리드는 흔들지 않는다
@@ -244,6 +261,7 @@
         ctx.scale(hurtZoom, hurtZoom);
       }
       background.frozen = !battleRunning();
+      strikeFx.update(realDt);
       fieldRenderer.render(ctx, realDt);
       legFade.begin(ctx); // 캐릭터를 그리기 전의 배경을 떠 둔다 (덮는 것은 skillFx.renderField)
       fieldRenderer.renderHero(ctx, realDt);
@@ -431,6 +449,12 @@
   window.addEventListener('resize', resize);
   window.addEventListener('orientationchange', resize);
 
+  // 게임에 필요 없는 브라우저 기본 동작 막기: 길게 누르기·오른쪽 클릭 메뉴(글자를 입력하는 칸은 제외), 아이폰 두 손가락 확대
+  document.addEventListener('contextmenu', function (e) {
+    if (e.target.tagName !== 'INPUT') e.preventDefault();
+  });
+  document.addEventListener('gesturestart', function (e) { e.preventDefault(); }, { passive: false });
+
   // 전투 시작 (편성 화면 출전 / 결과 화면 재시도)
   // 피로도가 클리어 소모량보다 적으면 출전하지 않는다 (MenuUI가 안내)
   function startBattle(stageIndex) {
@@ -599,6 +623,7 @@
     handlers: {
       onScreenChange: function (name) {
         screen = name;
+        lobbyGuide.stop();
         if (name !== 'battle') {
           paused = false;
           countdown = 0;
@@ -616,6 +641,14 @@
       onNamed: function () { startTutorial(); },
       onStory: function () { cutscene.play(null); },
       onTutorial: function () { startTutorial(); },
+      // 메인 화면 안내: 튜토리얼을 마치고 처음 로비에 들어왔을 때 한 번 (설정에서 다시 볼 수 있다)
+      onLobby: function () {
+        if (save.data.tutorialDone && !save.data.lobbyGuideSeen) lobbyGuide.start();
+      },
+      onLobbyGuide: function () {
+        ui.show('lobby');
+        lobbyGuide.start();
+      },
       onStartBattle: startBattle,
       onStartEndless: startEndless,
       onRetry: function () {
@@ -681,6 +714,19 @@
     },
     onSkip: leaveTutorial
   });
+
+  var lobbyGuide = new POF.TutorialGuide(uiRoot, V, {
+    steps: POF.Tutorial.lobbySteps, tapHint: POF.Tutorial.tapHint, pcTapHint: POF.Tutorial.pcTapHint,
+    tapGuardMs: POF.Tutorial.tapGuardMs, handImage: POF.Tutorial.handImage
+  }, {
+    rects: function (target) { return [ui.lobbyRect(target, V.width)]; },
+    onEnd: function () { save.markLobbyGuideSeen(); },
+    onSkip: function () {
+      lobbyGuide.stop();
+      save.markLobbyGuideSeen();
+    }
+  });
+
   bus.on(POF.Events.PATTERN_HIT, function () { guide.onHit(); });
   bus.on(POF.Events.PARTNER_SKILL, function () { guide.onSkill(); });
 
@@ -749,6 +795,7 @@
   // 기록을 저장하고 결과 화면을 연다 (포기해도 그때까지의 처치 수는 기록한다)
   function finishEndless(abandoned) {
     var rank = save.recordEndless(combat.kills, combat.killsByGrade, combat.elapsed, B.modes.endless.recordMax);
+    save.addSeasonKills(combat.kills);
     ui.showEndlessResult({ kills: combat.kills, grades: combat.killsByGrade, timeSec: combat.elapsed, abandoned: abandoned, rank: rank });
   }
 

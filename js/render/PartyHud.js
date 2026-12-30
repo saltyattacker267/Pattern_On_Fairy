@@ -189,7 +189,7 @@
     ctx.fillRect(x, y + h - NAME_BAND_H - inset, w, NAME_BAND_H + inset);
     ctx.globalAlpha = 1;
     ctx.fillStyle = full || gaugeSkin ? '#FFFFFF' : 'rgba(255,255,255,0.75)';
-    ctx.font = 'bold 13px sans-serif';
+    ctx.font = 'bold 13px GameFont, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(pd.name, x + w / 2, y + h - NAME_BAND_H / 2 - inset);
@@ -268,7 +268,7 @@
     // 밧줄 공격 타이머 아래 가운데 (2026-12-13 UI 개편)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 16px sans-serif';
+    ctx.font = 'bold 16px GameFont, sans-serif';
     ctx.fillStyle = '#FFE600';
     ctx.shadowColor = '#FFE600';
     ctx.shadowBlur = 10;

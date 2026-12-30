@@ -236,12 +236,17 @@
   };
 
   // 그로기 보스 본체 + 머리 위 헤롱거림. x, y: 2x2칸 중심
-  BossView.prototype.drawGroggy = function (ctx, stageNo, x, y, cell, alpha, time) {
+  BossView.prototype.drawGroggy = function (ctx, stageNo, x, y, cell, alpha, time, white) {
     if (alpha <= 0) return;
     var s = this.size(cell);
     var img = this.sprites.bossGroggy(stageNo);
     ctx.globalAlpha = alpha;
     if (img) ctx.drawImage(img, x - s / 2, y - s / 2, s, s);
+    if (img && white > 0) {
+      ctx.globalAlpha = alpha * white; // 맞는 순간 하얗게 번쩍인다
+      ctx.drawImage(this.sprites.white(img, 512), x - s / 2, y - s / 2, s, s);
+      ctx.globalAlpha = alpha;
+    }
     var dz = this.sprites.groggyDizzy();
     if (dz) {
       var g = this.cfg.groggy;

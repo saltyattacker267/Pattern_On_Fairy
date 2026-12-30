@@ -104,6 +104,7 @@
       dimAlpha: 0.4,          // 액티브 컷인 중 화면 어둡게
       // 액티브 컷인 모양 (2026-12-29 사용자 요청: 스킬 이름을 크고 화려하게, 일러스트는 흐리게 배경으로) [임시값]
       cutin: {
+        y: 205,               // 띠 위쪽 위치 (px). 캐릭터 머리(charTop 447) 위에 놓아 캐릭터를 가리지 않는다 (2026-12-30 사용자 요청, 이전 423)
         bandH: 230,           // 띠 높이 (px)
         artAlpha: 0.5,        // 일러스트 진하기
         faceSize: 0.24,       // 얼굴 크기 (눈에서 턱까지 / 띠 높이)
@@ -413,10 +414,10 @@
       },
       keyLabelStorageKey: 'pof.keyLabelMode', // 마지막에 쓴 키 표시 방식 저장 키 (localStorage)
       // 동료 스킬 (기획서 4.4): 터치는 좌우 동료 패널 누르기 (main.js), 키보드는 스킬 키 -> 동료 슬롯 (0: 1번, 1: 2번)
-      // NumLock은 OS·브라우저에 따라 동작하지 않을 수 있어 숫자패드 / 병행, 텐키리스용 숫자열 1/2
-      // 한 손: 가장 가까운 키 (숫자패드 노드 + / *, QWE/ASD/ZXC 노드 + 숫자열 1/2). 두 손: 멀리 떨어진 반대쪽 키
+      // 숫자패드는 0과 . (2026-12-30 사용자 결정, 이전 NumLock·/·*), 텐키리스용 숫자열 1/2
+      // 한 손: 가장 가까운 키 (숫자패드 노드 + 0 ., QWE/ASD/ZXC 노드 + 숫자열 1/2). 두 손: 멀리 떨어진 반대쪽 키
       // 화살표 좌/우는 키가 너무 많아 제거했다 (2026-12-29 사용자 결정)
-      skillKeyMap: { NumLock: 0, NumpadDivide: 0, NumpadMultiply: 1, Digit1: 0, Digit2: 1 }
+      skillKeyMap: { Numpad0: 0, NumpadDecimal: 1, Digit1: 0, Digit2: 1 }
     },
 
     // 스프라이트 경로 (파일이 없으면 임시 벡터 그림으로 대체되며, 파일을 넣으면 코드 수정 없이 교체된다)
@@ -533,6 +534,51 @@
       headRadius: 78
     },
 
+    // 원거리 동료(partners.js의 ranged) 대신 날아가는 그림자 (FieldRenderer, 2026-12-30 사용자 결정) [임시값]
+    rangedShade: {
+      small: 0.32,           // 도착할 때 크기 배율. 단색은 세부 묘사가 없어 근거리(0.45)보다 더 줄여야 멀어지는 느낌이 난다 (2026-12-30 사용자 의견)
+      px: 480,               // 구운 그림 높이 (한 번만 굽는다)
+      glow: 7,               // 윤곽에서 번지는 상징색 빛 (구운 그림 px). 크면 활이나 팔 사이 틈이 메워져 윤곽이 뭉툭해진다
+      alpha: 1,
+      fadeIn: 0.35           // 날아가는 거리 중 이 비율까지 서서히 나타난다 (제자리의 동료를 가리지 않게)
+    },
+
+    // 그림자 대신 투사체의 단색 잔상을 날리는 원거리 동료 (partners.js shot, FieldRenderer._drawShot). fx: assets.fx의 그림 이름 [임시값]
+    partnerShot: {
+      arrow: {
+        fx: 'arrow',
+        glow: 18,              // 윤곽에서 번지는 상징색 빛 (구운 그림 px)
+        thin: 0.6,             // 폭 배율 (1: 그림 그대로. 2026-12-30 사용자 의견: 폭이 크면 둔탁해 보인다)
+        skillLen: 140,         // 스킬 화살이 떠날 때 길이 (px, StrikeFx)
+        skillLenHit: 80,       // 몬스터를 꿰뚫는 순간 길이
+        skillLenEnd: 24,       // 적 뒤로 멀리 날아가 사라질 때 길이
+        skillDepth: 240,       // 꿰뚫은 뒤 더 날아가는 거리 (화면 px)
+        len: 100,              // 기본 공격으로 쏠 때 길이 (px)
+        lenHit: 44,            // 닿을 때 길이 (멀어져서 작아진다)
+        fadeIn: 0.12,          // 날아가는 거리 중 이 비율까지 나타난다
+        trail: 0.45,           // 뒤따르는 빛의 굵기 배율 (굵으면 화살을 덮는다)
+        stick: 0.3             // 닿은 뒤 화살촉이 더 파고드는 거리 (칸 크기 비율)
+      }
+    },
+
+    // 소형 몬스터의 바닥 그림자 (FieldRenderer._drawSwarmShadows, 2026-12-30 사용자 결정) [임시값]
+    // 공중전이라 몸이 아니라 땅에 떨어진다. 빛이 지평선 쪽에서 오므로 몸 모양이 앞쪽(아래)으로 눕는다. 몬스터마다 하나씩 옅게 그려, 같은 세로줄에 여럿이면 겹쳐서 진해진다
+    swarmShadow: {
+      groundY: 436,          // 그림자가 떨어지는 바닥 높이 (맨 아랫줄과 캐릭터 사이)
+      heightRange: 320,      // 이만큼 높이 뜨면 가장 작고 옅다
+      widthNear: 1.05,       // 그림자 너비 = 몬스터 크기 x 비율 (바닥 가까이 / 가장 높이)
+      widthFar: 0.8,
+      flat: 0.5,             // 납작한 정도 (높이 / 너비). groundY에서 바닥 돌이 눕는 정도와 같다 (battleBg의 원근으로 계산)
+      alphaNear: 0.55,       // 한 마리의 진하기 (바닥 가까이 / 가장 높이)
+      alphaFar: 0.38,
+      color: '8,5,18',
+      px: 128                // 구운 그림 크기 (몬스터가 바뀔 때만 굽는다)
+    },
+
+    // 소형 몬스터 그림을 화면에 보이는 크기의 몇 배로 미리 줄여 둘지 (SpriteCache.monster).
+    // 원본(약 1000px)을 매 프레임 바로 줄이면 작아지는 3~5스테이지와 무한 모드에서 선이 자글거린다. 1이면 흐리고 3이면 다시 자글거린다
+    monsterFit: 1.5,
+
     // 알렉세이 결빙 연출 (js/render/IceFx.js, 2026-12-29 사용자 결정)
     iceFx: {
       inSec: 0.22,           // 얼음색으로 바뀌는 시간
@@ -549,13 +595,15 @@
     hitFx: {
       stopSec: 0.05,         // 히트스톱: 노드에 닿은 순간 돌진 연출이 멈추는 시간
       critStopSec: 0.09,     // 치명타 히트스톱 (strikeSec에서 돌진 시간을 뺀 값보다 작아야 한다)
+      whiteSec: 0.14,        // 맞은 적만 하얗게 번쩍이는 시간 (맞는 순간 가장 밝고 점점 옅어진다) [임시값]
+      whiteAlpha: 0.85,
       numberMax: 8,          // 동시에 보이는 피해 숫자 수
       numberSec: 0.8,        // 피해 숫자 표시 시간
       numberRisePx: 38,      // 피해 숫자가 떠오르는 높이
       numberOffsetY: -14,    // 노드 중심에서 숫자 시작 높이
       critOffsetY: 34,       // 치명타 숫자 시작 높이 (CRITICAL! 글자 아래)
-      font: 'bold 28px sans-serif',
-      critFont: 'bold 38px sans-serif'
+      font: 'bold 28px GameFont, sans-serif',
+      critFont: 'bold 38px GameFont, sans-serif'
     },
 
     // 기믹 효과 그림의 크기 (칸 크기 비율) [임시값]
@@ -683,7 +731,7 @@
       },
       stageSkyPrefix: 'assets/backgrounds/bg_stage_', // 스테이지 카드 안 그림: + 번호 + _sky.png
       stageSkyY: { 3: '100%' }, // 카드에 보이는 그림의 세로 위치 (없으면 css의 40%). 3스테이지는 숲이 그림 맨 아래에 있다
-      summonBanner: ['roxana', 'kasumi', 'camilla', 'ada'] // 소환 배너에 세우는 동료 (컷인 일러스트)
+      summonBanner: ['kasumi', 'camilla', 'aleksei'] // 소환 배너에 세우는 동료 (컷인 일러스트). 5성 3명 (2026-12-30 사용자 결정)
     },
 
     // 전투 HUD 부품 이미지 (js/render/HudSkin.js, 경로는 uiSkin과 같은 prefix·ext)

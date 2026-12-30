@@ -138,6 +138,15 @@
     this._hpHeld = false;      // 공격이 닿을 때까지 플레이어 HP 표시를 미루는 중
     this._hpNow = 0;
     this._hpMax = 0;
+    this.shadeCfg = null;      // 원거리 동료의 그림자 값 (Balance.rangedShade, main.js가 연결)
+    this.shadowCfg = null;     // 소형 몬스터의 바닥 그림자 값 (Balance.swarmShadow, main.js가 연결)
+    this._shadowImg = null;    // 구운 그림자 그림과 그 원본 몬스터 그림
+    this._shadowSrc = null;
+    this.monsterFit = 1;       // 몬스터 그림을 미리 줄여 둘 배율 (Balance.monsterFit, main.js가 연결)
+    this.behindFx = null;      // 적보다 뒤에 그리는 스킬 연출 (StrikeFx, main.js가 연결)
+    this.shotCfg = null;       // 투사체를 날리는 원거리 동료의 값 (Balance.partnerShot, main.js가 연결)
+    this._shade = [];          // 슬롯별 구운 그림자와 그 원본 그림
+    this._shadeSrc = [];
     this.dust = null;          // 돌진 가루 (DashDust, main.js가 연결)
     this._dustOn = false;      // 이번 돌진에서 가루를 뿌리는 중 (노드에 닿으면 끝)
     this._dustX = 0;           // 마지막으로 가루를 뿌린 위치
@@ -187,6 +196,7 @@
     this._toRow = 0;
     this._moveT = 1;
 
+    this._whiteT = 0;          // 맞은 적이 하얗게 번쩍이는 남은 시간 (hitFx.cfg.whiteSec)
     this.flashTimer = 0;
     this.flashDuration = 0.15;
     this.flashColor = '#FFFFFF';
@@ -212,6 +222,7 @@
       self.warningText = '';
     });
     bus.on(E.MONSTER_SPAWNED, function (waveIndex) {
+      self._whiteT = 0;
       self._impactWait = false;
       self._heldHp = -1;
       self._ropeDisp = 1;
@@ -288,6 +299,7 @@
     });
     // 동료 피해 스킬: 3x3 구역 가운데에 피해 숫자
     bus.on(E.SKILL_HIT, function (slot, dmg) {
+      self._whiteT = self.hitFx.cfg.whiteSec;
       self.swarm.hit(true);
       if (combat.isBoss() && !combat.isGroggy()) self.bossView.flinch(self.partners && self.partners[slot] ? self.partners[slot].color : STRIKE_COLOR);
       self.hitFx.addNumber(dmg, self.grid.cx, self.grid.cy + self.hitFx.cfg.numberOffsetY, true);
@@ -503,7 +515,8 @@
     this._impactWait = false;
     var fx = this.hitFx;
     var node = this._strikeNode;
-    this._flash('#FFFFFF', 0.12);
+    this._whiteT = fx.cfg.whiteSec;
+    if (this._strikeCrit) this._flash('#FFFFFF', 0.12); // 화면 번쩍임은 치명타만. 평소에는 맞은 적만 번쩍인다 (2026-12-30)
     this.swarm.hit(this._strikeCrit); // 맞은 대상만 흔든다. 보스 구조물도 같은 흔들림 값을 쓴다
     if (node >= 1 && node <= 9) {
       fx.addNumber(this._impactDmg, this.grid.x[node],
@@ -515,6 +528,11 @@
       this._heldHp = -1;
     }
     if (this.onImpact) this.onImpact(this._strikeCrit);
+  };
+
+  // 맞은 적의 하얀 번쩍임 세기 (0: 없음)
+  FieldRenderer.prototype._whiteAlpha = function () {
+    return this._whiteT > 0 ? this.hitFx.cfg.whiteAlpha * this._whiteT / this.hitFx.cfg.whiteSec : 0;
   };
 
   FieldRenderer.prototype._flash = function (color, duration) {
@@ -637,6 +655,7 @@
 
   FieldRenderer.prototype.render = function (ctx, realDt) {
     this._time += realDt;
+    if (this._whiteT > 0) this._whiteT -= realDt;
     if (this.flashTimer > 0) {
       this.flashTimer -= realDt;
       if (this.flashTimer < 0) this.flashTimer = 0;
@@ -724,6 +743,7 @@
       this._hpHeld = false;
       this._showPlayerHp();
     }
+    if (this.behindFx) this.behindFx.renderBehind(ctx); // 적을 꿰뚫고 뒤로 나간 화살
     if (battle && combat.isBoss()) {
       var iceOn = this.iceFx !== null && !structHidden;
       var paused = combat.isSkillCutin() || (this.background !== null && this.background.frozen);
@@ -869,11 +889,11 @@
       ctx.strokeStyle = 'rgba(0,0,0,0.6)';
     }
     ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 18px sans-serif';
+    ctx.font = 'bold 18px GameFont, sans-serif';
     if (headerSkin) ctx.strokeText(this.stageText, stageX, headY);
     ctx.fillText(this.stageText, stageX, headY);
     ctx.textAlign = 'right';
-    ctx.font = 'bold 16px sans-serif';
+    ctx.font = 'bold 16px GameFont, sans-serif';
     ctx.fillStyle = this.warningText.length > 0 ? (headerSkin ? '#FF9C8C' : '#FF2A2A') : '#FFFFFF'; // 헤더 바탕이 밝아 연한 빨강을 쓴다
     if (headerSkin) ctx.strokeText(this.targetText, targetX, headY);
     ctx.fillText(this.targetText, targetX, headY);
@@ -886,7 +906,7 @@
     ctx.fillStyle = 'rgba(30,30,70,0.7)';
     ctx.fillRect(w - 96, v.headSubY - 10, 84, 20);
     ctx.textAlign = 'right';
-    ctx.font = '15px sans-serif';
+    ctx.font = '15px GameFont, sans-serif';
     ctx.fillStyle = '#C8C8FF';
     ctx.fillText(this._timeTexts[sec], w - 18, v.headSubY);
 
@@ -894,7 +914,7 @@
     var barX = 70;
     var barW = w - 140;
     ctx.textAlign = 'center';
-    ctx.font = 'bold 15px sans-serif';
+    ctx.font = 'bold 15px GameFont, sans-serif';
     ctx.fillStyle = '#C8C8FF';
     ctx.fillText(this.typeText, w / 2, v.infoNameY);
     var barY = v.hpBarY;
@@ -907,7 +927,7 @@
       ctx.fillStyle = '#FF2A2A';
       ctx.fillRect(barX, barY, barW * this.hpRatio, barH);
     }
-    this._barText(ctx, this.hpText, w / 2, barY + barH / 2, 'bold 11px sans-serif');
+    this._barText(ctx, this.hpText, w / 2, barY + barH / 2, 'bold 11px GameFont, sans-serif');
 
     // 밧줄 공격 타이머 (HP 바 아래 고정 위치). 등장 ③ 준비 구간에서 점화되며 늘어난다.
     if (battle) {
@@ -963,14 +983,25 @@
     this._nextWho = next < n ? next : HERO;
   };
 
-  // who가 돌진 중이라 제자리를 비웠는지
+  // 직접 돌진하지 않고 그림자를 날리는 동료인지
+  FieldRenderer.prototype._isRanged = function (who) {
+    return who !== HERO && this.shadeCfg !== null && !!this.partners[who] && this.partners[who].ranged === true;
+  };
+
+  // 그림자 대신 투사체를 날리는 동료면 그 값, 아니면 null
+  FieldRenderer.prototype._shotOf = function (who) {
+    var pd = who === HERO || !this.shotCfg ? null : this.partners[who];
+    return (pd && this.shotCfg[pd.shot]) || null;
+  };
+
+  // who가 돌진 중이라 제자리를 비웠는지 (원거리 동료는 비우지 않는다)
   FieldRenderer.prototype.isAway = function (who) {
-    return this._strikeWho === who && this._strikeT >= 0 && this._strikeT < this.strikeSec;
+    return !this._isRanged(who) && this._strikeWho === who && this._strikeT >= 0 && this._strikeT < this.strikeSec;
   };
 
   // 제자리 그림의 투명도: 돌진 중에는 옅은 잔상, 복귀할 때는 점멸, 평소 1
   FieldRenderer.prototype.homeAlpha = function (who) {
-    if (this._strikeWho !== who || this._strikeT < 0) return 1;
+    if (this._strikeWho !== who || this._strikeT < 0 || this._isRanged(who)) return 1;
     if (this._strikeT < this.strikeSec) return 0.12;
     return ((this._strikeT * 40) | 0) % 2 === 0 ? 1 : 0.35;
   };
@@ -1022,6 +1053,7 @@
     var barX = 70;
     var barW = w - 140;
     var striking = this._strikeT >= 0 && this._strikeT < this.strikeSec;
+    this._bakeShades();
     ctx.textAlign = 'center';
 
     if (this.dust) {
@@ -1045,7 +1077,7 @@
       ctx.fillStyle = '#4CFF8A';
       ctx.fillRect(barX, hpY, barW * this.playerHpRatio, hpH);
     }
-    this._barText(ctx, this.playerHpText, w / 2, hpY + hpH / 2, 'bold 13px sans-serif');
+    this._barText(ctx, this.playerHpText, w / 2, hpY + hpH / 2, 'bold 13px GameFont, sans-serif');
     ctx.textAlign = 'center';
 
     // 결과 텍스트
@@ -1054,14 +1086,14 @@
       this._drawClearText(ctx, w);
     } else if (this.resultText.length > 0) {
       var midY = (this.view.fieldTop + this.view.fieldBottom) / 2;
-      ctx.font = 'bold 48px sans-serif';
+      ctx.font = 'bold 48px GameFont, sans-serif';
       ctx.fillStyle = '#FFE600';
       ctx.shadowColor = '#FFE600';
       ctx.shadowBlur = 20;
       ctx.fillText(this.resultText, w / 2, midY);
       ctx.shadowBlur = 0;
       if (this.resultSubText.length > 0) {
-        ctx.font = 'bold 20px sans-serif';
+        ctx.font = 'bold 20px GameFont, sans-serif';
         ctx.fillText(this.resultSubText, w / 2, midY + 44);
       }
     }
@@ -1100,7 +1132,7 @@
     ctx.translate(x, y);
     ctx.scale(scale, scale);
     ctx.globalAlpha = p;
-    ctx.font = '900 124px sans-serif';
+    ctx.font = '900 124px GameFont, sans-serif';
     ctx.lineJoin = 'round';
     ctx.shadowColor = '#FF2020';
     ctx.shadowBlur = 30;
@@ -1113,7 +1145,7 @@
     ctx.restore();
     if (after > 0) {
       ctx.globalAlpha = clamp01(after / 0.2);
-      ctx.font = 'bold 24px sans-serif';
+      ctx.font = 'bold 24px GameFont, sans-serif';
       ctx.fillStyle = '#FFE9B0';
       ctx.fillText(this.resultSubText, x, y + 82);
     }
@@ -1142,6 +1174,43 @@
     ctx.globalAlpha = 1;
   };
 
+  // 원거리 동료의 그림자를 미리 굽는다: 뒷모습 윤곽을 상징색 한 가지로 채운다 (2026-12-30 사용자 결정). 편성이 바뀔 때만 다시 만든다
+  FieldRenderer.prototype._bakeShades = function () {
+    var list = this.partners;
+    if (!list || !this.sprites || typeof document === 'undefined') return;
+    for (var s = 0; s < list.length; s++) {
+      if (!this._isRanged(s) || this._shotOf(s)) continue;
+      var img = this.sprites.partnerBack(list[s].id, this.view.partnerBackFacing[s]);
+      if (!img || this._shadeSrc[s] === img) continue;
+      this._shadeSrc[s] = img;
+      this._shade[s] = this._bakeShade(img, list[s].color);
+    }
+  };
+
+  FieldRenderer.prototype._bakeShade = function (img, color) {
+    var cfg = this.shadeCfg;
+    var h = cfg.px;
+    var w = Math.round(h * img.naturalWidth / img.naturalHeight);
+    var pad = cfg.glow * 2; // 빛이 잘리지 않게 두르는 여백
+    var body = document.createElement('canvas');
+    body.width = w;
+    body.height = h;
+    var g = body.getContext('2d');
+    g.imageSmoothingQuality = 'high';
+    for (var i = 0; i < 4; i++) g.drawImage(img, 0, 0, w, h); // 반투명한 날개도 농담 없이 꽉 채운다
+    g.globalCompositeOperation = 'source-in';
+    g.fillStyle = color;
+    g.fillRect(0, 0, w, h);
+    var out = document.createElement('canvas');
+    out.width = w + pad * 2;
+    out.height = h + pad * 2;
+    g = out.getContext('2d');
+    g.shadowColor = color;
+    g.shadowBlur = cfg.glow;
+    g.drawImage(body, pad, pad);
+    return out;
+  };
+
   // 돌진 중인 캐릭터 그리기 (중심 좌표, 크기 배율, 투명도). 동료 이미지가 없으면 상징색 원.
   FieldRenderer.prototype._drawAttackerAt = function (ctx, cx, cy, scale, alpha) {
     var who = this._strikeWho;
@@ -1152,7 +1221,14 @@
     var pd = this.partners[who];
     var img = this.sprites ? this.sprites.partnerBack(pd.id, this.view.partnerBackFacing[who]) : null;
     ctx.globalAlpha = alpha;
-    if (img) {
+    if (this._isRanged(who) && this._shade[who]) {
+      var shade = this._shade[who];
+      var sh = POF.PartnerPose.height(this.view, pd, who) * scale * shade.height / this.shadeCfg.px;
+      var sw = sh * shade.width / shade.height;
+      ctx.shadowBlur = 0; // 빛은 구운 그림에 들어 있다
+      ctx.globalAlpha = alpha * this.shadeCfg.alpha;
+      ctx.drawImage(shade, cx - sw / 2, cy - sh / 2, sw, sh);
+    } else if (img) {
       var hh = POF.PartnerPose.height(this.view, pd, who) * scale;
       var hw = hh * img.naturalWidth / img.naturalHeight;
       ctx.drawImage(img, cx - hw / 2, cy - hh / 2, hw, hh);
@@ -1163,6 +1239,19 @@
       ctx.fill();
     }
     ctx.globalAlpha = 1;
+  };
+
+  // 날아가는 투사체의 단색 잔상 (록사나의 화살). (x, y): 화살촉 끝, ang: 날아가는 방향
+  FieldRenderer.prototype._drawShot = function (ctx, shot, color, x, y, ang, len, alpha) {
+    var shade = this.sprites ? this.sprites.fxShade(shot.fx, color, shot.glow) : null;
+    if (!shade) return;
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.globalAlpha = alpha;
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    this.sprites.drawFxShade(ctx, shade, 0, len, shot.thin);
+    ctx.restore();
   };
 
   // 돌진 중 지나간 구간에 가루를 뿌리고, 노드에 닿는 순간 한 번 튀긴다
@@ -1207,7 +1296,9 @@
     var sx = pd ? this.view.partnerBackX[who] : this._heroX;
     var sy = pd ? POF.PartnerPose.centerY(this.view, pd, who) : this._heroY;
     var DASH_PART = this.strikeDashRatio;
-    var SMALL = 0.45; // 도착 시 캐릭터 크기 배율
+    var SMALL = this._isRanged(who) ? this.shadeCfg.small : 0.45; // 도착 시 캐릭터 크기 배율
+    var shot = this._shotOf(who);
+    var ang = shot ? Math.atan2(ty - sy, tx - sx) : 0;
 
     ctx.lineCap = 'round';
     ctx.shadowColor = color;
@@ -1220,21 +1311,27 @@
       var hy = sy + (ty - sy) * d;
       var tail = d - 0.35 < 0 ? 0 : d - 0.35;
       ctx.strokeStyle = color;
-      ctx.lineWidth = this.dust ? this.dust.cfg.lineWidth : 10;
+      ctx.lineWidth = (this.dust ? this.dust.cfg.lineWidth : 10) * (shot ? shot.trail : 1);
+      var len = shot ? shot.len + (shot.lenHit - shot.len) * d : 0;
       ctx.globalAlpha = 0.9;
       ctx.beginPath();
       ctx.moveTo(sx + (tx - sx) * tail, sy + (ty - sy) * tail);
-      ctx.lineTo(hx, hy);
+      ctx.lineTo(hx - Math.cos(ang) * len * 0.8, hy - Math.sin(ang) * len * 0.8); // 화살이면 꼬리까지만
       ctx.stroke();
       ctx.shadowBlur = 0;
-      if (this.dust) this.dust.drawHead(ctx, hx, hy, this.dust.cfg.headRadius * (1 - (1 - SMALL) * d), color, this.dust.cfg.headGlow);
+      if (this.dust && !shot) this.dust.drawHead(ctx, hx, hy, this.dust.cfg.headRadius * (1 - (1 - SMALL) * d), color, this.dust.cfg.headGlow);
       // 캐릭터 본체가 작아지며 날아간다
-      this._drawAttackerAt(ctx, hx, hy, 1 - (1 - SMALL) * d, 1);
+      if (shot) this._drawShot(ctx, shot, color, hx, hy, ang, len, clamp01(d / shot.fadeIn));
+      else this._drawAttackerAt(ctx, hx, hy, 1 - (1 - SMALL) * d, this._isRanged(who) ? clamp01(d / this.shadeCfg.fadeIn) : 1);
     } else {
       var e = (p - DASH_PART) / (1 - DASH_PART);
       var fade = 1 - e;
       // 시작 노드를 베고 지나간 자리에서 잠시 머무는 캐릭터
-      this._drawAttackerAt(ctx, tx + cell * 0.45 * e, ty - cell * 0.35 * e, SMALL, 1 - e * 0.6);
+      if (shot) {
+        // 화살은 꽂힌 채 조금 더 파고들며 사라진다
+        var deep = cell * shot.stick * (1 - (1 - e) * (1 - e));
+        this._drawShot(ctx, shot, color, tx + Math.cos(ang) * deep, ty + Math.sin(ang) * deep, ang, shot.lenHit, 1 - e * e);
+      } else this._drawAttackerAt(ctx, tx + cell * 0.45 * e, ty - cell * 0.35 * e, SMALL, this._isRanged(who) ? 1 - e : 1 - e * 0.6); // 그림자는 완전히 흩어진다
       ctx.shadowColor = color;
       ctx.shadowBlur = 22;
       // 폭발 링
@@ -1244,13 +1341,15 @@
       ctx.beginPath();
       ctx.arc(tx, ty, cell * (0.2 + 0.55 * e), 0, Math.PI * 2);
       ctx.stroke();
-      // 검기 호
-      var a0 = -Math.PI * 0.85;
-      ctx.strokeStyle = '#FFFFFF';
-      ctx.lineWidth = 7 * fade + 2;
-      ctx.beginPath();
-      ctx.arc(tx, ty, cell * 0.45, a0, a0 + Math.PI * 1.3 * (0.4 + 0.6 * e));
-      ctx.stroke();
+      // 검기 호 (화살은 베지 않으므로 그리지 않는다)
+      if (!shot) {
+        var a0 = -Math.PI * 0.85;
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 7 * fade + 2;
+        ctx.beginPath();
+        ctx.arc(tx, ty, cell * 0.45, a0, a0 + Math.PI * 1.3 * (0.4 + 0.6 * e));
+        ctx.stroke();
+      }
       // 별가루
       ctx.fillStyle = color;
       ctx.beginPath();
@@ -1327,7 +1426,7 @@
     bv.y = this._groggyFromY + (y - this._groggyFromY) * e;
     if (p < 1) bv.drawGhost(ctx, combat.boss.stage, cell, 1 - p);
     var shake = combat.strikeTimer > 0 && !this._impactWait ? Math.sin(this._time * 70) * cell * 0.05 : this.swarm.shakeOffset();
-    bv.drawGroggy(ctx, combat.boss.stage, bv.x + shake, bv.y, cell, p, this._time);
+    bv.drawGroggy(ctx, combat.boss.stage, bv.x + shake, bv.y, cell, p, this._time, this._whiteAlpha());
   };
 
   // 그로기 약점 표시 + GROGGY! 글자
@@ -1345,7 +1444,7 @@
     ctx.scale(pop, pop);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 40px sans-serif';
+    ctx.font = 'bold 40px GameFont, sans-serif';
     ctx.lineWidth = 6;
     ctx.strokeStyle = '#2A0A48';
     ctx.strokeText('GROGGY!', 0, 0);
@@ -1534,7 +1633,7 @@
     }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 34px sans-serif';
+    ctx.font = 'bold 34px GameFont, sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText('BLOCK!', x, y - cell * 0.2 - p * 20);
     ctx.shadowBlur = 0;
@@ -1861,7 +1960,7 @@
 
     if (t < bc.introAlertSec) {
       if (((t * 8) | 0) % 2 === 0) {
-        ctx.font = 'bold 52px sans-serif';
+        ctx.font = 'bold 52px GameFont, sans-serif';
         ctx.fillStyle = '#FF2A2A';
         ctx.shadowColor = '#FF2A2A';
         ctx.shadowBlur = 24;
@@ -1895,10 +1994,10 @@
     ctx.fillRect(x0, cy - cardH / 2, 6, cardH);
     ctx.fillStyle = BAND_COLORS[1];
     ctx.fillRect(x0 + cardW - 6, cy - cardH / 2, 6, cardH);
-    ctx.font = '14px sans-serif';
+    ctx.font = '14px GameFont, sans-serif';
     ctx.fillStyle = '#C8A8FF';
     ctx.fillText(this.bossTitleText, cx, cy - 14);
-    ctx.font = 'bold 26px sans-serif';
+    ctx.font = 'bold 26px GameFont, sans-serif';
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(this.bossNameText, cx, cy + 12);
     ctx.globalAlpha = 1;
@@ -1921,7 +2020,7 @@
     ctx.scale(pop, pop);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 44px sans-serif';
+    ctx.font = 'bold 44px GameFont, sans-serif';
     ctx.fillStyle = '#FFE600';
     ctx.shadowColor = '#FF2A2A';
     ctx.shadowBlur = 20;
@@ -1990,6 +2089,58 @@
     ctx.shadowBlur = 0;
   };
 
+  // 눕힌 그림자: 몬스터 윤곽을 어둡게 칠해 번지게 하고, 머리가 앞쪽(아래)으로 가게 뒤집는다. 바닥처럼 먼 쪽(위)이 좁다
+  FieldRenderer.prototype._bakeSwarmShadow = function (img) {
+    var cfg = this.shadowCfg;
+    var n = cfg.px;
+    var pad = n * 0.08;
+    var body = document.createElement('canvas');
+    body.width = body.height = n;
+    var g = body.getContext('2d');
+    g.shadowColor = 'rgb(' + cfg.color + ')';
+    g.shadowBlur = n * 0.07;
+    g.shadowOffsetX = n * 2; // 그림은 화면 밖에 그리고 번진 그림자만 남긴다
+    g.drawImage(img, pad - n * 2, pad, n - pad * 2, n - pad * 2);
+    var out = document.createElement('canvas');
+    out.width = out.height = n;
+    g = out.getContext('2d');
+    for (var y = 0; y < n; y++) {
+      var w = n * (0.88 + 0.12 * y / n);
+      g.drawImage(body, 0, n - 1 - y, n, 1, (n - w) / 2, y, w, 1);
+    }
+    return out;
+  };
+
+  // 바닥 그림자: 높이 뜬 몬스터일수록 작고 옅다. 하나씩 겹쳐 그려 같은 세로줄에 여럿이면 진해진다.
+  // 은폐로 덮인 줄의 몬스터는 그림자도 함께 사라진다 (바닥을 보고 가려진 노드를 알 수 없게).
+  FieldRenderer.prototype._drawSwarmShadows = function (ctx, cell, ox, oy, size, drop, alpha, img) {
+    var cfg = this.shadowCfg;
+    if (!cfg || !img) return;
+    if (this._shadowSrc !== img) {
+      this._shadowSrc = img;
+      this._shadowImg = this._bakeSwarmShadow(img);
+    }
+    var swarm = this.swarm;
+    var line = -1;
+    var cover = 0;
+    if (this.combat.isConcealed()) {
+      line = this.combat.concealDisplayLine();
+      cover = clamp01(this._concealT / this.bossCfg.conceal.pageInSec);
+    }
+    for (var i = 0; i < swarm.count; i++) {
+      var y = oy + (swarm.y[i] - swarm.lift[i]) * cell + drop;
+      var k = clamp01((cfg.groundY - y) / cfg.heightRange);
+      var a = alpha * (cfg.alphaNear + (cfg.alphaFar - cfg.alphaNear) * k);
+      if (line >= 0 && Math.round(line < 3 ? swarm.x[i] : swarm.y[i]) === line % 3) a *= 1 - cover;
+      if (a <= 0) continue;
+      var w = size * (cfg.widthNear + (cfg.widthFar - cfg.widthNear) * k);
+      var h = w * cfg.flat;
+      ctx.globalAlpha = a;
+      ctx.drawImage(this._shadowImg, ox + swarm.x[i] * cell - w / 2, cfg.groundY - h / 2, w, h);
+    }
+    ctx.globalAlpha = 1;
+  };
+
   // 소형 몬스터 무리. 스프라이트가 없으면 [임시] 등급 색 정령 그림.
   FieldRenderer.prototype._drawSwarm = function (ctx, cell) {
     var swarm = this.swarm;
@@ -1998,7 +2149,7 @@
     var oy = grid.cy - cell;
     var i;
 
-    var img = this.sprites && this.combat.def ? this.sprites.monster(this.combat.def.id) : null;
+    var img = this.sprites && this.combat.def ? this.sprites.monster(this.combat.def.id, cell * this.view.swarmSpriteRatio * ctx.canvas.height / this.view.height * this.monsterFit) : null;
     var waiting = !img && this.sprites && this.sprites.loading(); // 이미지를 불러오는 중이면 임시 그림을 보이지 않는다
     if (swarm.visible && this.combat.def && !this.combat.isBoss() && !waiting) {
       var s = cell * this.view.swarmSpriteRatio;
@@ -2008,6 +2159,8 @@
       var reach = af && af.kind === POF.AttackFx.SWARM ? af.reach : 0; // 공격하는 순간 함께 작게 달려든다
       if (reach > 0) bs *= 1 + af.cfg.swarmScale * reach;
       var drop = reach > 0 ? af.cfg.swarmDrop * reach * cell : 0;
+      var memberAlpha = this.combat.isGuarding() ? this.bossCfg.sideAssault.swarmGuardAlpha : 1;
+      this._drawSwarmShadows(ctx, cell, ox, oy, s, drop, memberAlpha, img);
       var color = this.patternColor;
       // 기믹 대형 변환 잔상 (본체보다 먼저 그림, 남은 수명만큼 옅어짐)
       for (var g = 0; g < swarm.ghostMax; g++) {
@@ -2043,8 +2196,9 @@
           }
         }
       }
+      var wa = img ? this._whiteAlpha() : 0;
+      var white = wa > 0 ? this.sprites.white(img, 512) : null;
       // 발톱 방어 중에는 무리를 옅게 (발톱 자국이 그을 대상임을 분명히)
-      var memberAlpha = this.combat.isGuarding() ? this.bossCfg.sideAssault.swarmGuardAlpha : 1;
       ctx.globalAlpha = memberAlpha;
       for (i = 0; i < swarm.count; i++) {
         var x = ox + swarm.x[i] * cell;
@@ -2055,6 +2209,11 @@
             ctx.globalAlpha = memberAlpha;
           }
           ctx.drawImage(img, x - bs / 2, y - bs / 2, bs, bs);
+          if (white) {
+            ctx.globalAlpha = memberAlpha * wa;
+            ctx.drawImage(white, x - bs / 2, y - bs / 2, bs, bs);
+            ctx.globalAlpha = memberAlpha;
+          }
           if (this.iceFx) this.iceFx.drawFront(ctx, img, x, y, bs, i, memberAlpha, memberAlpha);
           ctx.globalAlpha = memberAlpha;
           continue;
