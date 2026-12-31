@@ -41,7 +41,7 @@
 // - 콤보·동료 에너지(기획서 4.2): 타격(홀딩 연타 포함)마다 콤보 +1, 편성 동료 전원 에너지 획득. Miss 또는 keepSec 동안 타격이 없으면 콤보 0.
 //   콤보 타이머는 전투 중(STATE_BATTLE)이면서 타격 연출·기믹 예고가 아닐 때만 흐른다. 발톱 방어 성공은 콤보 타이머만 갱신한다.
 //   적 공격에 맞아도 콤보는 유지한다 (기획서 미정의). 에너지는 스테이지 시작 시 0.
-// - 열정·피버(기획서 4.5): 몬스터에게 준 피해(참격·스킬) 1당 passionPerDamage만큼 열정이 쌓이고, 최대치에 닿으면
+// - 열정·피버(기획서 4.5): 몬스터에게 준 피해(참격·스킬)를 공격력으로 나눈 값 x passionPerAttack만큼 열정이 쌓이고, 최대치에 닿으면
 //   스테이지당 1회 피버가 자동 발동한다 (타격 연출·기믹 예고·발톱 방어·스킬 컷인이 끝난 일반 전투 상태에서 시작).
 //   피버 중에는 전투 전체(밧줄·스테이지·콤보·홀딩 타이머, 모핑, 보스 이동, 기믹)가 멈추고 일반 판정·스킬은 입력되지 않는다.
 //   1부(introSec): 진입 연출, 입력 잠금. 2부(tapSec): feverTap마다 주인공·편성 동료가 번갈아 공격력 x boltAtkPct 피해 1발 (2026-12-12 사용자 결정).
@@ -1183,7 +1183,11 @@
     }
     if (this.groggy) return;
 
-    // 공격 딜레이 보상: 잔여 시간 가산, 등급 최대치 상한
+    this._pushRope();
+  };
+
+  // 공격 딜레이 보상: 잔여 시간 가산, 등급 최대치 상한
+  StageCombat.prototype._pushRope = function () {
     this.ringTimer += this.cfg.staggerAddSec;
     if (this.ringTimer > this.ringMax) this.ringTimer = this.ringMax;
   };
@@ -1876,7 +1880,7 @@
     return this.skillCutin > 0;
   };
 
-  // 컷인 종료 시 스킬 효과 적용. 스킬 피해는 모핑·보스 이동·밧줄 딜레이 보상을 일으키지 않는다 (기획서 4.4)
+  // 컷인 종료 시 스킬 효과 적용. 스킬 피해는 모핑·보스 이동을 일으키지 않는다. 밧줄은 타격처럼 밀린다 (기획서 4.4)
   StageCombat.prototype._applySkill = function () {
     var slot = this.skillSlot;
     var pd = this.party[slot];
@@ -1949,7 +1953,9 @@
       this.cancelHold();
       this.strikeTimer = this.cfg.strikeSec;
       this.state = STATE_FINISH;
+      return;
     }
+    if (!this.groggy) this._pushRope(); // 스킬로 준 타격도 밧줄을 민다 (2026-12-31 사용자 결정)
   };
 
   // 게임 모드 설정 (Balance.modes 항목). 다음 startStage부터 적용된다.
@@ -1973,9 +1979,9 @@
     this.bus.emit(E.PASSION, 0, this.feverCfg.passionMax);
   };
 
-  // 몬스터에게 준 피해만큼 열정 획득: 피해 x passionPerDamage x (1 + 장비 열정 효율). 피버 중이거나 대기 중이면 쌓지 않는다.
+  // 몬스터에게 준 피해만큼 열정 획득: 피해 / 공격력 x passionPerAttack x (1 + 장비 열정 효율). 피버 중이거나 대기 중이면 쌓지 않는다.
   StageCombat.prototype._addPassion = function (dmg) {
-    this._gainPassion(dmg * this.feverCfg.passionPerDamage * (1 + this.feverCfg.passionEfficiency));
+    this._gainPassion(dmg / this.playerAttack() * this.feverCfg.passionPerAttack * (1 + this.feverCfg.passionEfficiency));
   };
 
   StageCombat.prototype._gainPassion = function (amount) {

@@ -16,7 +16,7 @@
 
   var Equipment = {};
 
-  // 지정 슬롯·등급 아티팩트 생성 (부옵션은 풀에서 중복 없이 subCount개, 주옵션과 같은 능력치는 제외)
+  // 지정 슬롯·등급 아티팩트 생성 (부옵션은 subStats에서 중복 없이 subCount개, 주옵션과 같은 능력치는 제외)
   Equipment.create = function (cfg, partIndex, gradeIndex, uid, random) {
     var g = cfg.grades[gradeIndex];
     var mainStat = cfg.parts[partIndex].main;
@@ -29,14 +29,14 @@
       subs: []
     };
     var pool = [];
-    for (var i = 0; i < cfg.subPool.length; i++) {
-      if (cfg.subPool[i].stat !== mainStat) pool.push(i);
+    for (var i = 0; i < cfg.subStats.length; i++) {
+      if (cfg.subStats[i] !== mainStat) pool.push(cfg.subStats[i]);
     }
     for (var s = 0; s < g.subCount && pool.length > 0; s++) {
       var pick = Math.floor(random() * pool.length);
-      var so = cfg.subPool[pool[pick]];
+      var stat = pool[pick];
       pool.splice(pick, 1);
-      item.subs.push({ stat: so.stat, value: rollStep(so.min, so.max, cfg.stats[so.stat].step, random) });
+      item.subs.push({ stat: stat, value: rollStep(g.sub[stat][0], g.sub[stat][1], cfg.stats[stat].step, random) });
     }
     return item;
   };
@@ -46,22 +46,29 @@
     return Equipment.create(cfg, partIndex, 0, uid, function () { return 0; });
   };
 
-  // 드롭 등급 (dropWeights 가중치)
-  Equipment.rollGrade = function (cfg, random) {
-    var total = 0;
-    var i;
-    for (i = 0; i < cfg.dropWeights.length; i++) total += cfg.dropWeights[i];
-    var r = random() * total;
-    for (i = 0; i < cfg.dropWeights.length; i++) {
-      r -= cfg.dropWeights[i];
-      if (r < 0) return i;
-    }
-    return cfg.dropWeights.length - 1;
+  // 지금 쓰는 스테이지별 등급 확률표 (Outgame.rateSet)
+  Equipment.dropTable = function (cfg) {
+    return cfg.dropRates[POF.Outgame.rateSet];
   };
 
-  // 스테이지 클리어 드롭 1개 (슬롯 균등, 등급 가중치)
-  Equipment.rollDrop = function (cfg, uid, random) {
-    var grade = Equipment.rollGrade(cfg, random);
+  // 드롭 등급 (그 스테이지의 확률표 가중치)
+  Equipment.rollGrade = function (cfg, stageIndex, random) {
+    var table = Equipment.dropTable(cfg);
+    var w = table[Math.min(stageIndex, table.length - 1)];
+    var total = 0;
+    var i;
+    for (i = 0; i < w.length; i++) total += w[i];
+    var r = random() * total;
+    for (i = 0; i < w.length; i++) {
+      r -= w[i];
+      if (r < 0) return i;
+    }
+    return w.length - 1;
+  };
+
+  // 스테이지 클리어 드롭 1개 (슬롯 균등, 스테이지별 등급 가중치)
+  Equipment.rollDrop = function (cfg, stageIndex, uid, random) {
+    var grade = Equipment.rollGrade(cfg, stageIndex, random);
     var part = Math.floor(random() * cfg.parts.length);
     return Equipment.create(cfg, part, grade, uid, random);
   };
@@ -101,7 +108,7 @@
     return '+' + Math.round(value);
   };
 
-  // 아티팩트 이름 (예: 고급 의장검)
+  // 아티팩트 이름 (예: 영웅 의장검)
   Equipment.name = function (cfg, item) {
     return cfg.grades[item.grade].name + ' ' + cfg.parts[item.part].name;
   };

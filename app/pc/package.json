@@ -1,0 +1,26 @@
+{
+  "name": "pattern-on-fairy",
+  "productName": "Pattern on Fairy",
+  "version": "0.1.0",
+  "description": "Pattern on Fairy prototype",
+  "author": "Pattern on Fairy",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win portable --x64 --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.3",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.patternonfairy.prototype",
+    "directories": { "output": "../../dist/pc" },
+    "files": ["main.js", "icon.ico"],
+    "extraResources": [{ "from": "../../dist/www", "to": "www" }],
+    "electronLanguages": ["ko", "en-US"],
+    "win": { "icon": "icon.ico" },
+    "portable": { "splashImage": "splash.bmp", "artifactName": "PatternOnFairy_PC_${version}.exe" }
+  }
+}

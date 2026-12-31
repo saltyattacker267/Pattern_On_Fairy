@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Pattern on Fairy</string>
+    <string name="title_activity_main">Pattern on Fairy</string>
+    <string name="package_name">com.patternonfairy.prototype</string>
+    <string name="custom_url_scheme">com.patternonfairy.prototype</string>
+</resources>

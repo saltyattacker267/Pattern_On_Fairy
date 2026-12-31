@@ -175,8 +175,8 @@
     },
 
     fever: {
-      passionMax: 150,        // [임시값] 열정 최대치 (도달하면 자동으로 피버, 끝나면 0부터 다시 쌓는다)
-      passionPerDamage: 1,    // [임시값] 몬스터에게 준 피해 1당 열정 (무한 전투 첫 보스 전후로 첫 피버)
+      passionMax: 200,        // [임시값] (150 → 200, 2026-12-31 사용자 결정: 피버가 너무 잦음) 열정 최대치 (도달하면 자동으로 피버, 끝나면 0부터 다시 쌓는다)
+      passionPerAttack: 5,    // [임시값] 공격력만큼의 피해(일반 타격 1회)당 열정. 공격력이 올라도 빨리 차지 않는다 (2026-12-31 사용자 결정)
       passionEfficiency: 0,   // 열정 획득 효율 (무한 모드 전용. 장비 옵션에서는 제외, 2026-12-13 사용자 결정)
       introSec: 0.5,          // 1부 진입 연출 (전투 정지, 입력 잠금)
       tapSec: 5.0,            // [조정 중] 2부 탭 난타 시간 (기획 2.0초 → 2026-12-13 실기기 피드백 "손맛 부족"으로 5.0초)
@@ -286,10 +286,34 @@
       introSec: 3.0,         // 등장 연출 전체 길이
       introAlertSec: 1.2,    // ① 경보 구간 끝 (화면 Dim, 룬 문양 띠, WARNING 점멸, 미세 진동)
       introAppearSec: 2.4,   // ② 등장 구간 끝 (확대 상태에서 안착, 이름 카드 슬라이드 인). 이후 ③ 준비
-      introCardInSec: 0.375, // ② 시작부터 이름 카드 슬라이드 인 시간
-      introCardOutSec: 0.3,  // ③ 시작부터 이름 카드 퇴장 시간
+      introCardInSec: 0.25,  // 이름 카드 슬라이드 인 시간 (시작 시각은 warn.cardAt)
+      introCardOutSec: 0.3,  // 연출 끝의 이름 카드 퇴장 시간
       introShakePx: 4,       // [임시값] 경보 구간 미세 화면 진동 폭
       introZoom: 1.6,        // [임시값] 등장 시작 시 보스 확대 배율
+      // 경보 그림 (2026-12-31, docs/art_prompts/batch_boss_warning.md). 시간은 연출 시작 기준 초, [임시값]
+      warn: {
+        bandH: 52,           // 룬 사슬 띠 높이 (px)
+        bandInSec: 0.28,     // 띠가 양옆에서 밀려 들어오는 시간
+        bandSpeed: 70,       // 띠가 흐르는 속도 (px/초)
+        ringSize: 0.8,       // 가시 고리 지름 (필드 폭과 높이 중 작은 쪽 대비)
+        ringInSec: 0.4,      // 고리가 커지며 나타나는 시간
+        ringSpin: 0.7,       // 고리 회전 속도 (라디안/초)
+        ringGlow: 0.55,      // 고리 뒤 붉은 빛의 최대 진하기
+        eyeSize: 0.56,       // 눈 폭 (고리 지름 대비)
+        eyeAt: 0.3,          // 눈이 떠지기 시작하는 시각
+        eyeOpenSec: 0.2,
+        flashSec: 0.18,      // 등장 직전에 눈이 번쩍이는 시간
+        burstSec: 0.4,       // 등장 때 고리와 눈이 커지며 흩어지는 시간
+        burstScale: 1.9,
+        plateW: 280,         // 글자 받침 폭 (px, 좁은 화면에서는 화면 폭의 0.9)
+        plateY: 24,          // 필드 한가운데에서 받침까지 내려온 거리 (px)
+        plateAt: 0.36,       // 받침이 나타나는 시각
+        textAt: 0.48,        // 글자가 찍히는 시각
+        textInSec: 0.14,
+        cardW: 270,          // 이름 카드 폭 (px)
+        cardAt: 0.3,         // 이름 카드가 들어오기 시작하는 시각. 등장이 끝날 때까지 남는다 (2026-12-31 사용자 요청)
+        eyeUp: 34            // 받침과 카드 자리를 위해 고리를 올리는 거리 (px)
+      },
       phaseShiftSec: 0.75,   // 페이즈 전환 연출 (섬광 + PHASE N)
       // 그로기 (기획서 4.6): HP가 페이즈 기준선에 닿으면 보스 본체가 드러난다. 약점 4노드를 순서 없이 한 번 이으면 끝난다.
       groggy: {
@@ -397,6 +421,10 @@
 
     input: {
       ghostTouchGuardMs: 80, // 릴리즈 직후 재터치(고스트 터치) 무시 시간
+      keyChange: {           // [임시값] 궤적이 바뀐 뒤 이어서 들어온 이전 궤적의 남은 키 처리 (KeyboardInput.StrokeKeys)
+        leftoverMs: 280,     // 앞 키와의 간격이 이보다 짧으면 남은 키로 보고 버린다
+        doubtMs: 450         // 이보다 짧으면 받되, 어긋나도 Miss 없이 새로 시작한다
+      },
       keyMissGraceMs: 300,   // [임시값] 키보드 오입력 직후 다시 Miss로 치지 않는 시간. 시작할 수 있는 키는 바로 받는다 (2026-12-29 사용자 결정)
       // 키보드 물리 키 -> 노드 번호 (노드 번호가 숫자패드 배치와 같으므로 숫자패드 숫자 = 노드 번호)
       keyMap: {
@@ -452,6 +480,12 @@
         bossShot4:  { path: 'assets/bosses/boss_4_shot.png', box: [0, 0, 1024, 1024], bake: 512 },
         bossShot5:  { path: 'assets/bosses/boss_5_shot.png', box: [0, 0, 1024, 1024], bake: 512 },
         portal:     { path: 'assets/bosses/fx_void_portal.png', box: [80, 80, 864, 864], bake: 640 },
+        // 보스 등장 경보 (띠는 좌우로 이어 붙일 수 있게 폭 전체를 쓴다)
+        warnBand:   { path: 'assets/bosses/fx_warn_band.png', box: [0, 250, 1344, 256], bake: 820 },
+        warnRing:   { path: 'assets/bosses/fx_warn_ring.png', box: [12, 13, 1000, 1000], bake: 640 },
+        warnEye:    { path: 'assets/bosses/fx_warn_eye.png', box: [46, 238, 930, 548], bake: 440 },
+        warnPlate:  { path: 'assets/bosses/fx_warn_plate.png', box: [46, 215, 1252, 325], bake: 760 },
+        bossCard:   { path: 'assets/ui/ui_boss_card.png', box: [64, 205, 1216, 335], bake: 760 },
         // 동료 스킬 (js/render/StrikeFx.js, 프롬프트 docs/art_prompts/batch_skill_fx.md)
         ward:       { path: 'assets/effects/skill_eirin_ward.png', box: [0, 0, 1024, 1024], bake: 440 },
         shield:     { path: 'assets/effects/skill_aias_shield.png', box: [12, 12, 1000, 1000], bake: 480 },
@@ -721,6 +755,7 @@
         icon_gem:        {},
         btn_home:        {},
         btn_pause:       {},
+        btn_arrow:       {}, // 오른쪽 화살표. 왼쪽은 css에서 뒤집는다
         btn_lobby_menu:      { slice: 112, width: 18 },
         panel_stage_card:    { slice: 100, width: 20 },
         panel_party_slot:    { slice: 140, width: 20 },

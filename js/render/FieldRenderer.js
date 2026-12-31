@@ -33,6 +33,7 @@
   var MAX_TIME_TEXT = 1000;
   var FORM_LETTERS = 'ABCDEFGHI';
   var PHASE_TEXTS = ['PHASE 1', 'PHASE 2', 'PHASE 3', 'PHASE 4', 'PHASE 5'];
+  var WARN_GLOW = '#FF1E3C'; // 경보 고리 뒤의 붉은 빛
   var BAND_COLORS = ['#C8143C', '#7A2CFF']; // 룬 문양 띠 진홍 / 공허 보라
   var FRAME_GHOSTS = 16;
   var CLAW_COLOR = '#FF3A3A';
@@ -1892,6 +1893,12 @@
       ctx.globalAlpha = 1;
       return;
     }
+    if (this.sprites.fx('warnBand')) {
+      this._drawWarnBands(ctx, t, bandA);
+      this._drawWarnEye(ctx, t);
+      ctx.globalAlpha = 1;
+      return;
+    }
     var bh = 20;
     var step = 28;
     var scroll = (this._time * 120) % step;
@@ -1917,6 +1924,129 @@
         ctx.closePath();
       }
       ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  };
+
+  // 경보 ①: 룬 사슬 띠. 위 띠는 왼쪽, 아래 띠는 오른쪽에서 밀려 들어와 같은 방향으로 계속 흐른다
+  FieldRenderer.prototype._drawWarnBands = function (ctx, t, alpha) {
+    var v = this.view;
+    var wc = this.bossCfg.warn;
+    var img = this.sprites.fx('warnBand');
+    var pad = this.bossCfg.introShakePx;
+    var bh = wc.bandH;
+    var tw = bh * img.width / img.height;
+    var pin = clamp01(t / wc.bandInSec);
+    var out = (1 - pin) * (1 - pin) * (v.width + tw);
+    var scroll = (t * wc.bandSpeed) % tw;
+    ctx.globalAlpha = alpha;
+    for (var x = scroll - tw - pad - out; x < v.width + pad - out; x += tw) {
+      ctx.drawImage(img, x, v.fieldTop - bh / 2, tw + 0.5, bh);
+    }
+    for (var x2 = -scroll - pad + out; x2 < v.width + pad; x2 += tw) {
+      ctx.drawImage(img, x2, v.fieldBottom - bh / 2, tw + 0.5, bh);
+    }
+  };
+
+  // 경보 ①: 가시 고리가 커지며 돌고 그 안에서 눈이 떠진다. ② 시작에 번쩍이고 커지며 흩어진다
+  FieldRenderer.prototype._drawWarnEye = function (ctx, t) {
+    var ring = this.sprites.fx('warnRing');
+    var eye = this.sprites.fx('warnEye');
+    if (!ring || !eye) return;
+    var v = this.view;
+    var bc = this.bossCfg;
+    var wc = bc.warn;
+    var burst = clamp01((t - bc.introAlertSec) / wc.burstSec);
+    if (burst >= 1) return;
+    var pin = clamp01(t / wc.ringInSec);
+    var back = 1 - pin;
+    var size = Math.min(v.width, v.fieldBottom - v.fieldTop) * wc.ringSize;
+    var k = (1 - back * back * back * 0.5) * (1 + (wc.burstScale - 1) * burst * burst);
+    var a = pin * (1 - burst);
+    var d = size * k;
+    ctx.save();
+    // 흩어질 때는 보스가 나타나는 자리로 옮겨 간다
+    var go = burst * (2 - burst);
+    var midX = v.width / 2;
+    var midY = (v.fieldTop + v.fieldBottom) / 2 - wc.eyeUp;
+    ctx.translate(midX + (this.grid.cx - midX) * go, midY + (this.grid.cy - midY) * go);
+    ctx.save();
+    ctx.rotate(t * wc.ringSpin);
+    var glow = this.sprites.fxShade('warnRing', WARN_GLOW, 26);
+    if (glow) {
+      var gw = d * glow.canvas.width / glow.w;
+      ctx.globalAlpha = a * wc.ringGlow * (0.65 + 0.35 * Math.sin(t * 9));
+      ctx.drawImage(glow.canvas, -gw / 2, -gw / 2, gw, gw);
+    }
+    ctx.globalAlpha = a;
+    ctx.drawImage(ring, -d / 2, -d / 2, d, d);
+    ctx.restore();
+    var open = clamp01((t - wc.eyeAt) / wc.eyeOpenSec);
+    if (open > 0) {
+      open = open * (2 - open);
+      var ew = d * wc.eyeSize;
+      var eh = ew * eye.height / eye.width * open;
+      ctx.globalAlpha = a;
+      ctx.drawImage(eye, -ew / 2, -eh / 2, ew, eh);
+      var flash = clamp01((t - (bc.introAlertSec - wc.flashSec)) / wc.flashSec);
+      if (flash > 0) {
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = flash * (1 - burst);
+        ctx.drawImage(eye, -ew / 2, -eh / 2, ew, eh);
+      }
+    }
+    ctx.restore();
+  };
+
+  // WARNING 글자는 한 번만 그려 두고 다시 쓴다
+  FieldRenderer.prototype._warnText = function () {
+    if (this._warnTextCv) return this._warnTextCv;
+    var cv = document.createElement('canvas');
+    cv.width = 640;
+    cv.height = 160;
+    var c = cv.getContext('2d');
+    c.font = 'bold 104px GameFont, sans-serif';
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.lineJoin = 'round';
+    c.shadowColor = '#FF2A2A';
+    c.shadowBlur = 22;
+    c.lineWidth = 16;
+    c.strokeStyle = '#2A0508';
+    c.strokeText('WARNING', 320, 82, 590);
+    c.shadowBlur = 0;
+    var g = c.createLinearGradient(0, 36, 0, 126);
+    g.addColorStop(0, '#FFE9B8');
+    g.addColorStop(0.45, '#FF9A4A');
+    g.addColorStop(1, '#D3182C');
+    c.fillStyle = g;
+    c.fillText('WARNING', 320, 82, 590);
+    this._warnTextCv = cv;
+    return cv;
+  };
+
+  // 경보 ①: 받침이 펼쳐지고 WARNING이 도장처럼 찍힌 뒤 은은하게 깜빡인다. ② 시작에 빠르게 사라진다
+  FieldRenderer.prototype._drawWarnPlate = function (ctx, plate, t) {
+    var v = this.view;
+    var bc = this.bossCfg;
+    var wc = bc.warn;
+    var out = clamp01((t - bc.introAlertSec) / (wc.burstSec * 0.5));
+    var pin = clamp01((t - wc.plateAt) / 0.14);
+    if (pin <= 0 || out >= 1) return;
+    var cy = (v.fieldTop + v.fieldBottom) / 2 + wc.plateY;
+    var pw = Math.min(wc.plateW, v.width * 0.9);
+    var ph = pw * plate.height / plate.width;
+    var open = pin * (2 - pin);
+    ctx.globalAlpha = 1 - out;
+    ctx.drawImage(plate, v.width / 2 - pw * open / 2, cy - ph / 2, pw * open, ph);
+    var hit = clamp01((t - wc.textAt) / wc.textInSec);
+    if (hit > 0) {
+      var img = this._warnText();
+      var s = 1 + 0.9 * (1 - hit) * (1 - hit);
+      var tw = pw * 0.72 * s;
+      var th = tw * img.height / img.width;
+      ctx.globalAlpha = hit * (1 - out) * (hit < 1 ? 1 : 0.86 + 0.14 * Math.cos((t - wc.textAt) * 18));
+      ctx.drawImage(img, v.width / 2 - tw / 2, cy - th / 2, tw, th);
     }
     ctx.globalAlpha = 1;
   };
@@ -1958,8 +2088,10 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
 
+    var plate = this.sprites.fx('warnPlate');
+    if (plate) this._drawWarnPlate(ctx, plate, t);
     if (t < bc.introAlertSec) {
-      if (((t * 8) | 0) % 2 === 0) {
+      if (!plate && ((t * 8) | 0) % 2 === 0) {
         ctx.font = 'bold 52px GameFont, sans-serif';
         ctx.fillStyle = '#FF2A2A';
         ctx.shadowColor = '#FF2A2A';
@@ -1967,33 +2099,41 @@
         ctx.fillText('WARNING', w / 2, midY);
         ctx.shadowBlur = 0;
       }
-      return;
     }
+    var cardAt = this.sprites.fx('bossCard') ? bc.warn.cardAt : bc.introAlertSec;
+    if (t < cardAt) return;
 
-    // 카드: ② 시작 introCardInSec 동안 오른쪽에서 슬라이드 인, ③ 시작 introCardOutSec 동안 왼쪽으로 퇴장
-    var cardW = 300;
-    var cardH = 64;
+    // 카드: ① 경보와 함께 introCardInSec 동안 오른쪽에서 슬라이드 인, 연출 끝 introCardOutSec 동안 왼쪽으로 퇴장
+    var card = this.sprites.fx('bossCard');
+    var cardW = card ? Math.min(bc.warn.cardW, w * 0.9) : 300;
+    var cardH = card ? cardW * card.height / card.width : 64;
     var cx = w / 2;
     var a = 1;
-    if (t < bc.introAppearSec) {
-      var pin = clamp01((t - bc.introAlertSec) / bc.introCardInSec);
+    var outAt = bc.introSec - bc.introCardOutSec;
+    if (t < outAt) {
+      var pin = clamp01((t - cardAt) / bc.introCardInSec);
       cx = w / 2 + (1 - pin * (2 - pin)) * w;
     } else {
-      var pout = clamp01((t - bc.introAppearSec) / bc.introCardOutSec);
+      var pout = clamp01((t - outAt) / bc.introCardOutSec);
       if (pout >= 1) return;
       cx = w / 2 - pout * pout * w;
       a = 1 - pout;
     }
-    var cy = v.fieldBottom - cardH / 2 - 14;
+    var cy = v.fieldBottom - cardH / 2 - (card ? bc.warn.bandH / 2 + 2 : 14);
     var x0 = cx - cardW / 2;
-    ctx.globalAlpha = a * 0.85;
-    ctx.fillStyle = '#12061E';
-    ctx.fillRect(x0, cy - cardH / 2, cardW, cardH);
-    ctx.globalAlpha = a;
-    ctx.fillStyle = BAND_COLORS[0];
-    ctx.fillRect(x0, cy - cardH / 2, 6, cardH);
-    ctx.fillStyle = BAND_COLORS[1];
-    ctx.fillRect(x0 + cardW - 6, cy - cardH / 2, 6, cardH);
+    if (card) {
+      ctx.globalAlpha = a;
+      ctx.drawImage(card, x0, cy - cardH / 2, cardW, cardH);
+    } else {
+      ctx.globalAlpha = a * 0.85;
+      ctx.fillStyle = '#12061E';
+      ctx.fillRect(x0, cy - cardH / 2, cardW, cardH);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = BAND_COLORS[0];
+      ctx.fillRect(x0, cy - cardH / 2, 6, cardH);
+      ctx.fillStyle = BAND_COLORS[1];
+      ctx.fillRect(x0 + cardW - 6, cy - cardH / 2, 6, cardH);
+    }
     ctx.font = '14px GameFont, sans-serif';
     ctx.fillStyle = '#C8A8FF';
     ctx.fillText(this.bossTitleText, cx, cy - 14);

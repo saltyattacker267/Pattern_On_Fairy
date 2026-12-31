@@ -38,7 +38,6 @@
     this._ropeLeft = 0;     // 지난 갱신 때 밧줄에 남아 있던 시간
     this._fuse = null;      // 타고 있는 밧줄 소리 { src, gain }
     this._full = [];        // 슬롯별 게이지 완충 여부 (막 찼을 때 한 번만 소리를 낸다)
-    this._skillHit = false; // 방금 피해 스킬이 적중함 (강화 소리를 겹쳐 내지 않는다)
   }
 
   // 파형을 조금씩 미리 합성한다 (한 번에 하면 화면이 잠깐 멈춘다). defer(fn): 다음 차례에 실행
@@ -118,7 +117,7 @@
 
   SoundFx.prototype._applyVolume = function () {
     // 귀에는 작은 값의 차이가 크게 들리므로 제곱해서 고르게 느껴지게 한다
-    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume * this.volume;
+    if (this.master) this.master.gain.value = this.muted ? 0 : this.volume * this.volume * this.cfg.mixGain;
   };
 
   // semitones: 반음 단위로 높이를 바꾼다. 냈으면 true
@@ -144,7 +143,7 @@
       src.disconnect();
     };
     voices.push(voice);
-    src.start();
+    src.start(def.delaySec ? this.ctx.currentTime + def.delaySec : 0);
     return true;
   };
 
@@ -209,20 +208,14 @@
     function on(type, id) {
       bus.on(type, function () { self.play(id); });
     }
-    on(E.PATTERN_HIT, 'dash');
     on(E.PARTNER_SKILL, 'cutin');
     on(E.GUARD_BLOCK, 'block');
     on(E.ATTACK_BLOCKED, 'block');
-    on(E.GROGGY_START, 'groggy');
-    on(E.SIDE_ASSAULT, 'assault');
+    on(E.GROGGY_START, 'bossKill');
+    on(E.SIDE_ASSAULT, 'gimmickWarn');
     on(E.BOSS_GIMMICK_WARN, 'gimmickWarn');
     on(E.STAGE_CLEARED, 'clear');
     on(E.PLAYER_DEAD, 'defeat');
-    on(E.FEVER_START, 'feverStart');
-    on(E.FEVER_END, 'feverEnd');
-    bus.on(E.MONSTER_SPAWNED, function () {
-      if (combat.isBoss()) self.play('bossSiren');
-    });
     bus.on(E.MONSTER_KILLED, function () { self.play(combat.isBoss() ? 'bossKill' : 'kill'); });
     on(E.FEVER_BOLT, 'hit');
     bus.on(E.ENERGY, function (slot, value) {
@@ -230,14 +223,7 @@
       if (full && !self._full[slot]) self.play('ready');
       self._full[slot] = full;
     });
-    bus.on(E.SKILL_HIT, function () {
-      self._skillHit = true;
-      self.play('skillHit');
-    });
-    bus.on(E.SKILL_APPLIED, function () {
-      if (!self._skillHit) self.play('buff');
-      self._skillHit = false;
-    });
+    on(E.SKILL_HIT, 'hit');
   };
 
   SoundFx.prototype.impact = function (crit) {

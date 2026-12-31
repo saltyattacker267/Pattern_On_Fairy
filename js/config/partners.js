@@ -72,7 +72,7 @@
       },
       // 아래 6명의 gaugeCells는 [임시값] (2026-12-28 사용자 승인): 피해가 1~2타 분량인 스킬은 자주 쓰게 칸을 적게 잡았다
       roxana: {
-        id: 'roxana', name: '록사나', color: '#FF7EB6', ranged: true, shot: 'arrow', backScale: 1.18, fx: 'pierce', gaugeCells: 4,
+        id: 'roxana', name: '록사나', color: '#FF7EB6', ranged: true, shot: 'arrow', backScale: 1.18, fx: 'pierce', gaugeCells: 5,
         card: { cx: 0.50, top: 0.05, faceY: 0.19 }, face: { x: 0.508, y: 0.215, size: 0.051, look: 1 }, backHead: { x: 0.49, y: 0.17 },
         wings: { sec: 0.40, lag: 0.25, beats: 3, left: { root: 0.4630, tip: 0.0995 }, right: { root: 0.5191, tip: 0.8420 }, clear: true, front: true },
         active: { type: 'strike', atkPct: 2.0, label: '관통 사격' },
@@ -83,7 +83,7 @@
         ]
       },
       catalina: {
-        id: 'catalina', name: '카탈리나', color: '#6EC8FF', backScale: 1.08, fx: 'gust', edge: 'wind', gaugeCells: 4,
+        id: 'catalina', name: '카탈리나', color: '#6EC8FF', backScale: 1.08, fx: 'gust', edge: 'wind', gaugeCells: 5,
         card: { cx: 0.52, top: 0.05, faceY: 0.19 }, face: { x: 0.535, y: 0.213, size: 0.063, look: 1 }, backHead: { x: 0.45, y: 0.095 },
         // 밧줄 절반 속도 (2026-12-28 사용자 승인: 드로잉 제한 시간이 없어 "판정 시간 2배"를 바꿈)
         wings: { sec: 0.25, lag: 0.00, beats: 3, left: { root: 0.5023, tip: 0.1071 }, right: { root: 0.5637, tip: 0.9248 }, clear: true },
@@ -110,7 +110,7 @@
         ]
       },
       eirin: {
-        id: 'eirin', name: '에이린', color: '#5ED17A', ranged: true, backScale: 1.2, edge: 'leaf', gaugeCells: 6,
+        id: 'eirin', name: '에이린', color: '#5ED17A', ranged: true, backScale: 1.2, edge: 'leaf', gaugeCells: 7,
         card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.498, y: 0.195, size: 0.062, look: -1 }, backHead: { x: 0.51, y: 0.165 },
         wings: { sec: 0.55, lag: 0.30, beats: 3, left: { root: 0.4722, tip: 0.0833 }, right: { root: 0.5197, tip: 0.8061 }, clear: true, front: true },
         active: { type: 'heal', healPct: 4.0, label: '생명의 숨결' },
@@ -132,7 +132,7 @@
         ]
       },
       daon: {
-        id: 'daon', name: '다온', color: '#F0B8FF', ranged: true, backScale: 1.06, edge: 'prism', gaugeCells: 4,
+        id: 'daon', name: '다온', color: '#F0B8FF', ranged: true, backScale: 1.06, edge: 'prism', gaugeCells: 5,
         card: { cx: 0.50, top: 0.05, faceY: 0.18 }, face: { x: 0.499, y: 0.208, size: 0.060, look: -1 }, backHead: { x: 0.51, y: 0.155 },
         // 줄 동료가 없거나 이미 가득 차 있어도 발동은 막지 않는다 (2026-12-28 사용자 결정: 유저가 판단)
         wings: { sec: 0.70, lag: 0.30, beats: 3, left: { root: 0.4734, tip: 0.0625 }, right: { root: 0.5226, tip: 0.9352 }, clear: true, front: true },

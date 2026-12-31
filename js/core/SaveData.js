@@ -9,6 +9,10 @@
 
   var KEY = 'pof_save_v2'; // v2 (2026-12-13): 주인공 장비 → 계정 아티팩트로 장착 데이터 구조 변경
   var STAT_UNIT = 10; // 피해·체력 단위. 예전 저장(하트 0.5 단위)의 아티팩트는 불러올 때 한 번 바꾼다 (2026-12-27)
+  var ENERGY_REV = 1; // 아티팩트 에너지 효율 하향 단계. 하향 전 저장은 불러올 때 한 번 절반으로 바꾼다 (2026-12-31)
+  var ENERGY_BACKUP_KEY = 'pof_save_v2_before_energy'; // 바꾸기 전 저장 사본 (밸런스를 되돌릴 때 쓴다)
+  var GRADE_REV = 1; // 아티팩트 등급 개편 단계 (일반/고급/희귀 → 일반/희귀/영웅/전설). 이전 저장은 불러올 때 한 번 옮긴다 (2026-12-31)
+  var GRADE_BACKUP_KEY = 'pof_save_v2_before_grades'; // 옮기기 전 저장 사본
   var DEFAULT_NAME = '요정 기사';
   var NAME_MAX = 12;
 
@@ -63,10 +67,13 @@
       equipped: equipped,
       inventory: [],
       statUnit: STAT_UNIT,
+      energyRev: ENERGY_REV,
+      gradeRev: GRADE_REV,
       nextUid: equipped.length + 1,
       gem: this.outCfg.gem.start,
       stamina: { value: this.outCfg.stamina.start, lastTs: this.now() },
       quests: POF.Quests.create(),
+      summonLog: [], // 소환 기록 (최신 순) [{ t: 시각, k: 'partner' / 'artifact', id: 동료 아이디 또는 부위 인덱스, g: 등급 }]
       pity: 0,       // 마지막 5성 페어리 이후 소환 횟수 (천장)
       stones: {},    // 동료 아이디 -> 영혼석 (중복 획득 1회 = 1개)
       breaks: {}     // 동료 아이디 -> 돌파 단계 (없으면 0)
@@ -102,14 +109,30 @@
         if (saved.newPartners) d.newPartners = saved.newPartners;
         if (saved.equipped && saved.equipped.length === d.equipped.length) d.equipped = saved.equipped;
         if (saved.inventory) d.inventory = saved.inventory;
+        var oldGrades = saved.gradeRev !== GRADE_REV;
+        if (oldGrades) {
+          if (window.localStorage.getItem(GRADE_BACKUP_KEY) == null) window.localStorage.setItem(GRADE_BACKUP_KEY, raw);
+          if (saved.equipped && d.equipped === saved.equipped) this._moveGrades(d.equipped);
+          this._moveGrades(d.inventory);
+        }
         if (saved.statUnit !== STAT_UNIT) {
           if (saved.equipped && d.equipped === saved.equipped) this._convertUnits(d.equipped);
           this._convertUnits(d.inventory);
+        }
+        if (saved.energyRev !== ENERGY_REV) {
+          if (window.localStorage.getItem(ENERGY_BACKUP_KEY) == null) window.localStorage.setItem(ENERGY_BACKUP_KEY, raw);
+          if (saved.equipped && d.equipped === saved.equipped) this._halveEnergy(d.equipped);
+          this._halveEnergy(d.inventory);
+        }
+        if (oldGrades) { // 수치 단위를 맞춘 뒤에 새 등급의 최소 주옵션까지 올린다
+          this._raiseToMin(d.equipped);
+          this._raiseToMin(d.inventory);
         }
         if (typeof saved.nextUid === 'number') d.nextUid = saved.nextUid;
         if (typeof saved.gem === 'number') d.gem = saved.gem;
         if (saved.stamina && typeof saved.stamina.value === 'number') d.stamina = saved.stamina;
         if (saved.quests && saved.quests.daily && saved.quests.weekly) d.quests = saved.quests;
+        if (Array.isArray(saved.summonLog)) d.summonLog = saved.summonLog;
         if (typeof saved.pity === 'number') d.pity = saved.pity;
         if (saved.stones) d.stones = saved.stones;
         if (saved.breaks) d.breaks = saved.breaks;
@@ -136,6 +159,36 @@
       else if (stat === 'attack') it.main = cfg.grades[it.grade].main.attack[1];
       for (var s = 0; s < it.subs.length; s++) {
         if (it.subs[s].stat === 'maxHp') it.subs[s].value = Math.round(it.subs[s].value * STAT_UNIT);
+      }
+    }
+  };
+
+  // 등급 개편 전 아티팩트 변환: 이전 희귀(2) → 전설(3). 이전 고급(1)은 같은 칸의 희귀(1)가 된다. 능력치는 그대로 둔다
+  SaveData.prototype._moveGrades = function (items) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && items[i].grade === 2) items[i].grade = 3;
+    }
+  };
+
+  // 새 등급의 최소 주옵션보다 낮으면 최소값으로 올린다 (내리지는 않는다)
+  SaveData.prototype._raiseToMin = function (items) {
+    var cfg = this.equipCfg;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it) continue;
+      it.main = Math.max(it.main, cfg.grades[it.grade].main[cfg.parts[it.part].main][0]);
+    }
+  };
+
+  // 하향 전 아티팩트 변환: 에너지 획득 효율을 절반으로 (1% 단위 반올림)
+  SaveData.prototype._halveEnergy = function (items) {
+    var cfg = this.equipCfg;
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      if (!it) continue;
+      if (cfg.parts[it.part].main === 'energyEff') it.main = Math.round(it.main * 50) / 100;
+      for (var s = 0; s < it.subs.length; s++) {
+        if (it.subs[s].stat === 'energyEff') it.subs[s].value = Math.round(it.subs[s].value * 50) / 100;
       }
     }
   };
@@ -300,12 +353,13 @@
     return this.data.inventory.length >= this.equipCfg.inventoryMax;
   };
 
-  // 획득 장비를 인벤토리에 넣는다. 가득 차 있으면 false
+  // 획득 장비를 인벤토리에 넣는다 (퀘스트 '아티팩트 획득'에 반영). 가득 차 있으면 false
   SaveData.prototype.addItem = function (item) {
     if (this.inventoryFull()) return false;
     item.isNew = true;
     this.data.inventory.push(item);
     this._sortInventory();
+    this.addQuestProgress('item', 1);
     this.save();
     return true;
   };
@@ -539,11 +593,16 @@
     }, n);
     this.data.pity = st.pity;
     this.data.gem -= cost;
+    var items = 0;
+    var log = this.data.summonLog;
+    var logTime = this.now();
     for (var i = 0; i < results.length; i++) {
       var r = results[i];
+      log.unshift({ t: logTime, k: r.kind, id: r.kind === 'artifact' ? r.item.part : r.id, g: r.grade });
       if (r.kind === 'artifact') {
         r.item.isNew = true;
         this.data.inventory.push(r.item);
+        items++;
       } else if (this.isOwned(r.id)) {
         r.dupe = true;
         r.refund = addDupe(this.data, r.id);
@@ -553,9 +612,10 @@
         this.data.newPartners.push(r.id);
       }
     }
+    if (log.length > sc.logMax) log.length = sc.logMax;
     this._sortInventory();
     this.refreshQuests();
-    POF.Quests.add(this.data.quests, this.outCfg.quests, 'summon', n);
+    POF.Quests.add(this.data.quests, this.outCfg.quests, 'item', items); // 소환으로 얻은 아티팩트도 획득으로 센다
     this.save();
     return results;
   };

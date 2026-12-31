@@ -49,7 +49,7 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
 - 이유: 파일럿 `ui_gauge_monster_hp_fill`은 `UI_MATERIAL_LIGHT`의 금테 문구 때문에 띠 둘레에 액자까지 그려졌다.
 
 **원형 버튼 기호 예외** (2026-12-16 사용자 결정)
-- `ui_btn_home.png`, `ui_btn_pause.png`는 LAYER_UI_HEAD의 `no symbols`를 빼고, 부품 묘사에 기호(집 모양 / 일시정지 두 줄 막대)를 넣는다. 글자와 숫자는 여전히 넣지 않는다.
+- `ui_btn_home.png`, `ui_btn_pause.png`, `ui_btn_arrow.png`(2026-12-31 추가)는 LAYER_UI_HEAD의 `no symbols`를 빼고, 부품 묘사에 기호(집 모양 / 일시정지 두 줄 막대 / 오른쪽 화살촉)를 넣는다. 글자와 숫자는 여전히 넣지 않는다.
 
 ## 2. 아티팩트 아이콘 (계정 장비, 기획서 2.1)
 
@@ -85,6 +85,7 @@ Material and finish: soft matte hand-painted enamel color surface, the plain col
 | `ui_icon_gem.png` | Gem 아이콘 | 재화 표시줄, 보상 표기 | 고정 | 테스트 (2026-12-16) |
 | `ui_btn_home.png` | HOME 원형 버튼 (집 기호 포함) | 전투 외 모든 화면 | 고정 | 테스트 (2026-12-16) |
 | `ui_btn_pause.png` | 일시정지 원형 버튼 (❚❚ 기호 포함) | 전투 화면 | 고정 | 테스트 (2026-12-16) |
+| `ui_btn_arrow.png` | 쪽 넘김 원형 버튼 (오른쪽 화살촉 포함, 왼쪽은 뒤집어 씀) | 소환 기록 창 | 고정 | 테스트 (2026-12-31, `batch_page_arrow.md`) |
 | `ui_gauge_bar_frame.png` / `ui_gauge_bar_fill.png` | 가로 게이지 틀·채움 | HP 바, 퀘스트 진행 막대 등 공용 | 게이지 | 테스트 (2026-12-16) |
 
 #### 1단계 공통 부품 프롬프트 블록 (2026-12-16 작성)

@@ -697,6 +697,27 @@ body {
   100% { opacity: 1; transform: scale(1); }
 }
 
+/* 확률표·소환 기록 창 */
+.ui-summon-tools { display: flex; justify-content: flex-end; gap: calc(var(--u) * 8); flex: 0 0 auto; }
+.ui-modal-box.ui-table-box { width: 92%; max-height: 90%; box-sizing: border-box; gap: calc(var(--u) * 10); }
+.ui-table-box .ui-hint { margin: calc(var(--u) * -4) 0; }
+.ui-table { width: 100%; border-collapse: collapse; font-size: calc(var(--u) * 14); }
+.ui-table th { padding: calc(var(--u) * 7) calc(var(--u) * 4); font-size: calc(var(--u) * 13); color: #C8C2EE; border-bottom: calc(var(--u) * 2) solid rgba(214, 178, 94, 0.7); white-space: nowrap; }
+.ui-table td { height: calc(var(--u) * 34); padding: calc(var(--u) * 3) calc(var(--u) * 4); border-bottom: 1px solid rgba(200, 190, 255, 0.18); }
+.ui-table-rates tr:last-child td { border-top: calc(var(--u) * 2) solid rgba(214, 178, 94, 0.45); }
+.ui-table-summon td { white-space: nowrap; }
+.ui-table-summon td:first-child { font-weight: bold; }
+.ui-table-summon td:nth-child(2) { white-space: normal; word-break: keep-all; font-size: calc(var(--u) * 12); color: #C8C2EE; text-align: left; line-height: 1.4; }
+.ui-table-log { table-layout: fixed; }
+.ui-table-log th:first-child { width: 20%; }
+.ui-table-log th:last-child { width: 35%; }
+.ui-table-log td { white-space: nowrap; }
+.ui-table-log td:nth-child(2) { font-weight: bold; }
+.ui-table-log td:last-child { font-size: calc(var(--u) * 12); color: #C8C2EE; }
+.ui-pager { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 16); flex: 0 0 auto; }
+.ui-page-btn { width: calc(var(--u) * 48); height: calc(var(--u) * 40); padding: 0; font-size: calc(var(--u) * 22); line-height: 1; }
+.ui-page-num { min-width: calc(var(--u) * 70); text-align: center; font-size: calc(var(--u) * 15); font-weight: bold; }
+
 /* ===== UI 부품 이미지 (기획서 3.6, 크기 값은 config/balance.js uiSkin) =====
    MenuUI가 불러온 부품만 #ui에 sk-[부품] 클래스를 붙인다. 클래스가 없으면 위의 기존 모양을 쓴다.
    fill 부품 뒤에 까는 단색은 9조각 이음매로 뒤 배경이 비쳐 가는 선이 생기는 것을 막는다 (그림 바탕과 같은 색). */
@@ -760,6 +781,12 @@ body {
   width: calc(var(--u) * 40); height: calc(var(--u) * 40); padding: 0; border: 0; font-size: 0;
   background: var(--sk-btn_home) center / contain no-repeat;
 }
+/* 쪽 넘김 화살표: 오른쪽을 향한 그림 1장을 왼쪽은 뒤집어 쓴다 */
+#ui.sk-btn_arrow .ui-btn.ui-page-btn:not(.ui-primary):not(.ui-danger):not(.ui-home):not(.ui-pause):not(.ui-res-plus) {
+  width: calc(var(--u) * 42); height: calc(var(--u) * 42); border: 0; border-image: none; font-size: 0;
+  background: var(--sk-btn_arrow) center / contain no-repeat;
+}
+#ui.sk-btn_arrow .ui-btn.ui-page-btn.ui-page-prev { transform: scaleX(-1); }
 #ui.sk-btn_pause .ui-pause {
   top: calc(var(--u) * 2); width: calc(var(--u) * 34); height: calc(var(--u) * 34); border: 0; font-size: 0;
   background: var(--sk-btn_pause) center / contain no-repeat;

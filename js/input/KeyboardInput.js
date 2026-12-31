@@ -64,5 +64,47 @@
     return stroke.feed(node, noMiss);
   };
 
+  // 궤적이 바뀐 뒤에도 이어서 들어오는 이전 궤적의 남은 키를 가려낸다 (2026-12-31 버그 수정)
+  // - 바뀌기 전부터 치던 키가 leftoverMs 안에 이어지면 남은 키로 보고 버린다. 잠깐 멈췄다 누른 키부터 새 궤적이다.
+  // - 조금 늦게(doubtMs 안) 들어와 받아들인 키로 시작한 궤적은 남은 키일 수 있다.
+  //   그 궤적이 어긋나거나 이미 들어간 키를 다시 누르면 Miss 없이 그 키부터 새로 시작한다.
+  // stroke: feedStroke의 것 + has(node): 궤적에 들어 있는지, last(): 마지막 노드
+  function StrokeKeys(stroke, cfg) {
+    this.stroke = stroke;
+    this.cfg = cfg;
+    this.lastAt = -1e9;
+    this.done = true;   // 마지막 키로 궤적이 끝났는지 (끝났으면 남은 키가 없다)
+    this.cut = false;   // 치던 중에 궤적이 바뀌었는지
+    this.doubt = false; // 지금 궤적이 남은 키로 시작했을 수 있는지
+  }
+
+  StrokeKeys.prototype.patternChanged = function () {
+    if (!this.done) this.cut = true;
+    this.doubt = false;
+  };
+
+  // 반환: StageCombat.STROKE_* (버린 키는 STROKE_IGNORED)
+  StrokeKeys.prototype.press = function (node, time, noMiss) {
+    var SC = POF.StageCombat;
+    var gap = time - this.lastAt;
+    this.lastAt = time;
+    if (this.cut) {
+      if (gap < this.cfg.leftoverMs) return SC.STROKE_IGNORED;
+      this.cut = false;
+      this.doubt = gap < this.cfg.doubtMs;
+    }
+    var stroke = this.stroke;
+    if (this.doubt && stroke.length() > 0 && stroke.has(node) && node !== stroke.last()) {
+      stroke.clear();
+      this.doubt = false;
+    }
+    var before = stroke.length();
+    var result = KeyboardInput.feedStroke(stroke, node, noMiss || this.doubt);
+    if (before > 0 && stroke.length() <= 1) this.doubt = false; // 끝났거나, 어긋나서 새로 시작했다
+    this.done = result === SC.STROKE_HIT || result === SC.STROKE_BLOCK;
+    return result;
+  };
+
+  KeyboardInput.StrokeKeys = StrokeKeys;
   POF.KeyboardInput = KeyboardInput;
 })(window.POF = window.POF || {});

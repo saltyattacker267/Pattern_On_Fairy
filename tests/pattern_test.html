@@ -1008,6 +1008,44 @@
     kr = typeCase([9, 9], 0.31);
     check('키보드: 0.3초가 지나 또 틀리면 다시 Miss', kr.miss === 2);
 
+    // 궤적이 바뀐 뒤 이어서 들어온 이전 궤적의 남은 키 (2026-12-31 버그). keys: [노드, 간격 ms], 'x'에서 궤적이 바뀐다
+    function lateKeys(target, keys) {
+      var p = new POF.PatternPath(3), t = 1000, out = { miss: 0, hit: 0, path: '' };
+      var pat = [1, 2, 3, 6];
+      p.allowClose = false;
+      var st = {
+        length: function () { return p.length; }, clear: function () { p.reset(); },
+        has: function (n) { return p.isVisited(n); }, last: function () { return p.lastNode(); },
+        feed: function (n, noMiss) {
+          if (!p.tryAdd(n)) return SC.STROKE_PROGRESS;
+          var r = POF.PatternMatcher.progressSet(p.nodes, p.length, pat);
+          if (r === POF.PatternMatcher.PROGRESS) return SC.STROKE_PROGRESS;
+          p.reset();
+          return r === POF.PatternMatcher.COMPLETE ? SC.STROKE_HIT : noMiss ? SC.STROKE_IGNORED : SC.STROKE_MISS;
+        }
+      };
+      var ks = new POF.KeyboardInput.StrokeKeys(st, POF.Balance.input.keyChange);
+      keys.forEach(function (k) {
+        if (k === 'x') { pat = target; p.reset(); ks.patternChanged(); return; }
+        t += k[1];
+        var r = ks.press(k[0], t, false);
+        if (r === SC.STROKE_MISS) out.miss++;
+        if (r === SC.STROKE_HIT) out.hit++;
+      });
+      out.path = Array.prototype.slice.call(p.nodes, 0, p.length).join('');
+      return out;
+    }
+    var lk = lateKeys([3, 6, 9, 8], [[1, 100], [2, 100], 'x', [3, 100]]);
+    check('키보드: 바뀌기 전 궤적의 남은 키(3)는 새 궤적(3698)에 들어가지 않음', lk.path === '' && lk.miss === 0);
+    lk = lateKeys([3, 4, 5, 8, 9], [[1, 100], 'x', [4, 110], [5, 110], [8, 110], [9, 110], [3, 500], [6, 0]].slice(0, 7));
+    check('키보드: 남은 키 4589가 쌓이지 않고 다음 키부터 새 궤적', lk.path === '3' && lk.miss === 0);
+    lk = lateKeys([3, 4, 5, 8, 9], [[1, 100], 'x', [4, 300], [5, 300], [8, 300], [9, 300], [3, 500], [5, 150], [4, 150], [8, 150], [9, 150]]);
+    check('키보드: 천천히 친 남은 키로 막힌 궤적은 Miss 없이 다시 시작해 성공', lk.miss === 0 && lk.hit === 1);
+    lk = lateKeys([3, 6, 9, 8], [[1, 100], [2, 100], [3, 100], [6, 100], 'x', [8, 150], [9, 100], [6, 100], [3, 100]]);
+    check('키보드: 궤적을 끝낸 뒤에는 바로 친 키도 새 궤적으로 받음', lk.hit === 2 && lk.miss === 0);
+    lk = lateKeys([3, 6, 9, 8], [[1, 100], 'x', [8, 600], [9, 100], [1, 100]]);
+    check('키보드: 멈췄다가 새로 그은 궤적이 틀리면 그대로 Miss', lk.miss === 1);
+
     // 기믹 타격 횟수는 페이즈와 무관하게 보스전 전체로 누적 (2026-12-12 사용자 결정)
     // 예: P1 1타 -> 페이즈를 넘기는 2타 -> P2 첫 타격(3타)에 측면 강습
     c = bossCombat(1);
@@ -1479,8 +1517,26 @@
     c.update(skcfg.cutinSec);
     check('스킬: 컷인 종료 후 카스미 스킬 -> 보스는 공격력 500%(25) 피해', skEvt.applied === 1 && skEvt.hit.join(',') === '25' && c.hp === 25 &&
       !c.isSkillCutin() && c.state === SC.STATE_BATTLE);
-    check('스킬: 스킬 피해는 모핑·이동·페이즈 전환·밧줄 보상 없음', c.phaseIndex === skPhase && c.posCol === skCol && skEvt.react === 0 &&
-      approx(c.ringTimer, skRing));
+    check('스킬: 스킬 피해는 모핑·이동·페이즈 전환 없음', c.phaseIndex === skPhase && c.posCol === skCol && skEvt.react === 0);
+    check('스킬: 스킬 피해도 타격처럼 밧줄을 민다 (최대치까지, 그로기 제외)', (function () {
+      var hp0 = c.hp, ring0 = c.ringTimer, pas0 = c.passion, okPush, okCap, okGroggy;
+      c.ringTimer = 1;
+      c._skillDamage(0, 1);
+      okPush = approx(c.ringTimer, 1 + cfg.staggerAddSec);
+      c.ringTimer = c.ringMax - 0.1;
+      c._skillDamage(0, 1);
+      okCap = approx(c.ringTimer, c.ringMax);
+      c.groggy = true;
+      c.ringTimer = 1;
+      c._skillDamage(0, 1);
+      okGroggy = approx(c.ringTimer, 1);
+      c.groggy = false;
+      c.hp = hp0;
+      c.ringTimer = ring0;
+      c.passion = pas0;
+      skEvt.hit.length = 1;
+      return okPush && okCap && okGroggy;
+    })());
     // 스킬 직후 오입력 페널티 무시 (0.3초)
     c.combo = 3;
     c.comboTimer = POF.Balance.combo.keepSec;
@@ -1754,7 +1810,7 @@
       c2.setPartner(0, PL.kasumi);
       c2.setPartner(1, PL.daon);
       c2.startStage(0);
-      return c2.energy[0] === 0 && approx(c2.energy[1], 24);
+      return c2.energy[0] === 0 && approx(c2.energy[1], 30);
     })());
     check('스킬6: 무한 전투 - 1회성 패시브는 보스를 잡으면 다시 채움 (쌓이지 않음, 다온은 +30%)', (function () {
       var c2 = sixCombat('aias', 'eirin', null, true);
@@ -1764,11 +1820,11 @@
       var d2 = sixCombat('daon', null, null, true);
       d2.energy[0] = 40;
       d2._spawnNext();
-      var b = approx(d2.energy[0], 64);
+      var b = approx(d2.energy[0], 70);
       d2.energy[0] = 75;
       d2._spawn(d2.waveCount - 1);
       d2._spawnNext();
-      return a && b && d2.energy[0] === 80;
+      return a && b && d2.energy[0] === 100;
     })());
     check('스킬6: 스테이지를 다시 시작하면 지속 효과가 모두 사라짐', (function () {
       var c2 = sixCombat('catalina', 'aleksei');
@@ -1915,8 +1971,8 @@
       c2.startStage(0);
       return c2;
     }
-    check('피버: 설정 - 열정 150, 피해 1당 1, 진입 0.5초 + 탭 5.0초, 탭 1회 공격력 100%, 5탭 이상 체력 10 회복',
-      fvcfg.passionMax === 150 && fvcfg.passionPerDamage === 1 && fvcfg.introSec === 0.5 && fvcfg.tapSec === 5.0 &&
+    check('피버: 설정 - 열정 200, 공격력만큼의 피해당 5, 진입 0.5초 + 탭 5.0초, 탭 1회 공격력 100%, 5탭 이상 체력 10 회복',
+      fvcfg.passionMax === 200 && fvcfg.passionPerAttack === 5 && fvcfg.introSec === 0.5 && fvcfg.tapSec === 5.0 &&
       fvcfg.boltAtkPct === 1 && fvcfg.healTaps === 5 && fvcfg.healPct === 2);
     check('피버: 탭 피해가 아티팩트 공격력을 따라감', (function () {
       var c2 = feverCombat(new POF.EventBus());
@@ -1971,7 +2027,14 @@
     check('피버: 스테이지 시작 시 열정 0', c.passion === 0 && !c.isFever() && !c.feverUsed);
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
-    check('피버: 참격 피해 5 -> 열정 5', c.passion === 5 && approx(c.passionRatio(), 5 / 150));
+    check('피버: 참격 피해 5 -> 열정 5', c.passion === 5 && approx(c.passionRatio(), 5 / 200));
+    check('피버: 공격력이 올라도 일반 타격 1회의 열정은 같음', (function () {
+      var c2 = new SC(POF.Balance, stages, bossesFlat, new POF.EventBus());
+      c2.setMode(POF.Balance.modes.endless);
+      c2.setEquipStats({ maxHp: 0, attack: 6, crit: 0, energyEff: 0 });
+      c2._addPassion(c2.playerAttack());
+      return c2.playerAttack() === 11 && approx(c2.passion, 5);
+    })());
     c.update(cfg.strikeSec);
     c.energy[0] = 120;
     c.useSkill(0);
@@ -1980,10 +2043,10 @@
     c.update(skcfg.missImmuneSec);
     c.hp = 500;
     c.maxHp = 500;
-    c.passion = 145;
+    c.passion = fvcfg.passionMax - 5;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
-    check('피버: 열정 150 도달 -> 대기 (타격 연출 중에는 시작 안 함)', c.passion === 150 && c.feverPending && !c.isFever() && fvEvt.start === 0);
+    check('피버: 열정 200 도달 -> 대기 (타격 연출 중에는 시작 안 함)', c.passion === 200 && c.feverPending && !c.isFever() && fvEvt.start === 0);
     c.update(cfg.strikeSec);
     c.update(0.01);
     check('피버: 타격 연출이 끝나면 자동 발동 (1부 진입 연출)', fvEvt.start === 1 && c.feverPhase === 1 && c.feverUsed && !c.feverPending);
@@ -2003,7 +2066,7 @@
     c.feverTap();
     c.feverTap();
     check('피버: 탭마다 주인공 -> 카스미 -> 비요른 번갈아 5', fvEvt.bolt.join(',') === '-1:5,0:5,1:5,-1:5' && c.hp === 475);
-    check('피버: 피버 피해는 열정·콤보·에너지에 쌓이지 않음', c.passion === 150 && c.combo === fvCombo && c.energy[0] === fvEnergy0);
+    check('피버: 피버 피해는 열정·콤보·에너지에 쌓이지 않음', c.passion === 200 && c.combo === fvCombo && c.energy[0] === fvEnergy0);
     c.playerHp = 30;
     c.feverTap();
     c.update(fvcfg.tapSec * 0.5);
@@ -2025,7 +2088,7 @@
     c.cancelHold();
     c.update(cfg.strikeSec + 1);
     check('피버: 끝난 뒤 열정을 0부터 다시 쌓음', c.passion === 5 && fvEvt.start === 1 && !c.feverPending);
-    c.passion = 145;
+    c.passion = fvcfg.passionMax - 5;
     c.judgeStroke(c.currentPattern(), c.currentPattern().length);
     c.cancelHold();
     c.update(cfg.strikeSec);
@@ -2342,21 +2405,42 @@
     var baseSword = EQF.createBase(EQ, 1, 2);
     var basePendant = EQF.createBase(EQ, 2, 3);
     var basePouch = EQF.createBase(EQ, 3, 4);
-    check('아티팩트: 기본 - 일반 등급, 왕관 HP +5 / 의장검 +0 / 펜던트 5% / 주머니 10%, 부옵션 없음',
+    check('아티팩트: 기본 - 일반 등급, 왕관 HP +5 / 의장검 +0 / 펜던트 5% / 주머니 5%, 부옵션 없음',
       baseCrown.grade === 0 && baseCrown.main === 5 && baseSword.main === 0 && basePendant.main === 0.05 &&
-      basePouch.main === 0.10 && baseCrown.subs.length === 0 && baseCrown.uid === 1);
-    check('아티팩트: 드롭 등급 가중치 70/25/5',
-      EQF.rollGrade(EQ, seqRand([0.0])) === 0 && EQF.rollGrade(EQ, seqRand([0.69])) === 0 &&
-      EQF.rollGrade(EQ, seqRand([0.70])) === 1 && EQF.rollGrade(EQ, seqRand([0.949])) === 1 &&
-      EQF.rollGrade(EQ, seqRand([0.95])) === 2 && EQF.rollGrade(EQ, seqRand([0.9999])) === 2);
-    var rare = EQF.create(EQ, 1, 2, 9, seqRand([0.99, 0.0, 0.0, 0.0, 0.99]));
-    check('아티팩트: 희귀 의장검 - 공격력 +4~6, 부옵션 2개 중복 없음',
+      basePouch.main === 0.05 && baseCrown.subs.length === 0 && baseCrown.uid === 1);
+    var savedRateSet = POF.Outgame.rateSet;
+    POF.Outgame.rateSet = 'release'; // 출시용 표 검사
+    check('아티팩트(출시용): 드롭 등급 - 1스테이지 희귀 95 / 영웅 5 / 전설 없음, 5스테이지 전설 5',
+      EQF.rollGrade(EQ, 0, seqRand([0.0])) === 1 && EQF.rollGrade(EQ, 0, seqRand([0.949])) === 1 &&
+      EQF.rollGrade(EQ, 0, seqRand([0.951])) === 2 && EQF.rollGrade(EQ, 0, seqRand([0.9999])) === 2 &&
+      EQF.rollGrade(EQ, 4, seqRand([0.949])) === 2 && EQF.rollGrade(EQ, 4, seqRand([0.951])) === 3);
+    POF.Outgame.rateSet = savedRateSet;
+    check('아티팩트: 프로토·출시용 모두 스테이지마다 확률표가 있고 합은 100, 높은 스테이지일수록 영웅·전설이 오름', ['proto', 'release'].every(function (set) {
+      var w = EQ.dropRates[set];
+      if (w.length !== stages.length) return false;
+      for (var i = 0; i < w.length; i++) {
+        if (w[i].length !== EQ.grades.length || w[i][0] !== 0 || w[i][0] + w[i][1] + w[i][2] + w[i][3] !== 100) return false;
+        if (i > 0 && !(w[i][3] > w[i - 1][3] && w[i][2] > w[i - 1][2])) return false;
+      }
+      return w[0][3] === 0 && w[w.length - 1][3] === (set === 'proto' ? 15 : 5);
+    }));
+    check('아티팩트: 획득 등급은 주옵션이 항상 바로 아래 등급의 최소보다 높고, 희귀도 일반보다 좋음', (function () {
+      for (var g = 1; g < EQ.grades.length; g++) {
+        for (var st in EQ.grades[g].main) {
+          if (!(EQ.grades[g].main[st][0] > EQ.grades[g - 1].main[st][0] && EQ.grades[g].main[st][1] > EQ.grades[g - 1].main[st][1])) return false;
+          if (EQ.grades[g].main[st][0] <= EQ.grades[0].main[st][1]) return false;
+        }
+      }
+      return true;
+    })());
+    var rare = EQF.create(EQ, 1, 3, 9, seqRand([0.99, 0.0, 0.0, 0.0, 0.99]));
+    check('아티팩트: 전설 의장검 - 공격력 +4~6, 부옵션 2개 중복 없음',
       rare.main >= 4 && rare.main <= 6 && rare.subs.length === 2 && rare.subs[0].stat !== rare.subs[1].stat &&
-      rare.subs[0].stat === 'maxHp' && rare.subs[0].value === 5);
+      rare.subs[0].stat === 'maxHp' && rare.subs[0].value === 4);
     check('아티팩트: 주옵션·부옵션 범위, 공격력·열정 효율·주옵션 중복 부옵션 없음', (function () {
       var r = Math.random;
       for (var t = 0; t < 400; t++) {
-        var gi = t % 3;
+        var gi = t % 4;
         var it = EQF.create(EQ, t % 5, gi, t, r);
         var mr = EQ.grades[gi].main[EQ.parts[it.part].main];
         if (it.main < mr[0] - 1e-9 || it.main > mr[1] + 1e-9) return false;
@@ -2365,15 +2449,14 @@
           var sb = it.subs[q];
           if (sb.stat === 'attack' || sb.stat === 'passionEff') return false;
           if (sb.stat === EQ.parts[it.part].main) return false; // 주옵션과 같은 부옵션 없음
-          if (sb.stat === 'crit' && (sb.value < 0.05 || sb.value > 0.10)) return false;
-          if (sb.stat === 'energyEff' && (sb.value < 0.10 || sb.value > 0.20)) return false;
-          if (sb.stat === 'maxHp' && sb.value !== 5) return false;
+          var sr = EQ.grades[gi].sub[sb.stat];
+          if (sb.value < sr[0] - 1e-9 || sb.value > sr[1] + 1e-9) return false;
         }
       }
       return true;
     })());
-    check('아티팩트: 공격력 최대치 1.5 (희귀 의장검만 +1.0)', (function () {
-      var best = { part: 1, grade: 2, main: EQ.grades[2].main.attack[1], subs: [] };
+    check('아티팩트: 공격력 최대치 11 (전설 의장검 +6)', (function () {
+      var best = { part: 1, grade: 3, main: EQ.grades[3].main.attack[1], subs: [] };
       var tot = EQF.sum(EQ, [best], {});
       return cfg.baseAttack + tot.attack === 11;
     })());
@@ -2426,7 +2509,7 @@
     function completeDaily(q) {
       QS.add(q, qcfg, 'clear', 3);
       QS.add(q, qcfg, 'kill', 30);
-      QS.add(q, qcfg, 'summon', 1);
+      QS.add(q, qcfg, 'item', 1);
       for (var i = 0; i < qcfg.daily.length; i++) QS.claim(q, qcfg, 'daily', qcfg.daily[i].id, false);
     }
     check('퀘스트: 초기화 시 출석 완료, 주 단위 키는 월요일', (function () {
@@ -2451,7 +2534,7 @@
       if (!QS.anyClaimable(q, qcfg)) return false;
       QS.add(q, qcfg, 'clear', 3);
       QS.add(q, qcfg, 'kill', 30);
-      QS.add(q, qcfg, 'summon', 1);
+      QS.add(q, qcfg, 'item', 1);
       q.weekly.p.daily5 = 4;
       var g = QS.claimAll(q, qcfg, false);
       return g === 350 + qcfg.dailyBonusGem + 500 && !QS.anyClaimable(q, qcfg) && QS.claimAll(q, qcfg, false) === 0;
@@ -2507,14 +2590,23 @@
       var r = SM.rollOne(st, sctx(seqRand([0.99])), false);
       return r.kind === 'partner' && r.grade === 5 && st.pity === 0;
     })());
-    check('소환: 10회 - 앞 9회에 4성 이상이 없으면 10번째 확정', (function () {
+    check('소환: 10회 - 앞 9회에 4성 이상 페어리가 없으면 10번째는 페어리 확정', (function () {
       var st = { pity: 0 };
       var rs = SM.roll(st, sctx(seqRand([0.99])), 10);
       var lowFirst = true;
-      for (var i = 0; i < 9; i++) if (rs[i].high || rs[i].kind !== 'artifact' || rs[i].grade !== 0) lowFirst = false;
-      return lowFirst && rs[9].high && rs.length === 10 && st.pity === 10;
+      for (var i = 0; i < 9; i++) if (rs[i].high || rs[i].kind !== 'artifact' || rs[i].grade !== 1) lowFirst = false;
+      return lowFirst && rs[9].kind === 'partner' && rs[9].grade >= 4 && rs.length === 10 && st.pity === 10;
     })());
-    check('소환: 1회 확률 분포 (5/20/10/30/35%) 및 50회 연속 5성 없음 불가', (function () {
+    check('소환: 10회 - 전설 아티팩트가 나와도 페어리 확정은 그대로', (function () {
+      for (var t = 0; t < 2000; t++) {
+        var rs = SM.roll({ pity: 0 }, sctx(Math.random), 10);
+        if (!rs.some(function (r) { return r.kind === 'partner' && r.grade >= 4; })) return false;
+      }
+      var legend = SM.roll({ pity: 0 }, sctx(seqRand([0.26])), 10); // 0.26: 전설 아티팩트 자리
+      return legend[0].kind === 'artifact' && legend[0].grade === 3 && legend[9].kind === 'partner';
+    })());
+    check('소환: 1회 확률 분포 이 확률표와 같고(프로토·출시용) 50회 연속 5성 없음 불가', ['proto', 'release'].every(function (set) {
+      POF.Outgame.rateSet = set;
       var st = { pity: 0 };
       var cnt = [0, 0, 0, 0, 0];
       var streak = 0;
@@ -2523,16 +2615,17 @@
       var ctx = sctx(Math.random);
       for (var i = 0; i < N; i++) {
         var r = SM.rollOne(st, ctx, false);
-        var k = r.kind === 'partner' ? (r.grade === 5 ? 0 : 1) : (4 - r.grade);
+        var k = r.kind === 'partner' ? (r.grade === 5 ? 0 : 1) : (5 - r.grade);
         cnt[k]++;
         if (k === 0) streak = 0; else streak++;
         if (streak > maxStreak) maxStreak = streak;
         if (r.kind === 'partner' && POF.Partners.catalog.filter(function (c) { return c.id === r.id; })[0].grade !== r.grade) return false;
       }
-      var exp = [5, 20, 10, 30, 35];
+      POF.Outgame.rateSet = savedRateSet;
+      var exp = set === 'proto' ? [5, 20, 3, 23, 49] : [5, 20, 3, 10, 62];
       for (var j = 0; j < 5; j++) if (Math.abs(cnt[j] / N * 100 - exp[j]) > 1.5 + (j === 0 ? 1.5 : 0)) return false;
       return maxStreak < scfgS.pity;
-    })());
+    }));
 
     // 저장 데이터: 소환 확정 저장 · 인벤토리 기본 정렬 (2026-12-13)
     var fakeStore = {};
@@ -2558,6 +2651,44 @@
       fakeStore.pof_save_v2 = JSON.stringify({ accountName: '요정 기사' });
       return !reload().data.named;
     })());
+    check('아티팩트 에너지 효율 하향: 예전 저장은 한 번만 절반, 바꾸기 전 사본 보관', (function () {
+      var sv = newSave();
+      sv.data.equipped[3] = { uid: 4, part: 3, grade: 2, main: 0.30, subs: [{ stat: 'crit', value: 0.08 }, { stat: 'maxHp', value: 5 }] };
+      sv.data.inventory = [{ uid: 9, part: 0, grade: 1, main: 5, subs: [{ stat: 'energyEff', value: 0.15 }] }];
+      delete sv.data.energyRev;
+      sv.save();
+      var raw = fakeStore.pof_save_v2;
+      delete fakeStore.pof_save_v2_before_energy;
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      function ok(s) {
+        return s.data.equipped[3].main === 0.15 && s.data.equipped[3].subs[0].value === 0.08 &&
+          s.data.inventory[0].main === 5 && s.data.inventory[0].subs[0].value === 0.08;
+      }
+      var a = reload();
+      var first = ok(a);
+      a.save();
+      return first && ok(reload()) && fakeStore.pof_save_v2_before_energy === raw;
+    })());
+    check('퀘스트: 아티팩트 획득은 클리어 보상과 소환 결과 모두 인정, 가방이 가득 차 못 받으면 제외', (function () {
+      function prog(s) { return s.data.quests.daily.p.item1 || 0; }
+      var sv = newSave();
+      sv.refreshQuests();
+      var start = prog(sv);
+      sv.addItem(EQF.createBase(EQ, 0, sv.newUid()));
+      var drop = prog(sv);
+      var full = newSave();
+      full.refreshQuests();
+      full.data.quests.daily.p = {};
+      while (full.data.inventory.length < EQ.inventoryMax) full.data.inventory.push(EQF.createBase(EQ, 0, full.newUid()));
+      var refused = full.addItem(EQF.createBase(EQ, 0, full.newUid()));
+      var su = newSave();
+      su.refreshQuests();
+      su.data.quests.daily.p = {};
+      su.data.gem = 1000;
+      var res = su.summon(10, PARTNER_CATALOG, Math.random);
+      var got = res.filter(function (r) { return r.kind === 'artifact'; }).length;
+      return start === 0 && drop === 1 && refused === false && prog(full) === 0 && prog(su) === Math.min(1, got);
+    })());
     check('효과음·배경 음악 설정: 저장·복원되고 데이터 초기화에도 남음', (function () {
       var sv = newSave();
       if (sv.data.sound.volume !== POF.Sound.volumeDefault || sv.data.sound.muted) return false;
@@ -2581,16 +2712,16 @@
       fakeStore.pof_save_v2 = JSON.stringify({ accountName: '새이름', tutorialDone: false });
       return !reload().data.lobbyGuideSeen;
     })());
-    check('시즌 보상: 20처치마다 200 Gem, 단계마다 한 번, 200처치까지 모두 2000, 달이 바뀌거나 초기화하면 처음부터', (function () {
+    check('시즌 보상: 10처치마다 200 Gem, 단계마다 한 번, 100처치까지 모두 2000, 달이 바뀌거나 초기화하면 처음부터', (function () {
       var at = new Date(2026, 11, 30).getTime();
       function make() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return at; }); }
       fakeStore = {};
       var sv = make();
       var g0 = sv.data.gem;
       if (sv.hasSeasonReward()) return false;
-      sv.addSeasonKills(19);
+      sv.addSeasonKills(9);
       if (sv.hasSeasonReward() || sv.claimSeason(1) !== 0) return false;
-      sv.addSeasonKills(45);
+      sv.addSeasonKills(25);
       sv.addSeasonKills(10); // 낮은 기록은 최고 기록을 내리지 않는다
       if (sv.data.gem !== g0 || !sv.hasSeasonReward()) return false; // 누르기 전에는 받지 않는다
       if (sv.claimSeason(2) !== 200 || sv.claimSeason(2) !== 0 || sv.claimSeason(3) !== 0 || !sv.canClaimSeason(1)) return false;
@@ -2601,7 +2732,7 @@
       if (sv.data.gem !== g0 + 2000 || sv.hasSeasonReward()) return false;
       at = new Date(2027, 0, 1).getTime();
       if (sv.hasSeasonReward()) return false;
-      sv.addSeasonKills(20);
+      sv.addSeasonKills(10);
       if (sv.claimSeason(1) !== 200) return false;
       at = new Date(2026, 11, 30).getTime();
       if (sv.claimSeason(1) !== 0) return false; // 날짜를 되돌려도 다시 받지 못한다
@@ -2724,6 +2855,27 @@
       }
       return true;
     })());
+    check('저장: 등급 개편 전 장비 - 보라는 전설로, 파랑은 희귀로, 한 번만 (능력치 유지, 모자라면 최소값까지)', (function () {
+      function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
+      var sv = newSave();
+      sv.data.inventory = [{ uid: 20, part: 0, grade: 1, main: 5, subs: [{ stat: 'crit', value: 0.09 }] }, { uid: 21, part: 1, grade: 2, main: 5, subs: [] },
+        { uid: 22, part: 1, grade: 1, main: 3, subs: [] }];
+      delete sv.data.gradeRev;
+      sv.save();
+      var raw = fakeStore.pof_save_v2;
+      delete fakeStore.pof_save_v2_before_grades;
+      function ok(s) {
+        var v = s.data.inventory;
+        return v[0].uid === 20 && v[0].grade === 1 && v[0].main === 6 && v[0].subs[0].value === 0.09 &&
+          v[1].uid === 21 && v[1].grade === 3 && v[1].main === 5 && v[2].uid === 22 && v[2].grade === 1 && v[2].main === 3 && s.data.equipped[1].grade === 0;
+      }
+      var first = reload();
+      var good = ok(first);
+      first.data.inventory.push({ uid: 30, part: 4, grade: 2, main: 8, subs: [] }); // 개편 뒤 얻은 영웅은 그대로
+      first.save();
+      var again = reload();
+      return good && ok(again) && again.data.inventory[3].grade === 2 && fakeStore.pof_save_v2_before_grades === raw;
+    })());
     // 하트 0.5 단위 저장의 아티팩트는 한 번만 새 단위로 바꾼다
     check('단위: 예전 저장의 아티팩트를 정수 단위로 한 번만 변환', (function () {
       function reload() { return new POF.SaveData(3, POF.Partners.party, POF.Partners.ownedDefault, EQ, POF.Outgame, function () { return 1000000; }); }
@@ -2734,8 +2886,8 @@
         inventory: [{ uid: 6, part: 1, grade: 2, main: 1, subs: [] }, { uid: 7, part: 1, grade: 0, main: 0, subs: [] }] });
       function same(sv) {
         var q = sv.data.equipped;
-        return q[0].main === 10 && q[0].subs[0].value === 0.08 && q[1].main === 3 && q[1].subs[0].value === 5 && q[2].main === 0.05 &&
-          q[3].main === 0.1 && q[4].main === 5 && sv.data.inventory[0].main === 6 && sv.data.inventory[1].main === 0;
+        return q[0].main === 10 && q[0].subs[0].value === 0.08 && q[0].grade === 3 && q[1].main === 2 && q[1].subs[0].value === 5 && q[2].main === 0.05 &&
+          q[3].main === 0.05 && q[4].main === 5 && sv.data.inventory[0].main === 6 && sv.data.inventory[1].main === 0;
       }
       var sv = reload();
       if (!same(sv)) return false;
@@ -2775,6 +2927,20 @@
       var arts = r.filter(function (x) { return x.kind === 'artifact'; }).length;
       return stored.gem === gem0 - POF.Outgame.summon.cost10 && stored.pity === sv.data.pity &&
         stored.inventory.length === arts && stored.nextUid === sv.data.nextUid;
+    })());
+    check('소환 기록: 최신 순으로 유형·이름·시간을 저장하고 최대 개수를 넘으면 오래된 것부터 지움', (function () {
+      var sv = newSave();
+      sv.data.gem = 100000;
+      var r = sv.summon(10, PARTNER_CATALOG, Math.random);
+      var log = sv.data.summonLog;
+      var same = log.length === 10 && log.every(function (e, i) {
+        var x = r[9 - i];
+        return e.k === x.kind && e.g === x.grade && e.id === (x.kind === 'artifact' ? x.item.part : x.id) && e.t === sv.now();
+      });
+      var stored = JSON.parse(fakeStore.pof_save_v2).summonLog.length === 10;
+      while (log.length < POF.Outgame.summon.logMax) log.push({ t: 1, k: 'partner', id: 'ada', g: 4 });
+      var last = sv.summon(1, PARTNER_CATALOG, Math.random)[0];
+      return same && stored && log.length === POF.Outgame.summon.logMax && log[0].k === last.kind && log[0].g === last.grade;
     })());
     check('인벤토리: 기본 정렬 - 종류(부위 순) → 등급 높은 순 → 획득 순 (획득·장착 교체 후 유지)', (function () {
       var sv = newSave();
@@ -3235,7 +3401,7 @@
         wSum += wave[wi] * wave[wi];
       }
       // 소리 있음, 계산 오류 없음, 정한 크기를 넘지 않음, 끝이 끊기지 않음, 3초 이내
-      if (!(wSum > 0) || Math.abs(wPeak - sdc.sounds[sid].vol) > 0.01 || Math.abs(wave[wave.length - 1]) > 0.001 || wave.length > 32000 * 3) badWave.push(sid);
+      if (!(wSum > 0) || wPeak > sdc.sounds[sid].vol + 0.01 || wPeak < sdc.sounds[sid].vol * 0.6 || Math.abs(wave[wave.length - 1]) > 0.001 || wave.length > 32000 * 3) badWave.push(sid);
     }
     check('효과음: 모든 소리가 정상적으로 준비됨 ' + badWave.join(','), badWave.length === 0);
     var sNow = 0, sLog = [];
@@ -3247,7 +3413,7 @@
       createDynamicsCompressor: function () { return { connect: function () {} }; },
       createBuffer: function (c, n) { var d = new Float32Array(n); return { getChannelData: function () { return d; } }; },
       createBufferSource: function () {
-        var s = { playbackRate: { value: 1 }, connect: function () {}, disconnect: function () {}, start: function () { sLog.push(s); }, stop: function () { s.stopped = true; } };
+        var s = { playbackRate: { value: 1 }, connect: function () {}, disconnect: function () {}, start: function (at) { s.at = at; sLog.push(s); }, stop: function () { s.stopped = true; } };
         return s;
       }
     };
@@ -3258,6 +3424,7 @@
     check('효과음: 같은 소리는 최소 간격 안에 겹치지 않음', sfx.play('hit') === false);
     sNow += sdc.sounds.hit.gapMs;
     check('효과음: 간격이 지나면 다시 재생', sfx.play('hit') === true);
+    check('효과음: 전체 크기 배율이 음량에 곱해짐', Math.abs(sfx.master.gain.value - sdc.volumeDefault * sdc.volumeDefault * sdc.mixGain) < 1e-9);
     sfx.setVolume(0.5, true);
     sNow += 1000;
     check('효과음: 음소거', sfx.play('hit') === false && sfx.master.gain.value === 0);
@@ -3276,6 +3443,10 @@
     sfx._voices.length = 0;
     sfx.node(1); sfx.node(2); sfx.node(99);
     check('효과음: 노드 소리를 번갈아 내고 음은 올리지 않음', sLog[0].buffer !== sLog[1].buffer && sLog[1].buffer !== sLog[2].buffer && sLog[2].playbackRate.value === 1);
+    sLog = [];
+    sfx.play('bossKill');
+    sfx.play('clear');
+    check('효과음: 클리어 음악은 보스 처치 소리 뒤에 시작', sLog[0].at === 0 && sLog[1].at === sdc.sounds.clear.delaySec && sLog[1].at > 0);
     // 밧줄 타는 소리: 밧줄이 줄어드는 동안만 이어진다
     var rope = { ringTimer: 3, groggy: false, isGroggy: function () { return rope.groggy; } };
     function burn(to) {
@@ -3301,10 +3472,14 @@
     sfx2.bindCombat(sBus, { isBoss: function () { return true; }, feverTaps: 1 });
     sBus.emit(POF.Events.SKILL_HIT, 0, 10);
     sBus.emit(POF.Events.SKILL_APPLIED, 0);
-    sBus.emit(POF.Events.SKILL_APPLIED, 0);
+    sBus.emit(POF.Events.PATTERN_HIT, 1, 7);
+    sBus.emit(POF.Events.FEVER_START);
+    sBus.emit(POF.Events.FEVER_END);
+    sBus.emit(POF.Events.SIDE_ASSAULT, 1);
+    sBus.emit(POF.Events.GROGGY_START);
     sBus.emit(POF.Events.MONSTER_SPAWNED, 9);
     sBus.emit(POF.Events.MONSTER_KILLED, 9);
-    check('효과음: 전투 이벤트 연결 (' + sPlayed.join(',') + ')', sPlayed.join(',') === 'skillHit,buff,bossSiren,bossKill');
+    check('효과음: 전투 이벤트 연결 (' + sPlayed.join(',') + ')', sPlayed.join(',') === 'hit,gimmickWarn,bossKill,bossKill');
     // 게이지 완충 소리: 막 찼을 때 한 번만, 빈 슬롯은 내지 않는다
     var rBus = new POF.EventBus();
     var rFx = new POF.SoundFx(sdc, { AudioContext: null, now: function () { return 0; } });

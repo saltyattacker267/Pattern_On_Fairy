@@ -78,7 +78,6 @@
     function stroke(at, nodes, crit) {
       for (var i = 1; i <= nodes; i++) (function (n) { later(at + n * 0.09, function () { fx.node(); }); })(i);
       var hit = at + nodes * 0.09;
-      later(hit, function () { fx.play('dash'); });
       later(hit + C.strikeSec * C.strikeDashRatio, function () { fx.impact(crit); });
       return hit + C.strikeSec;
     }
@@ -94,19 +93,17 @@
     add('seq', '동료 스킬', '공격 → 컷인 → 적중', function () {
       var t = stroke(0, 3, false);
       later(t, function () { fx.play('cutin'); });
-      later(t + 0.6, function () { fx.play('skillHit'); });
+      later(t + 0.6, function () { fx.play('hit'); });
     });
-    add('seq', '보스전 흐름', '등장 → 기믹 예고 → 강습 → 방어 → 그로기 → 처치', function () {
-      ['bossSiren', 2.4, 'gimmickWarn', 1.2, 'assault', 0.8, 'block', 0.8, 'crit', 0.25, 'groggy', 1.2, 'crit', 0.25, 'bossKill', 0].reduce(function (t, v) {
+    add('seq', '보스전 흐름', '기믹 예고 → 강습 → 방어 → 그로기 → 처치', function () {
+      ['gimmickWarn', 1.6, 'gimmickWarn', 0.8, 'block', 0.8, 'crit', 0.25, 'bossKill', 1.6, 'crit', 0.25, 'bossKill', 0].reduce(function (t, v) {
         if (typeof v === 'number') return t + v;
         later(t, function () { fx.play(v); });
         return t;
       }, 0);
     });
-    add('seq', '피버', '시작 → 난타 20번 → 종료', function () {
-      fx.play('feverStart');
+    add('seq', '피버', '난타 20번', function () {
       for (var i = 1; i <= 20; i++) later(0.8 + i * 0.12, function () { fx.play('hit'); });
-      later(3.6, function () { fx.play('feverEnd'); });
     });
     add('seq', '보스 처치와 클리어', '치명타 → 처치 → 클리어', function () {
       fx.impact(true);

@@ -23,3 +23,6 @@ CLAUDE.local.md
 # Python 캐시, API 생성 원본 이미지 (로그만 커밋)
 __pycache__/
 assets/_raw/*.png
+
+# 앱 만들기 도구 (npm install로 다시 받는다)
+node_modules/

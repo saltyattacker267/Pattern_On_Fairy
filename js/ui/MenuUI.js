@@ -459,6 +459,7 @@
     var invHead = el('div', 'ui-inv-head');
     invHead.appendChild(el('div', 'ui-set-title', '인벤토리  ' + d.inventory.length + ' / ' + eq.inventoryMax));
     if (!this._sellMode) {
+      invHead.appendChild(button('ui-small', '확률', function () { self._openDropRates(); }));
       invHead.appendChild(button('ui-small', '일괄 판매', function () { self._openBulkSell(); }));
       invHead.appendChild(button('ui-small', '선택 판매', function () {
         self._sellMode = true;
@@ -530,7 +531,7 @@
     return out;
   };
 
-  // 판매 확인 창 (희귀가 섞여 있으면 문구로 알린다)
+  // 판매 확인 창 (영웅 이상이 섞여 있으면 문구로 알린다)
   MenuUI.prototype._confirmSell = function (indices) {
     var self = this;
     var save = this.o.save;
@@ -538,7 +539,7 @@
     for (var i = 0; i < indices.length; i++) {
       if (save.data.inventory[indices[i]].grade >= 2) rare++;
     }
-    var msg = indices.length + '개를 판매하고 ' + save.sellValue(indices) + ' Gem을 받습니다.' + (rare > 0 ? ' (희귀 ' + rare + '개 포함)' : '');
+    var msg = indices.length + '개를 판매하고 ' + save.sellValue(indices) + ' Gem을 받습니다.' + (rare > 0 ? ' (영웅 이상 ' + rare + '개 포함)' : '');
     this._openModal('판매', msg, [
       { text: '취소', cls: '', onClick: function () {} },
       { text: '판매', cls: 'ui-danger', onClick: function () {
@@ -551,13 +552,13 @@
     ]);
   };
 
-  // 등급 이하 일괄 판매 (일반 이하 / 고급 이하)
+  // 등급 이하 일괄 판매 (희귀 이하 / 영웅 이하)
   MenuUI.prototype._openBulkSell = function () {
     var self = this;
     var save = this.o.save;
     var eq = this.o.equip;
     var btns = [];
-    for (var g = 0; g < 2; g++) {
+    for (var g = 1; g <= 2; g++) {
       (function (grade) {
         var idx = save.indicesAtOrBelow(grade);
         btns.push({ text: eq.grades[grade].name + ' 이하 ' + idx.length + '개', cls: 'ui-danger', onClick: function () {
@@ -573,12 +574,144 @@
     this._openModal('일괄 판매', '선택한 등급 이하의 인벤토리 아티팩트를 모두 판매합니다. (장착 중인 아티팩트 제외)', btns);
   };
 
+  // 표 만들기. head: 머리글 목록, rows: 줄마다 칸 목록 (글자 또는 { text, color })
+  function tableOf(cls, head, rows) {
+    function line(tag, cells) {
+      var tr = el('tr', '');
+      for (var c = 0; c < cells.length; c++) {
+        var isObj = typeof cells[c] === 'object';
+        var td = el(tag, '', isObj ? cells[c].text : cells[c]);
+        if (isObj && cells[c].color) td.style.color = cells[c].color;
+        tr.appendChild(td);
+      }
+      return tr;
+    }
+    var t = el('table', 'ui-table ' + cls);
+    var th = el('thead', '');
+    th.appendChild(line('th', head));
+    t.appendChild(th);
+    var tb = el('tbody', '');
+    for (var r = 0; r < rows.length; r++) tb.appendChild(line('td', rows[r]));
+    t.appendChild(tb);
+    return t;
+  }
+
+  // 표를 담은 창 (제목, 안내 문구, 표, 아래 버튼 줄). foot이 없으면 닫기만 둔다
+  MenuUI.prototype._openTableModal = function (title, notes, table, foot) {
+    var self = this;
+    var m = this.modal;
+    m.textContent = '';
+    var box = el('div', 'ui-modal-box ui-table-box');
+    box.appendChild(el('div', 'ui-modal-title', title));
+    for (var i = 0; i < notes.length; i++) box.appendChild(el('div', 'ui-hint', notes[i]));
+    var body = el('div', 'ui-scroll');
+    body.appendChild(table);
+    box.appendChild(body);
+    if (foot) box.appendChild(foot);
+    var row = el('div', 'ui-row');
+    row.appendChild(button('ui-primary', '닫기', function () { self._closeModal(); }));
+    box.appendChild(row);
+    m.appendChild(box);
+    m.classList.remove('hidden');
+  };
+
+  // 확률 표시 (소수점 둘째 자리까지, 0은 '없음')
+  function rateText(v) {
+    return v > 0 ? Math.round(v * 100) / 100 + '%' : '없음';
+  }
+
+  // 아티팩트 확률 창: 스테이지별 등급 확률 + 소환 1회 확률
+  MenuUI.prototype._openDropRates = function () {
+    var eq = this.o.equip;
+    var table = POF.Equipment.dropTable(eq);
+    var head = ['획득처'];
+    var rows = [];
+    var g;
+    for (g = 1; g < eq.grades.length; g++) head.push({ text: eq.grades[g].name, color: eq.grades[g].color });
+    for (var s = 0; s < table.length; s++) {
+      var row = [(s + 1) + '스테이지'];
+      for (g = 1; g < eq.grades.length; g++) row.push(rateText(table[s][g]));
+      rows.push(row);
+    }
+    var sum = ['소환 1회'];
+    var st = POF.Summon.table(this.o.outgame.summon);
+    for (g = 1; g < eq.grades.length; g++) {
+      var w = 0;
+      for (var i = 0; i < st.length; i++) if (st[i].kind === 'artifact' && st[i].grade === g) w += st[i].weight;
+      sum.push(rateText(w));
+    }
+    rows.push(sum);
+    this._openTableModal('아티팩트 획득 확률', ['스테이지를 클리어할 때마다 아티팩트 1개를 얻습니다.', '부위는 모두 같은 확률이며, 소환의 나머지는 페어리입니다.'],
+      tableOf('ui-table-rates', head, rows));
+  };
+
+  // 소환 확률 창: 등급별 합계와 하나하나의 확률
+  MenuUI.prototype._openSummonRates = function () {
+    var o = this.o;
+    var sc = o.outgame.summon;
+    var st = POF.Summon.table(sc);
+    var rows = [];
+    for (var i = 0; i < st.length; i++) {
+      var t = st[i];
+      var names = [];
+      var k;
+      var color = '';
+      if (t.kind === 'partner') {
+        for (k = 0; k < o.catalog.length; k++) if (o.catalog[k].grade === t.grade) names.push(o.catalog[k].name);
+        color = t.grade === 5 ? '#FFD86B' : '#D9B8FF';
+      } else {
+        for (k = 0; k < o.equip.parts.length; k++) names.push(o.equip.parts[k].name);
+        color = o.equip.grades[t.grade].color;
+      }
+      rows.push([{ text: t.kind === 'partner' ? t.grade + '성 페어리' : o.equip.grades[t.grade].name + ' 아티팩트', color: color },
+        names.join(', '), rateText(t.weight), rateText(t.weight / names.length)]);
+    }
+    this._openTableModal('소환 확률', ['10회 소환 시 4성 이상 페어리 1명 확정', sc.pity + '회 안에 5성 페어리 1명 확정'],
+      tableOf('ui-table-summon', ['등급', '나오는 것', '확률', '하나당'], rows));
+  };
+
+  // 소환 기록 창 (최신 순, 한 쪽에 logPerPage개). 좌우 화살표로 넘긴다
+  MenuUI.prototype._openSummonLog = function (page) {
+    var self = this;
+    var o = this.o;
+    var log = o.save.data.summonLog;
+    var per = o.outgame.summon.logPerPage;
+    var pages = Math.max(1, Math.ceil(log.length / per));
+    var rows = [];
+    for (var i = page * per; i < log.length && i < (page + 1) * per; i++) {
+      var r = log[i];
+      var c = r.k === 'partner' ? this._catalogById[r.id] : null;
+      var name = r.k === 'partner' ? { text: r.g + '성 ' + (c ? c.name : r.id), color: r.g === 5 ? '#FFD86B' : '#D9B8FF' } :
+        { text: o.equip.grades[r.g].name + ' ' + o.equip.parts[r.id].name, color: o.equip.grades[r.g].color };
+      rows.push([r.k === 'partner' ? '페어리' : '아티팩트', name, formatDate(r.t)]);
+    }
+    // 마지막 쪽도 같은 크기로 두어 화살표 자리가 움직이지 않게 한다
+    while (pages > 1 && rows.length < per) rows.push(['', '', '']);
+    var foot = el('div', 'ui-pager');
+    var prev = button('ui-small ui-page-btn ui-page-prev', '‹', function () { self._openSummonLog(page - 1); });
+    var next = button('ui-small ui-page-btn', '›', function () { self._openSummonLog(page + 1); });
+    prev.disabled = page <= 0;
+    next.disabled = page >= pages - 1;
+    prev.setAttribute('aria-label', '이전 쪽');
+    next.setAttribute('aria-label', '다음 쪽');
+    foot.appendChild(prev);
+    foot.appendChild(el('span', 'ui-page-num', (page + 1) + ' / ' + pages));
+    foot.appendChild(next);
+    this._openTableModal('소환 기록', [rows.length ? '최근 ' + o.outgame.summon.logMax + '개까지 보관합니다.' : '아직 소환 기록이 없습니다.'],
+      tableOf('ui-table-log', ['유형', '이름', '시간'], rows), foot);
+  };
+
   // ----- 소환 (페어리 + 아티팩트 통합, 기획서 2.2) -----
   MenuUI.prototype._buildSummon = function (L) {
     var self = this;
     var o = this.o;
     var sc = o.outgame.summon;
     L.appendChild(this._header('소환'));
+
+    var tools = el('div', 'ui-summon-tools');
+    tools.appendChild(button('ui-small', '확률', function () { self._openSummonRates(); }));
+    tools.appendChild(button('ui-small', '소환 기록', function () { self._openSummonLog(0); }));
+    L.appendChild(tools);
 
     // 소환 배너: 동료 컷인을 나란히 세운다 (틀 이미지가 있을 때만 보인다)
     var banner = el('div', 'ui-summon-banner');
@@ -591,14 +724,7 @@
 
     var info = el('div', 'ui-summon-info');
     info.appendChild(el('div', 'ui-summon-pity', '5성 페어리 확정까지 ' + (sc.pity - o.save.data.pity) + '회'));
-    var rates = [];
-    for (var i = 0; i < sc.table.length; i++) {
-      var t = sc.table[i];
-      var label = t.kind === 'partner' ? t.grade + '성 페어리' : o.equip.grades[t.grade].name + ' 아티팩트';
-      rates.push(label + ' ' + t.weight + '%');
-    }
-    info.appendChild(el('div', 'ui-summon-rates', rates.join(' · ')));
-    info.appendChild(el('div', 'ui-hint', '10회 소환 시 4성 페어리 또는 희귀 아티팩트 이상 1개 확정'));
+    info.appendChild(el('div', 'ui-hint', '10회 소환 시 4성 이상 페어리 1명 확정'));
     L.appendChild(info);
 
     var res = el('div', 'ui-scroll ui-summon-results');

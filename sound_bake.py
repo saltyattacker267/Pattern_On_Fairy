@@ -164,11 +164,13 @@ def build():
     s['buff'] = mix([(0, 0.9, short(w('fire_3'), 0.35, 0.7)), (0, 0.6, pitch(w('spell'), 0.85)), (0, 0.35, damp(w('bong'), 0.2))], 1.6, 0.7)
     # 완충: 처마 끝 풍경이 바람에 흔들려 두세 번 부딪힌다
     s['ready'] = mix([(0, 1, bell(1760, 0.55)), (0.13, 0.5, bell(1760, 0.5)), (0.36, 0.28, bell(1760, 0.5))], 0.5, 1.5)
-    s['bossKill'] = mix([(0, 1, bright(w('explosion'))), (0, 0.8, short(c[3], 0.12, 0.4)), (0, 0.2, thump(160, 50, 0.12)),
-                         (0.08, 0.9, bright(pitch(w('roar_2'), 0.9))), (0.12, 0.9, w('rock')), (0.45, 0.5, bright(w('slam')))], 2.4, 1.5)
+    # 보스 처치 (그로기도 함께 쓴다): "쿵"(slam) 층을 뺐다. 다른 충격과 이어져 "쿵쿵"으로 들려 거슬렸다 (2026-12-31 사용자 결정: 쿵 소리는 한 번만)
+    # 뺀 것 - 보스 처치: (0.45, 0.5, bright(w('slam')))
+    # 칼날도 뺐고, 자갈처럼 들리던 돌 부서짐(rock)은 큰 바위(boulder)로 바꿨다 (2026-12-31 사용자 결정)
+    s['bossKill'] = mix([(0, 1, bright(w('explosion'))), (0, 0.2, thump(160, 50, 0.12)), (0.08, 0.9, bright(pitch(w('roar_2'), 0.9))),
+                         (0, 0.8, band(w('boulder'), 120, 20000))], 2.4, 1.5)
     s['gimmickWarn'] = mix([(0, 1, warm(pitch(w('gong'), 0.75))), (0, 0.9, big), (0.22, 0.9, big)], 1.4, 1.0)
     s['assault'] = mix([(0, 1, bright(w('roar_1'))), (0, 0.8, swing(0.34, 400, 4500))], 2.0, 0.5)
-    s['groggy'] = mix([(0, 0.9, bright(w('slam'))), (0, 0.6, short(c[2], 0.06, 0.3)), (0.05, 0.6, w('metal_fall')), (0.1, 0.8, bright(w('groan')))], 1.8, 0.95)
     s['bossSiren'] = mix([(0, 1, warm(w('boss_music'), 3200)), (0, 0.8, big)], 1.15, 2.6)
     s['clear'] = mix([(0, 1, warm(w('war'), 3500)), (0, 0.8, big)], 1.15, 2.6)
     s['defeat'] = mix([(0, 1, warm(w('defeat_music'), 2600)), (0, 0.5, big)], 1.15, 2.6)
@@ -198,9 +200,33 @@ def pack(x):
     return base64.b64encode(np.round(x / abs(x).max() * 32767).astype('<i2').tobytes()).decode()
 
 
+# 게임에 넣는 소리 (2026-12-31 사용자 선택). 보스 처치만 위 녹음을 쓰고, 나머지는 sound_inst_bake.py의 악기 소리를 쓴다
+KEEP = ('bossKill',)  # 그로기도 이 소리를 함께 쓴다
+PICKS = {  # 게임 이름: (묶음, 그 안의 이름). 묶음 - 가: 하프와 류트, 나: 손북과 마림바, 다: 피리와 종, 완충: sound_inst_bake.py의 ready
+    'node1': ('가', 'node1'), 'node2': ('가', 'node2'), 'node3': ('가', 'node3'),
+    'hit1': ('가', 'hit1'), 'hit2': ('가', 'hit2'), 'hit3': ('가', 'hit3'),
+    'crit': ('가', 'crit'), 'kill': ('가', 'kill'), 'cutin': ('가', 'skillHit'), 'ready': ('완충', 'ready4'),
+    'clear': ('가', 'clear'), 'summonGather': ('가', 'summonGather'), 'summonReveal1': ('가', 'summonReveal1'),
+    'hurt': ('나', 'hurt'), 'rope': ('나', 'rope'), 'gimmickWarn': ('나', 'gimmickWarn'), 'click': ('나', 'click'),
+    'block': ('다', 'block'), 'defeat': ('다', 'defeat')
+}
+
+
 if __name__ == '__main__':
-    baked = build()
-    lines = ["    %s: '%s'" % (k, pack(x)) for k, x in baked.items()]
+    import sound_inst_bake as inst
+    made = build()
+    baked = {k: pack(made[k]) for k in KEEP}
+    sets = {'가': inst.strings(), '나': inst.drums(), '다': inst.winds(), '완충': inst.ready()}
+    done = {k: inst.finish(name, sets[group][name]) for k, (group, name) in PICKS.items()}
+    top = {}  # 번갈아 내는 소리(node1~3, hit1~3)는 vol 하나를 함께 쓰므로 가장 큰 것에 맞춘다
+    for k, (peak, wave16) in done.items():
+        top[k.rstrip('123')] = max(peak, top.get(k.rstrip('123'), 0))
+    for k, (peak, wave16) in done.items():
+        x = np.frombuffer(base64.b64decode(wave16), '<i2') * (peak / top[k.rstrip('123')])
+        baked[k] = base64.b64encode(np.round(x).astype('<i2').tobytes()).decode()
+    for k, peak in top.items():
+        print('%s vol %.2f' % (k, peak))  # sound.js의 vol에 적으면 비교 페이지에서 들은 크기와 같다
+    lines = ["    %s: '%s'" % (k, text) for k, text in baked.items()]
     with open(OUT, 'w', encoding='utf-8', newline='\n') as f:
         f.write('// sound_bake.py가 만든 파일이다. 직접 고치지 않는다. 출처: assets/sounds/CREDITS.md\n'
                 '// index.html을 파일로 열어도 소리가 나도록 녹음을 글자로 바꿔 담았다 (16비트 모노, 초당 %d).\n' % OUT_RATE +

@@ -186,7 +186,16 @@
   // - 터치 드로잉 중: 궤적을 비우고 손을 뗄 때까지 이번 획을 무효 처리 (릴리즈 Miss 없음)
   var lastPattern = null;
 
+  // 판정 기준 궤적이 바뀌었으면 입력 중이던 궤적을 비운다 (참조 비교, 할당 없음)
+  function watchPattern() {
+    var cur = combat.strokePattern();
+    if (cur === lastPattern) return;
+    lastPattern = cur;
+    onPatternChanged();
+  }
+
   function onPatternChanged() {
+    keyStrokes.patternChanged();
     if (path.length === 0 || combat.isHolding()) return;
     if (drag.active) {
       path.reset();
@@ -240,12 +249,7 @@
       }
       combat.update(scaledDt);
       sound.watchRope(combat, B.combat.ropeWarnSec);
-      // 판정 기준 궤적이 바뀌었으면 입력 중이던 궤적을 비운다 (참조 비교, 할당 없음)
-      var cur = combat.strokePattern();
-      if (cur !== lastPattern) {
-        lastPattern = cur;
-        onPatternChanged();
-      }
+      watchPattern();
     },
     function render(realDt) {
       if (!battleRunning()) sound.stopRope(); // 일시정지, 카운트다운, 안내, 결과 화면
@@ -384,8 +388,11 @@
   var keyStroke = {
     length: function () { return path.length; },
     feed: feedNode,
-    clear: endDrag
+    clear: endDrag,
+    has: function (node) { return path.isVisited(node); },
+    last: function () { return path.lastNode(); }
   };
+  var keyStrokes = new POF.KeyboardInput.StrokeKeys(keyStroke, B.input.keyChange);
 
   keyboard = new POF.KeyboardInput(window, {
     onNodeDown: function (node, timeStamp, code) {
@@ -397,8 +404,9 @@
         return;
       }
       if (drag.active) return; // 터치/마우스 드로잉 중에는 무시
+      watchPattern(); // 직전 입력으로 궤적이 바뀌었으면 다음 프레임을 기다리지 않고 반영한다
       if (strokeLocked) endDrag(); // 직전 판정이 끝난 상태면 홀딩을 취소하고 새 궤적 시작
-      if (POF.KeyboardInput.feedStroke(keyStroke, node, timeStamp < keyGraceUntil) === POF.StageCombat.STROKE_MISS) {
+      if (keyStrokes.press(node, timeStamp, timeStamp < keyGraceUntil) === POF.StageCombat.STROKE_MISS) {
         keyGraceUntil = timeStamp + B.input.keyMissGraceMs;
       }
     },
@@ -424,6 +432,7 @@
 
   // 새 몬스터 등장 시 키보드로 입력하다 만 궤적을 비운다 (사망 후 재시작 등)
   bus.on(POF.Events.MONSTER_SPAWNED, function () {
+    keyStrokes.patternChanged(); // 이전 몬스터에게 치던 남은 키를 새 몬스터의 입력으로 받지 않는다
     if (!drag.active) endDrag();
   });
 
@@ -776,7 +785,7 @@
       if (save.inventoryFull()) {
         lootFull = true;
       } else {
-        loot = POF.Equipment.rollDrop(EQ, save.newUid(), Math.random);
+        loot = POF.Equipment.rollDrop(EQ, stageIndex, save.newUid(), Math.random);
         save.addItem(loot);
       }
     }

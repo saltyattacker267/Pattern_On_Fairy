@@ -1,0 +1,7 @@
+{
+  "appId": "com.patternonfairy.prototype",
+  "appName": "Pattern on Fairy",
+  "webDir": "../../dist/www",
+  "backgroundColor": "#000000",
+  "zoomEnabled": false
+}
