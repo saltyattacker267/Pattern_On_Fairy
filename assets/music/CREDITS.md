@@ -8,5 +8,5 @@
 | `battle.ogg` | 일반 전투 | The_Bards_Tale.mp3 | RandomMind | medieval-the-bards-tale |
 | `boss.ogg` | 보스 | battle_8.mp3 | RandomMind | medieval-battle |
 
-- 로비 곡은 작곡가가 "The Cynic Project / cynicmusic.com / pixelsphere.org" 표기를 부탁했다. 게임 설정 화면에 적었다 (`js/config/sound.js`의 `music.credits`).
+- 로비 곡은 작곡가가 "The Cynic Project / cynicmusic.com / pixelsphere.org" 표기를 부탁했다. CC0라 의무는 아니며, 게임 설정 화면의 표기는 2027-01-01 사용자 요청으로 지웠다.
 - 다듬은 방법: 앞뒤의 무음을 자르고(전투 곡은 앞 2.19초부터 151.9초까지, 보스 곡은 70.6초까지, 로비 곡은 61.9초까지), 평균 음량을 세 곡 모두 -21dB(RMS)로 맞추고, 끝 1.2초를 부드럽게 줄였다.

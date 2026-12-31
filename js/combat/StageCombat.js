@@ -364,6 +364,9 @@
     this.freezeSlot = -1;
     this.stunTimer = 0;       // > 0: 적 기절 남은 시간, 공격 타이머 정지 (아이아스 액티브)
     this.stunSlot = -1;
+    this.vulnTimer = 0;       // > 0: 적이 받는 피해 증가 디버프 남은 시간 (록사나 액티브)
+    this.vulnPct = 0;
+    this.vulnCarry = 0;       // 정수로 떨어지지 않은 추가 피해. 모아 두었다가 1이 되면 더한다
     this.ropeMult = 1;        // 밧줄 시간 배수: 다음 타격까지 1/배수 속도로 탄다 (카탈리나 액티브)
     this.ropeSlot = -1;
     this.timeSlowTimer = 0;   // > 0: 시간 되감기 지속 중, 밧줄이 느리고 콤보가 끊기지 않음 (에이다 액티브)
@@ -474,11 +477,16 @@
 
   // 무한 전투 시작 (기획서 6.6). 첫 지역부터 무작위이고 쓰러질 때까지 이어진다.
   // 강함은 지역이 아니라 몇 번째로 나왔는지(단계)만 따른다 (2026-12-27 사용자 결정)
-  StageCombat.prototype.startEndless = function () {
+  // first: 첫 지역을 미리 정해 두었으면 그 번호 (없으면 무작위)
+  StageCombat.prototype.startEndless = function (first) {
     this.endless = true;
     this._setTutorial(null);
     this.tier = 0;
     this._shuffleRegions(-1);
+    if (first >= 0) {
+      this._regionOrder[this._regionOrder.indexOf(first)] = this._regionOrder[0];
+      this._regionOrder[0] = first;
+    }
     this._setRegion(this._regionOrder[0]);
     this._begin();
   };
@@ -609,8 +617,9 @@
     this.kind = this.waveKinds[waveIndex];
     this.cancelHold();
     this.strikeTimer = 0;
-    this.freezeTimer = 0; // 결빙·기절은 걸린 적에게만 남는다
+    this.freezeTimer = 0; // 결빙·기절·받는 피해 증가는 걸린 적에게만 남는다
     this.stunTimer = 0;
+    this.vulnTimer = 0;
     // 무한 전투는 모든 스테이지의 몬스터가 섞여 나온다
     var src = this.endless && this.kind !== KIND_BOSS ? this.stages[(this.random() * this.stages.length) | 0] : this.stage;
 
@@ -773,6 +782,15 @@
       if (phases[i].hpAbove < this.hp) return phases[i].hpAbove;
     }
     return 0;
+  };
+
+  // 적이 받는 피해 증가 디버프(록사나)를 더한 피해. 피해는 정수라서 남는 소수는 모아 두었다가 더한다
+  StageCombat.prototype._amplify = function (dmg) {
+    if (this.vulnTimer <= 0) return dmg;
+    this.vulnCarry = round2(this.vulnCarry + dmg * this.vulnPct);
+    var add = Math.floor(this.vulnCarry);
+    this.vulnCarry = round2(this.vulnCarry - add);
+    return dmg + add;
   };
 
   // 피해 적용. 보스는 기준선 아래로 내려가지 않는다 (그로기가 꼭 2번 나온다, 기획서 4.6)
@@ -1166,7 +1184,7 @@
       return;
     }
 
-    var dmg = this.groggy ? this._groggyDamage() : this._slashDamage();
+    var dmg = this._amplify(this.groggy ? this._groggyDamage() : this._slashDamage());
     this._hurt(dmg);
     this.bus.emit(E.PATTERN_HIT, dmg, this.strikeNode);
     this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
@@ -1747,6 +1765,8 @@
     this.invulnTimer = 0;
     this.freezeTimer = 0;
     this.stunTimer = 0;
+    this.vulnTimer = 0;
+    this.vulnCarry = 0;
     this.ropeMult = 1;
     this.timeSlowTimer = 0;
     for (var r = 0; r < this.regenTimer.length; r++) this.regenTimer[r] = 0;
@@ -1842,6 +1862,7 @@
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.freezeTimer > 0) this.freezeTimer = Math.max(0, this.freezeTimer - dt);
     if (this.stunTimer > 0) this.stunTimer = Math.max(0, this.stunTimer - dt);
+    if (this.vulnTimer > 0) this.vulnTimer = Math.max(0, this.vulnTimer - dt);
     if (this.timeSlowTimer > 0) this.timeSlowTimer = Math.max(0, this.timeSlowTimer - dt);
     var rs = this._passiveSlot('regen');
     if (rs >= 0) {
@@ -1906,6 +1927,10 @@
         this.stunTimer = act.stunSec;
         this.stunSlot = slot;
       }
+      if (act.vulnPct && this.hp > 0) {
+        this.vulnTimer = act.vulnSec;
+        this.vulnPct = act.vulnPct;
+      }
       if (act.healPct) this._heal(slot, act.healPct);
       if (act.defPct) {
         this.defBuffTimer = act.defSec;
@@ -1944,6 +1969,7 @@
 
   // 동료 스킬 피해: 남은 체력까지만 주고, 처치하면 일반 처치 흐름으로 넘어간다
   StageCombat.prototype._skillDamage = function (slot, dmg) {
+    dmg = this._amplify(dmg);
     if (dmg > this.hp) dmg = this.hp;
     this._hurt(dmg);
     this.bus.emit(E.SKILL_HIT, slot, dmg);
@@ -2049,6 +2075,7 @@
         this.bus.emit(E.FEVER_TOUCH);
       }
     } else if (this.feverPhase === 2) {
+      if (this.vulnTimer > 0) this.vulnTimer = Math.max(0, this.vulnTimer - dt); // 난타 피해에도 붙으므로 난타 중에도 시간이 흐른다
       if (this.feverTimer >= this.feverTapSec()) this._endFever();
     } else if (this.feverTimer >= fc.outroSec) {
       this._finishFever();
@@ -2062,7 +2089,7 @@
     var shooter = this._nextShooter();
     this.feverTaps++;
     var before = this.hp;
-    this._hurt(Math.round(this.playerAttack() * this.feverCfg.boltAtkPct));
+    this._hurt(this._amplify(Math.round(this.playerAttack() * this.feverCfg.boltAtkPct)));
     this.bus.emit(E.FEVER_BOLT, shooter, round2(before - this.hp));
     this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
     if (this.hp > 0) return true;

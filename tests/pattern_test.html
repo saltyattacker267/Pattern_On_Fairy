@@ -1624,6 +1624,17 @@
       return !c3.canUseSkill(0) && c3.party[0] === null;
     })());
 
+    check('무한 전투: 미리 정한 지역에서 시작하고 5곳이 한 번씩 들어 있다', (function () {
+      for (var f = 0; f < stages.length; f++) {
+        var c4 = new SC(POF.Balance, stages, bosses, new POF.EventBus());
+        c4.setMode(POF.Balance.modes.endless);
+        c4.startEndless(f);
+        if (c4.stageIndex !== f || c4.nextRegion === f) return false;
+        if (c4._regionOrder.slice().sort().join() !== '0,1,2,3,4') return false;
+      }
+      return true;
+    })());
+
     // 7-0-9b. 동료 스킬 1차 6명 (2026-12-28): 록사나, 카탈리나, 아이아스, 에이린, 알렉세이, 다온
     // 편성(a, b)으로 보스전을 시작한다. 컷인까지 끝낸 스킬 사용은 useNow
     function sixCombat(a, b, bus, endlessRun) {
@@ -1664,7 +1675,7 @@
       function v(id, skill, key) {
         return [0, 2, 5].map(function (n) { return POF.Breakthrough.apply(PL[id], n)[skill][key]; }).join('/');
       }
-      return v('roxana', 'active', 'atkPct') === '1.6/2/2.6' && v('roxana', 'passive', 'critAdd') === '0.24/0.3/0.39' &&
+      return v('roxana', 'active', 'atkPct') === '1.6/2/2.6' && v('roxana', 'active', 'vulnPct') === '0.05/0.07/0.1' && v('roxana', 'active', 'vulnSec') === '5/5/5' && v('roxana', 'passive', 'critAdd') === '0.24/0.3/0.39' &&
         v('catalina', 'active', 'atkPct') === '0.8/1/1.3' && v('catalina', 'active', 'ropeMult') === '1.6/2/2.6' && v('catalina', 'passive', 'keepPct') === '0.4/0.5/0.65' &&
         v('aias', 'active', 'stunSec') === '1.2/1.5/2' && v('aias', 'passive', 'invulnSec') === '1.6/2/2.6' && v('aias', 'passive', 'healPct') === '4/5/6.5' &&
         v('eirin', 'active', 'healPct') === '3.2/4/5.2' && v('aias', 'active', 'defPct') === '0.32/0.4/0.52' && v('aias', 'active', 'defSec') === '8/8/8' && v('eirin', 'passive', 'count') === '1/1/1' &&
@@ -1676,6 +1687,31 @@
       var pat = c2.currentPattern();
       return useNow(c2, 0) && c2.hp === 990 && c2.currentPattern() === pat && c2.state === SC.STATE_BATTLE;
     })());
+    check('스킬6: 록사나 - 맞은 적이 5초간 받는 피해 +7% (소수는 모아서 정수로), 끝나면 원래 피해', (function () {
+      var c2 = sixCombat('roxana');
+      useNow(c2, 0);
+      var on = c2.hp === 990 && c2.vulnTimer === 5;
+      var sum = 0;
+      for (var i = 0; i < 20; i++) sum += c2._amplify(5);
+      c2._tickSkills(4.9);
+      var still = c2.vulnTimer > 0;
+      c2._tickSkills(0.2);
+      return on && sum === 107 && still && c2.vulnTimer === 0 && c2._amplify(5) === 5;
+    })());
+    check('스킬6: 록사나 디버프 - 일반 공격·다른 동료 스킬에 붙고, 다음 적에게는 이어지지 않음', (function () {
+      var c2 = sixCombat('roxana', 'catalina');
+      c2.vulnTimer = 5;
+      c2.vulnPct = 0.2;
+      hitOnce(c2);
+      var slash = c2.hp === 994;
+      c2._skillDamage(1, 10);
+      var skill = c2.hp === 982;
+      c2._spawn(0);
+      return slash && skill && c2.vulnTimer === 0;
+    })());
+    check('스킬: 패시브 이름은 겹치지 않고 모두 있음', Object.keys(PL).every(function (id, i, all) {
+      return PL[id].passive.label && all.filter(function (o) { return PL[o].passive.label === PL[id].passive.label; }).length === 1;
+    }));
     check('스킬6: 록사나 패시브 - 체력 50% 이하에서만 치명타 +30%, 그 덕분일 때만 표시', (function () {
       var b2 = new POF.EventBus();
       var pv = record(b2, POF.Events.PARTNER_PASSIVE, []);
@@ -2774,7 +2810,7 @@
       var m = BT.rows(PL.bjorn, 5);
       var cat = PARTNER_CATALOG.filter(function (c) { return c.id === 'bjorn'; })[0];
       return r.length === 3 && r[0].now === '80%' && r[0].next === '90%' && r[1].now === '4.0초' && r[1].next === '4.5초' && r[2].now === '90%' && r[2].next === '95%' &&
-        m[0].next === null && BT.describe(cat.active, PL.bjorn, 5) === '6.5초간 일반 참격마다 공격력의 130% 추가 피해' &&
+        m[0].next === null && BT.describe(cat.active, PL.bjorn, 5) === '6.5초간 일반 공격마다 공격력의 130% 추가 피해' &&
         PARTNER_CATALOG.every(function (c) { return BT.describe(c.active + c.passive, PL[c.id], 0).indexOf('{') < 0; });
     })());
     check('돌파: 에너지 효율은 그 동료에게만 적용', (function () {
@@ -3410,7 +3446,9 @@
       resume: function () { this.state = 'running'; },
       suspend: function () { this.state = 'suspended'; },
       createGain: function () { return { gain: { value: 1, setTargetAtTime: function () {} }, connect: function () {}, disconnect: function () {} }; },
-      createDynamicsCompressor: function () { return { connect: function () {} }; },
+      createDynamicsCompressor: function () { return { to: null, connect: function (n) { this.to = n; }, disconnect: function () { this.to = null; } }; },
+      createBiquadFilter: function () { return { frequency: { value: 0 }, gain: { value: 0 }, connect: function (n) { this.to = n; } }; },
+      createWaveShaper: function () { return { curve: null, connect: function (n) { this.to = n; } }; },
       createBuffer: function (c, n) { var d = new Float32Array(n); return { getChannelData: function () { return d; } }; },
       createBufferSource: function () {
         var s = { playbackRate: { value: 1 }, connect: function () {}, disconnect: function () {}, start: function (at) { s.at = at; sLog.push(s); }, stop: function () { s.stopped = true; } };
@@ -3425,6 +3463,13 @@
     sNow += sdc.sounds.hit.gapMs;
     check('효과음: 간격이 지나면 다시 재생', sfx.play('hit') === true);
     check('효과음: 전체 크기 배율이 음량에 곱해짐', Math.abs(sfx.master.gain.value - sdc.volumeDefault * sdc.volumeDefault * sdc.mixGain) < 1e-9);
+    check('효과음: 평소에는 스피커 보정 없음', sfx.comp.to === sfx.ctx.destination);
+    sfx.setSpeaker(true);
+    var spLow = sfx.comp.to, spBoost = spLow.to, spCurve = spBoost.curve || [], spOk = spCurve.length > 0;
+    for (var sp = 1; sp < spCurve.length; sp++) if (spCurve[sp] < spCurve[sp - 1] || Math.abs(spCurve[sp]) > sdc.speaker.ceiling) spOk = false;
+    check('효과음: 휴대폰 스피커면 보정을 거침 (상한 안에서 키움)', spOk && spLow.gain.value === sdc.speaker.lowDb && spBoost.to === sfx.ctx.destination && spCurve[(spCurve.length - 1) / 2] === 0);
+    sfx.setSpeaker(false);
+    check('효과음: 이어폰을 꽂으면 원래 소리로 돌아감', sfx.comp.to === sfx.ctx.destination);
     sfx.setVolume(0.5, true);
     sNow += 1000;
     check('효과음: 음소거', sfx.play('hit') === false && sfx.master.gain.value === 0);

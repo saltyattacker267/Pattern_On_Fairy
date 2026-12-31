@@ -14,8 +14,7 @@
   var E = POF.Events;
   var BOLT_MAX = 24;
   var IMPACT_SEC = 0.22;    // 투사체 도착 후 폭발 표시 시간
-  var BAND_H = 92;          // 진입 컷인 띠 높이
-  var BAND_ART_W = 150;     // 컷인 띠 안 얼굴 크롭 폭
+  var BAND_STREAKS = 8;     // 진입 컷인 띠를 가로지르는 빛줄기 수
   var SPEED_LINES = 18;
   var HEAL_SEC = 1.2;
   var MAX_TAP_TEXT = 100;
@@ -33,6 +32,7 @@
     this.topH = view.height * view.topRatio;
     this.midH = view.height * view.midRatio;
     this.botTop = this.topH + this.midH;
+    this.heroName = ''; // 컷인에 쓰는 주인공 이름 (계정 이름, main.js가 전투 시작 때 넣는다)
     this._time = 0;
     this._shownPassion = 0;
     this._healT = -1;
@@ -393,103 +393,109 @@
     ctx.lineCap = 'butt';
   };
 
-  // 진입 컷인: 주인공 띠(가운데)와 동료 띠(위·아래)가 좌우 교차로 미끄러져 들어왔다가 지나간다
+  // 진입 컷인: 편성 순서(왼쪽 동료, 주인공, 오른쪽 동료)대로 위에서부터 쌓은 가로 띠가 좌우 교차로 들어온다.
+  // 캐릭터 백뷰를 가리지 않게 몬스터 필드에 둔다 (2027-01-01 사용자 결정, 스킬 컷인과 같은 높이)
   FeverFx.prototype._drawCutins = function (ctx, p) {
-    var v = this.view;
-    var cy = this.topH + this.midH * 0.5;
-    var count = this.partners.length;
-    // 0: 주인공 (가운데, 왼쪽에서), 동료 1번 위쪽 오른쪽에서, 2번 아래쪽 오른쪽에서
-    this._drawBand(ctx, -1, cy - BAND_H / 2, 1, p, 0);
-    for (var s = 0; s < count; s++) {
-      if (!this.partners[s]) continue;
-      var by = s === 0 ? cy - BAND_H * 1.5 - 8 : cy + BAND_H / 2 + 8;
-      this._drawBand(ctx, s, by, -1, p, 0.08 + s * 0.06);
+    var c = this.cfg.cutin;
+    var step = c.bandH + c.gap;
+    var count = 1;
+    var s;
+    for (s = 0; s < this.partners.length; s++) if (this.partners[s]) count++;
+    var y = c.y + (3 - count) * step / 2; // 빈 슬롯이 있으면 남은 띠를 가운데로 모은다
+    var order = 0;
+    if (this.partners[0]) {
+      this._drawBand(ctx, 0, y, 1, p, 0);
+      order++;
     }
+    this._drawBand(ctx, -1, y + order * step, -1, p, order * 0.06);
+    order++;
+    if (this.partners[1]) this._drawBand(ctx, 1, y + order * step, 1, p, order * 0.06);
   };
 
-  // from: +1 왼쪽에서 들어옴 / -1 오른쪽에서 들어옴, delay: 진입 지연 (진행률 단위)
-  FeverFx.prototype._drawBand = function (ctx, shooter, by, from, p, delay) {
-    var v = this.view;
-    var w = v.width;
-    var k = clamp01((p - delay) / 0.35);
+  // dir: +1 왼쪽에서 들어옴 (얼굴 왼쪽) / -1 오른쪽에서 들어옴 (얼굴 오른쪽), delay: 진입 지연 (진행률 단위)
+  FeverFx.prototype._drawBand = function (ctx, shooter, by, dir, p, delay) {
+    var c = this.cfg.cutin;
+    var w = this.view.width;
+    var h = c.bandH;
+    var k = clamp01((p - delay) / 0.3);
     if (k <= 0) return;
     var ease = 1 - (1 - k) * (1 - k) * (1 - k);
-    // 들어온 뒤 천천히 흐르다가 마지막 20%에 흐려진다
-    var drift = (p - delay) * 30 * from;
-    var ox = -(1 - ease) * w * from + drift;
-    var alpha = p > 0.8 ? (1 - p) / 0.2 : 1;
+    var alpha = p > 0.8 ? (1 - p) / 0.2 : 1; // 마지막 20%에 흐려진다
     var color = this._shooterColor(shooter);
+    var hero = shooter < 0;
+    var face = hero ? this.cfg.heroFace : this.partners[shooter].face;
+    var img = !this.sprites ? null : hero ? this.sprites.heroCutin() : this.sprites.partner(this.partners[shooter].id);
 
+    ctx.save();
+    ctx.translate(-(1 - ease) * w * dir, by);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+    ctx.clip();
     ctx.globalAlpha = alpha;
-    ctx.fillStyle = 'rgba(11,11,26,0.9)';
-    ctx.fillRect(ox, by, w, BAND_H);
+    ctx.fillStyle = '#0B0B1A';
+    ctx.fillRect(0, 0, w, h);
+    ctx.globalAlpha = 0.3 * alpha;
     ctx.fillStyle = color;
-    ctx.shadowColor = color;
-    ctx.shadowBlur = 12;
-    ctx.fillRect(ox, by - 2, w, 3);
-    ctx.fillRect(ox, by + BAND_H - 1, w, 3);
-    ctx.shadowBlur = 0;
+    ctx.fillRect(0, 0, w, h);
 
-    // 얼굴 크롭 (들어오는 쪽 반대편 끝 = 진행 방향 앞쪽)
-    var artX = from > 0 ? ox + w - BAND_ART_W - 20 : ox + 20;
-    var img;
-    var cx;
-    var faceY;
-    if (shooter < 0) {
-      img = this.sprites ? this.sprites.heroCutin() : null;
-      cx = this.cfg.heroCard.cx;
-      faceY = this.cfg.heroCard.faceY;
-    } else {
-      img = this.sprites ? this.sprites.partner(this.partners[shooter].id) : null;
-      cx = this.partners[shooter].card.cx;
-      faceY = this.partners[shooter].card.faceY;
-    }
+    // 일러스트: 얼굴을 들어오는 쪽에 두고 띠 안쪽을 바라보게 한다
     if (img) {
-      var iw = img.naturalWidth;
-      var ih = img.naturalHeight;
-      var sw = iw * 0.36;
-      var sh = sw * BAND_H / BAND_ART_W;
-      var sx = iw * cx - sw / 2;
-      var sy = ih * faceY - sh / 2;
-      if (sx < 0) sx = 0;
-      if (sx > iw - sw) sx = iw - sw;
-      if (sy < 0) sy = 0;
-      ctx.drawImage(img, sx, sy, sw, sh, artX, by, BAND_ART_W, BAND_H);
-    } else {
-      ctx.globalAlpha = 0.4 * alpha;
-      ctx.fillStyle = color;
-      ctx.fillRect(artX, by, BAND_ART_W, BAND_H);
-      ctx.globalAlpha = alpha;
+      var iw = h * c.faceSize / face.size;
+      var ih = iw * img.naturalHeight / img.naturalWidth;
+      ctx.save();
+      ctx.globalAlpha = c.artAlpha * alpha;
+      ctx.translate((dir > 0 ? w * c.faceX : w * (1 - c.faceX)) + dir * c.artDrift * p, h * c.faceY);
+      if (face.look !== dir) ctx.scale(-1, 1);
+      ctx.drawImage(img, -iw * face.x, -ih * face.y, iw, ih);
+      ctx.restore();
     }
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 2;
-    ctx.strokeRect(artX, by, BAND_ART_W, BAND_H);
 
-    // 이름
-    ctx.textBaseline = 'middle';
-    ctx.font = 'bold 26px GameFont, sans-serif';
+    // 띠를 가로지르는 빛줄기
+    ctx.globalAlpha = 0.25 * alpha;
+    ctx.fillStyle = color;
+    for (var i = 0; i < BAND_STREAKS; i++) {
+      var len = 90 + (i * 53) % 90;
+      var sx = (i * 197 + p * (w + len)) % (w + len);
+      ctx.fillRect(dir > 0 ? sx - len : w - sx, (i * 71) % h, len, 1 + i % 3);
+    }
+    ctx.restore();
+
+    // 상하 상징색 테두리
+    ctx.globalAlpha = alpha;
     ctx.fillStyle = color;
     ctx.shadowColor = color;
     ctx.shadowBlur = 12;
-    if (from > 0) {
-      ctx.textAlign = 'right';
-      ctx.fillText(shooter < 0 ? '페어리' : this.partners[shooter].name, artX - 18, by + BAND_H / 2);
-    } else {
-      ctx.textAlign = 'left';
-      ctx.fillText(this.partners[shooter].name, artX + BAND_ART_W + 18, by + BAND_H / 2);
-    }
+    ctx.fillRect(0, -2, w, 3);
+    ctx.fillRect(0, h - 1, w, 3);
+
+    // 이름: 얼굴 반대쪽에 크게. 긴 계정 이름은 폭에 맞춰 줄인다
+    var name = hero ? this.heroName : this.partners[shooter].name;
+    ctx.font = 'bold 42px GameFont, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    var fit = Math.min(1, w * c.nameW / Math.max(1, ctx.measureText(name).width));
+    ctx.translate(dir > 0 ? w * c.nameX : w * (1 - c.nameX), h * 0.52);
+    ctx.scale(fit, fit);
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#0B0B1A';
+    ctx.shadowBlur = 16;
+    ctx.strokeText(name, 0, 0);
     ctx.shadowBlur = 0;
-    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(name, 0, 0);
+    ctx.restore();
   };
 
-  // 금색 FEVER! 로고: 0에서 튀어 오르듯 커졌다가 자리 잡는다 (상단 몬스터 필드 중앙)
+  // 금색 FEVER! 로고: 0에서 튀어 오르듯 커졌다가 자리 잡는다 (진입 컷인 띠 위쪽)
   FeverFx.prototype._drawLogo = function (ctx, p) {
     var v = this.view;
     var k = clamp01(p / 0.45);
     var scale = k < 0.7 ? k / 0.7 * 1.35 : 1.35 - (k - 0.7) / 0.3 * 0.35;
     if (scale <= 0) return;
     ctx.save();
-    ctx.translate(v.width / 2, this.topH * 0.42);
+    ctx.translate(v.width / 2, this.cfg.logoY);
     ctx.scale(scale, scale);
     ctx.rotate(-0.06);
     ctx.textAlign = 'center';

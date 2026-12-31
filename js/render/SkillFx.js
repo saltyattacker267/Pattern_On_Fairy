@@ -31,8 +31,6 @@
   var HEAT_RISE = 0.10;     // 열기 한 겹이 사라질 때까지 올라가는 거리 (백뷰 높이 비율)
   var HEAT_SPEED = 1.1;     // 열기 상승 속도 (초당 주기)
   var BUFF_ICON_R = 20;     // 버프 아이콘 반지름
-  var BUFF_ICON_DX = 48;    // 주인공 중심에서 버프 아이콘까지 가로 거리 (칼은 오른쪽, 방패는 왼쪽)
-  var BUFF_ICON_DY = 24;    // 캐릭터 백뷰 위쪽에서 버프 아이콘 중심까지 세로 거리
   var PASSIVE_W = 190;
   var PASSIVE_SLIM_W = 128; // 완충 표시 아래에 뜰 때 폭 (얼굴이 이미 위에 있으므로 글자만 쓴다)
   var PASSIVE_H = 46;
@@ -68,6 +66,7 @@
 
     this._buffSlot = -1;    // 참격 강화(slashBuff) 스킬을 가진 동료 슬롯 (버프 아이콘, refresh에서 계산)
     this._defSlot = -1;     // 방어력 버프(defPct) 스킬을 가진 동료 슬롯
+    this._vulnSlot = -1;    // 받는 피해 증가 디버프(vulnPct) 스킬을 가진 동료 슬롯
     this._icons = POF.StatusIcons.create();
     this._silhouette = [];  // 슬롯별 상징색 실루엣 캔버스 (오오라용, 이미지 로드 후 1회 생성)
     this._silImg = [];      // 실루엣을 만든 원본 이미지 (바뀌면 다시 생성)
@@ -126,6 +125,7 @@
   SkillFx.prototype.refresh = function () {
     this._buffSlot = -1;
     this._defSlot = -1;
+    this._vulnSlot = -1;
     for (var p = 0; p < this.partners.length; p++) {
       var pd = this.partners[p];
       if (!pd) continue;
@@ -133,6 +133,7 @@
       if (this.sprites && pd.wings) this.sprites.preloadPartnerWings(pd.id, !!pd.wings.front);
       if (pd.active.type === 'slashBuff') this._buffSlot = p;
       if (pd.active.defPct) this._defSlot = p;
+      if (pd.active.vulnPct) this._vulnSlot = p;
     }
   };
 
@@ -179,11 +180,17 @@
 
   // 버프 아이콘 + 완충 표시 + 패시브 서브 컷인 + 액티브 컷인 (모든 UI 위에 그린다)
   SkillFx.prototype.renderOverlay = function (ctx, realDt) {
+    var v = this.view;
+    var buffs = 0; // 걸린 버프를 왼쪽부터 채운다
     if (this.combat.slashBuffTimer > 0 && this._buffSlot >= 0) {
-      this._drawBuffIcon(ctx, this._icons.sword, this.partners[this._buffSlot].color, this.combat.slashBuffTimer, this.partners[this._buffSlot].active.sec, 1);
+      this._drawBuffIcon(ctx, this._icons.sword, this.partners[this._buffSlot].color, this.combat.slashBuffTimer, this.partners[this._buffSlot].active.sec, v.buffX + v.buffGap * buffs++, v.buffY);
     }
     if (this.combat.defBuffTimer > 0 && this._defSlot >= 0) {
-      this._drawBuffIcon(ctx, this._icons.shield, '#7FB4FF', this.combat.defBuffTimer, this.partners[this._defSlot].active.defSec, -1);
+      this._drawBuffIcon(ctx, this._icons.shield, '#7FB4FF', this.combat.defBuffTimer, this.partners[this._defSlot].active.defSec, v.buffX + v.buffGap * buffs, v.buffY);
+    }
+    // 적에게 걸린 디버프는 몬스터 체력 막대 왼쪽에 둔다
+    if (this.combat.vulnTimer > 0 && this._vulnSlot >= 0 && this.combat.hp > 0) {
+      this._drawBuffIcon(ctx, this._icons.broken, this.partners[this._vulnSlot].color, this.combat.vulnTimer, this.partners[this._vulnSlot].active.vulnSec, v.debuffX, v.debuffY);
     }
     for (var r = 0; r < this.partners.length; r++) this._drawReady(ctx, r, realDt);
     for (var s = 0; s < this._passiveT.length; s++) {
@@ -556,14 +563,12 @@
     ctx.globalAlpha = 1;
   };
 
-  // 참격 강화 버프 아이콘: 주인공 머리 오른쪽 위 원형 (칼·방패 그림 + 남은 시간 테두리, 종료 1초 전부터 점멸)
-  // side: 1 주인공 오른쪽, -1 왼쪽
-  SkillFx.prototype._drawBuffIcon = function (ctx, icon, color, left, total, side) {
+  // 버프 아이콘: 체력 막대 왼쪽 위 원형 (칼·방패 그림 + 남은 시간 테두리, 종료 1초 전부터 점멸)
+  // 번갈아 공격하고 체력도 함께 쓰므로 주인공이 아니라 팀 공용 자리인 체력 막대에 붙인다 (2027-01-01 사용자 결정)
+  // order: 왼쪽부터 몇 번째 (0부터)
+  SkillFx.prototype._drawBuffIcon = function (ctx, icon, color, left, total, x, y) {
     var t = this._time;
     if (left < 1 && ((t * 10) | 0) % 2 === 0) return;
-    var v = this.view;
-    var x = v.heroX + BUFF_ICON_DX * side;
-    var y = v.charTop + BUFF_ICON_DY + Math.sin(t * 2) * 4; // 주인공과 같이 떠다닌다
     var ratio = clamp01(left / total);
     var born = clamp01((total - left) / 0.25);
     var r = BUFF_ICON_R * (1 + 0.6 * (1 - born)); // 걸리는 순간 크게 나타났다 줄어든다

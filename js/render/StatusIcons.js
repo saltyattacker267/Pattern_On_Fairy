@@ -1,4 +1,4 @@
-// 전투 상태 아이콘: 칼(공격력 버프) / 방패(방어력 버프) / 녹십자(회복) (2026-12-28 사용자 요청)
+// 전투 상태 아이콘: 칼(공격력 버프) / 방패(방어력 버프) / 깨진 방패(적이 받는 피해 증가) / 녹십자(회복) (2026-12-28 사용자 요청)
 // 처음 한 번만 그려 두고 이후에는 이미지처럼 쓴다. 캔버스를 만들 수 없으면 null
 (function (POF) {
   'use strict';
@@ -74,6 +74,25 @@
     g.restore();
   }
 
+  function drawBroken(g) {
+    shieldPath(g, 1);
+    g.lineWidth = 8;
+    g.stroke();
+    g.fillStyle = '#8C93A6';
+    g.fill();
+    shieldPath(g, 0.76);
+    g.fillStyle = '#C9335E';
+    g.fill();
+    g.beginPath(); // 위에서 아래로 갈라진 금
+    g.moveTo(4, -40);
+    g.lineTo(-8, -16);
+    g.lineTo(9, -3);
+    g.lineTo(-7, 16);
+    g.lineTo(1, 42);
+    g.lineWidth = 9;
+    g.stroke();
+  }
+
   function drawCross(g) {
     var pts = [-13, -38, 13, -38, 13, -13, 38, -13, 38, 13, 13, 13, 13, 38, -13, 38, -13, 13, -38, 13, -38, -13, -13, -13];
     shape(g, pts, '#3FD06A', 9);
@@ -84,7 +103,7 @@
 
   POF.StatusIcons = {
     create: function () {
-      return { sword: icon(drawSword), shield: icon(drawShield), cross: icon(drawCross) };
+      return { sword: icon(drawSword), shield: icon(drawShield), broken: icon(drawBroken), cross: icon(drawCross) };
     }
   };
 })(window.POF = window.POF || {});

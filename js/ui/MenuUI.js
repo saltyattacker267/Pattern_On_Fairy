@@ -641,7 +641,7 @@
       sum.push(rateText(w));
     }
     rows.push(sum);
-    this._openTableModal('아티팩트 획득 확률', ['스테이지를 클리어할 때마다 아티팩트 1개를 얻습니다.', '부위는 모두 같은 확률이며, 소환의 나머지는 페어리입니다.'],
+    this._openTableModal('아티팩트 획득 확률', ['스테이지를 클리어할 때마다 아티팩트 1개를 얻습니다.', '부위는 모두 같은 확률이며, 소환의 나머지는 동료입니다.'],
       tableOf('ui-table-rates', head, rows));
   };
 
@@ -663,10 +663,10 @@
         for (k = 0; k < o.equip.parts.length; k++) names.push(o.equip.parts[k].name);
         color = o.equip.grades[t.grade].color;
       }
-      rows.push([{ text: t.kind === 'partner' ? t.grade + '성 페어리' : o.equip.grades[t.grade].name + ' 아티팩트', color: color },
+      rows.push([{ text: t.kind === 'partner' ? t.grade + '성 동료' : o.equip.grades[t.grade].name + ' 아티팩트', color: color },
         names.join(', '), rateText(t.weight), rateText(t.weight / names.length)]);
     }
-    this._openTableModal('소환 확률', ['10회 소환 시 4성 이상 페어리 1명 확정', sc.pity + '회 안에 5성 페어리 1명 확정'],
+    this._openTableModal('소환 확률', ['10회 소환 시 4성 이상 동료 1명 확정', sc.pity + '회 안에 5성 동료 1명 확정'],
       tableOf('ui-table-summon', ['등급', '나오는 것', '확률', '하나당'], rows));
   };
 
@@ -683,7 +683,7 @@
       var c = r.k === 'partner' ? this._catalogById[r.id] : null;
       var name = r.k === 'partner' ? { text: r.g + '성 ' + (c ? c.name : r.id), color: r.g === 5 ? '#FFD86B' : '#D9B8FF' } :
         { text: o.equip.grades[r.g].name + ' ' + o.equip.parts[r.id].name, color: o.equip.grades[r.g].color };
-      rows.push([r.k === 'partner' ? '페어리' : '아티팩트', name, formatDate(r.t)]);
+      rows.push([r.k === 'partner' ? '동료' : '아티팩트', name, formatDate(r.t)]);
     }
     // 마지막 쪽도 같은 크기로 두어 화살표 자리가 움직이지 않게 한다
     while (pages > 1 && rows.length < per) rows.push(['', '', '']);
@@ -714,17 +714,38 @@
     L.appendChild(tools);
 
     // 소환 배너: 동료 컷인을 나란히 세운다 (틀 이미지가 있을 때만 보인다)
+    // 상반신이 보이게 확대해서 옆 동료와 조금 겹친다 (2027-01-01 사용자 결정)
     var banner = el('div', 'ui-summon-banner');
+    var figs = el('div', 'ui-summon-figs');
+    var sf = o.uiSkin.summonFace;
     for (var b = 0; b < o.uiSkin.summonBanner.length; b++) {
+      var figId = o.uiSkin.summonBanner[b];
+      var figSrc = o.assets.portraitPrefix + figId + o.assets.ext;
       var fig = el('div', 'ui-summon-fig');
-      fig.style.backgroundImage = 'url("' + o.assets.partnerCutinPrefix + o.uiSkin.summonBanner[b] + o.assets.ext + '")';
-      banner.appendChild(fig);
+      var art = el('div', 'ui-summon-art');
+      // 얼굴 크기와 높이를 모두 같게 맞춘다 (2027-01-01 사용자 요청). 위치는 모두 칸 폭의 비율, top만 칸 높이의 비율
+      var face = o.partnerList[figId].face;
+      var artZoom = sf.zoom[figId] || 1.5;
+      art.style.width = artZoom * 100 + '%';
+      art.style.height = 'auto';
+      art.style.aspectRatio = '1 / ' + CUTIN_ASPECT;
+      art.style.left = (0.5 + (sf.shiftX[figId] || 0) - face.x * artZoom) * 100 + '%';
+      art.style.top = sf.y * 100 + '%';
+      art.style.marginTop = -face.y * CUTIN_ASPECT * artZoom * 100 + '%';
+      art.style.backgroundImage = 'url("' + figSrc + '")';
+      this.portraitFit.add(art, figSrc, 1, 50, 0, o.uiSkin.summonSharpen);
+      fig.appendChild(art);
+      var figName = el('div', 'ui-summon-name', this._catalogById[figId].name);
+      figName.style.color = this._catalogById[figId].color;
+      fig.appendChild(figName);
+      figs.appendChild(fig);
     }
+    banner.appendChild(figs);
     L.appendChild(banner);
 
     var info = el('div', 'ui-summon-info');
-    info.appendChild(el('div', 'ui-summon-pity', '5성 페어리 확정까지 ' + (sc.pity - o.save.data.pity) + '회'));
-    info.appendChild(el('div', 'ui-hint', '10회 소환 시 4성 이상 페어리 1명 확정'));
+    info.appendChild(el('div', 'ui-summon-pity', '5성 동료 확정까지 ' + (sc.pity - o.save.data.pity) + '회'));
+    info.appendChild(el('div', 'ui-hint', '10회 소환 시 4성 이상 동료 1명 확정'));
     L.appendChild(info);
 
     var res = el('div', 'ui-scroll ui-summon-results');
@@ -1049,7 +1070,7 @@
     var top = el('div', 'ui-lobby-top');
     var acct = el('div', 'ui-account');
     acct.appendChild(el('div', 'ui-account-label', 'ACCOUNT'));
-    acct.appendChild(el('div', 'ui-account-name', this.o.save.data.accountName));
+    acct.appendChild(el('div', 'ui-account-name' + (this.o.save.data.accountName.length > 6 ? ' long' : ''), this.o.save.data.accountName));
     top.appendChild(acct);
     var topRight = el('div', 'ui-lobby-right');
     topRight.appendChild(this._resBar());
@@ -1083,7 +1104,7 @@
     menu.appendChild(row1);
     var row2 = el('div', 'ui-row');
     var save = this.o.save;
-    row2.appendChild(this._lobbyBtns.codex = withDot(button('', '캐릭터', function () { self.show('codex'); }), save.data.newPartners.length > 0 || save.hasBreakable()));
+    row2.appendChild(this._lobbyBtns.codex = withDot(button('', '동료', function () { self.show('codex'); }), save.data.newPartners.length > 0 || save.hasBreakable()));
     row2.appendChild(this._lobbyBtns.equip = withDot(button('', '아티팩트', function () { self.show('equip'); }), save.hasNewItem()));
     row2.appendChild(this._lobbyBtns.summon = button('', '소환', function () { self.show('summon'); }));
     row2.appendChild(this._lobbyBtns.quests = withDot(button('', '퀘스트', function () { self.show('quests'); }), save.hasQuestReward()));
@@ -1324,7 +1345,7 @@
   MenuUI.prototype._buildCodex = function (L) {
     var self = this;
     var o = this.o;
-    L.appendChild(this._header('캐릭터'));
+    L.appendChild(this._header('동료'));
     // 맨 앞은 주인공 (이름은 계정 이름, 2026-12-27 사용자 요청)
     var list = [{ id: HERO_ID, name: o.save.data.accountName, color: HERO_COLOR }].concat(o.catalog);
     var c = list[this.codexSel];
@@ -1344,10 +1365,11 @@
     info.appendChild(nameRow);
     info.appendChild(el('div', 'ui-grade', gradeText(c)));
     if (!isHero) {
+      var def = o.partnerList[c.id];
       info.appendChild(el('div', 'ui-codex-own' + (owned ? ' owned' : ''), owned ? '보유' : '미보유'));
-      info.appendChild(el('div', 'ui-codex-skill-title', '액티브'));
+      info.appendChild(el('div', 'ui-codex-skill-title', '액티브' + (def ? ' · ' + def.active.label : '')));
       info.appendChild(el('div', 'ui-codex-skill', POF.Breakthrough.describe(c.active, o.partnerList[c.id], owned ? o.save.breakLevel(c.id) : 0)));
-      info.appendChild(el('div', 'ui-codex-skill-title', '패시브'));
+      info.appendChild(el('div', 'ui-codex-skill-title', '패시브' + (def ? ' · ' + def.passive.label : '')));
       info.appendChild(el('div', 'ui-codex-skill', POF.Breakthrough.describe(c.passive, o.partnerList[c.id], owned ? o.save.breakLevel(c.id) : 0)));
     }
     if (!isHero && !o.partnerList[c.id]) info.appendChild(el('div', 'ui-codex-note', '스킬 구현 준비 중 (편성 불가)'));
@@ -1380,7 +1402,7 @@
     L.appendChild(grid);
   };
 
-  // 설정의 음량 한 줄 (음량 -, 값, +, 끄기). kind: 'music' / 'sound'
+  // 설정과 일시정지 창의 음량 한 줄 (음량 -, 값, +, 끄기). kind: 'music' / 'sound'
   MenuUI.prototype._addVolumeRow = function (box, title, kind) {
     var self = this;
     var save = this.o.save;
@@ -1469,9 +1491,6 @@
       }));
     }
 
-    box.appendChild(el('div', 'ui-set-title', '음악'));
-    POF.Sound.music.credits.forEach(function (line) { box.appendChild(el('div', 'ui-set-credit', line)); });
-
     box.appendChild(el('div', 'ui-set-title', '데이터'));
     box.appendChild(button('ui-danger', '데이터 초기화', function () {
       self._openModal('데이터 초기화', '계정 이름, 편성, 클리어 기록, Gem, 아티팩트, 동료 돌파, 퀘스트가 모두 지워집니다.', [
@@ -1500,13 +1519,33 @@
     L.appendChild(button('ui-pause', 'II', function () { self.h.onPause(); }));
   };
 
-  // 일시정지 창: 진행(카운트다운 후 재개) / 도움말 / 포기
+  // 일시정지 창: 위에 음량, 떨어뜨려서 진행(카운트다운 후 재개), 맨 아래에 도움말 / 포기.
+  // 음량을 누르다 다른 버튼을 잘못 누르지 않게 나눴다 (2027-01-01 사용자 요청)
   MenuUI.prototype.openPause = function () {
     var self = this;
     this._openModal('일시정지', '', [
-      { text: '포기', cls: 'ui-danger', onClick: function () { self.h.onAbandon(); } },
       { text: '도움말', cls: '', onClick: function () { self.openHelp(function () { self.openPause(); }); } }, // 2026-12-29 사용자 요청
-      { text: '진행', cls: 'ui-primary', onClick: function () { self.h.onResume(); } }
+      { text: '포기', cls: 'ui-danger', onClick: function () { self._confirmAbandon(); } }
+    ]);
+    var box = this.modal.firstChild;
+    box.classList.add('ui-pause-box');
+    var buttonRow = box.lastChild;
+    var volumes = el('div', 'ui-settings ui-pause-volume');
+    this._addVolumeRow(volumes, '배경 음악', 'music');
+    this._addVolumeRow(volumes, '효과음', 'sound');
+    box.insertBefore(volumes, buttonRow);
+    box.insertBefore(button('ui-big ui-primary ui-pause-resume', '진행', function () {
+      self._closeModal();
+      self.h.onResume();
+    }), buttonRow);
+  };
+
+  // 포기는 되돌릴 수 없으므로 한 번 더 묻는다. 포기 버튼은 앞 창과 반대쪽에 두어 연달아 눌러도 지나가지 않게 한다
+  MenuUI.prototype._confirmAbandon = function () {
+    var self = this;
+    this._openModal('전투 포기', '지금 전투를 그만둘까요?', [
+      { text: '포기', cls: 'ui-danger', onClick: function () { self.h.onAbandon(); } },
+      { text: '돌아가기', cls: 'ui-primary', onClick: function () { self.openPause(); } }
     ]);
   };
 

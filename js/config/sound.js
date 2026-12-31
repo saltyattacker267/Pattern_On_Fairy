@@ -13,6 +13,14 @@
   POF.Sound = {
     volumeDefault: 0.5,   // 처음 효과음 음량 (0 ~ 1)
     mixGain: 0.8,         // 효과음 전체 크기 배율. 배경 음악보다 앞서지 않게 줄였다 (2026-12-31 사용자 요청). 설정 화면의 음량과 별개다
+    // 안드로이드 앱에서 휴대폰 스피커로 들을 때만 켜는 효과음 보정 (2027-01-01 사용자 결정). 이어폰·블루투스·PC·배경 음악은 그대로다
+    speaker: {
+      lowHz: 400,         // 이 높이 아래를
+      lowDb: -4,          // 이만큼 줄인다 (dB)
+      gain: 1.7,          // 전체를 키우는 배율 [임시값]
+      softFrom: 0.6,      // 이 크기를 넘으면 부드럽게 눌러
+      ceiling: 0.95       // 이 크기를 넘지 않게 한다
+    },
     volumeStep: 0.1,      // 설정 화면에서 한 번에 바뀌는 양
     maxVoices: 12,        // 동시에 나는 소리 수
     ropeFrom: 0.45,       // 밧줄 타는 소리: 공격 combat.ropeWarnSec초 전에 이 크기(vol의 비율)로 시작해 공격 직전 1이 된다
@@ -35,12 +43,7 @@
         lobby: { src: 'assets/music/lobby.ogg' },
         battle: { src: 'assets/music/battle.ogg' },
         boss: { src: 'assets/music/boss.ogg', restart: true }
-      },
-      // 설정 화면에 적는 만든 사람 (로비 곡은 작곡가가 이름 표기를 부탁했다)
-      credits: [
-        '메인 화면: A New Town — The Cynic Project / cynicmusic.com / pixelsphere.org',
-        "전투·보스: The Bard's Tale, Battle — RandomMind"
-      ]
+      }
     },
 
     // 음색: [기본음 대비 높이, 크기] 목록. 높은 배음일수록 빨리 사라진다

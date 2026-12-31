@@ -156,6 +156,16 @@
     this._drawPierce(ctx, this._strikeT / this._strikeSec, pd.color, true);
   };
 
+  // 주인공·동료 뒤에 그린다 (FieldRenderer.renderHero 이전)
+  StrikeFx.prototype.renderShield = function (ctx) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, this.view.width, this.bottomY); // 컨트롤 존은 가리지 않는다
+    ctx.clip();
+    this._drawShield(ctx);
+    ctx.restore();
+  };
+
   // 주인공·동료 위, 피해 숫자 아래에 그린다 (SkillFx.renderField 다음)
   StrikeFx.prototype.render = function (ctx) {
     var pd = this.partners[this._strikeSlot];
@@ -163,7 +173,6 @@
     ctx.beginPath();
     ctx.rect(0, 0, this.view.width, this.bottomY); // 컨트롤 존은 가리지 않는다
     ctx.clip();
-    this._drawShield(ctx);
     if (this._strikeT >= 0) {
       var p = this._strikeT / this._strikeSec;
       if (pd && pd.fx === 'pierce') this._drawPierce(ctx, p, pd.color, false);

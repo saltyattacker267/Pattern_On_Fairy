@@ -154,6 +154,14 @@
     this._next = this._loadSet(stage, this.cfg.stages[stage]);
   };
 
+  // 현재 스테이지의 그림을 모두 준비했는지
+  BattleBackground.prototype.ready = function () {
+    var set = this._set;
+    if (!set || !set.sky || !set.ground) return false;
+    for (var i = 0; i < set.props.length; i++) if (!set.props[i]) return false;
+    return true;
+  };
+
   // 지역 전환: 어두워졌다가 밝아진다. 가장 어두울 때 배경을 바꾼다
   BattleBackground.prototype._updateFade = function (realDt) {
     if (this._fadeT < 0 || this.frozen) return;

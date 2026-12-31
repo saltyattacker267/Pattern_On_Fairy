@@ -74,6 +74,13 @@
     music.unlock();
   }
   applySound();
+  // 안드로이드 앱: 휴대폰 스피커로 듣는지 알려 준다 (MainActivity의 AudioOutput). 이어폰을 꽂거나 빼면 다시 알린다. PC와 HTML에는 없다
+  var audioOutput = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.AudioOutput;
+  if (audioOutput) {
+    var applyOutput = function (state) { sound.setSpeaker(state.speaker === true); };
+    audioOutput.addListener('change', applyOutput);
+    audioOutput.get().then(applyOutput, function () {}); // 확인하지 못하면 보정을 켜지 않는다
+  }
   sound.bindCombat(bus, combat);
   fieldRenderer.onImpact = function (crit) { sound.impact(crit); };
   window.addEventListener('pointerdown', unlockSound, true);
@@ -136,6 +143,7 @@
   // 저장된 편성을 전투에 적용 (보유 + 스킬 구현된 동료만, 아니면 빈 슬롯)
   var testParty = ['', '']; // 디버그 패널에서 고른 시험 편성 ('': 저장된 편성 사용)
   function applyParty() {
+    feverFx.heroName = save.data.accountName;
     for (var s = 0; s < party.length; s++) {
       if (inTutorial) { // 편성과 돌파에 상관없이 정해진 동료
         party[s] = POF.Partners.list[POF.Tutorial.party[s]];
@@ -212,6 +220,11 @@
   var paused = false;      // 일시정지 창이 열려 있음
   var inTutorial = false;  // 튜토리얼 전투 중 (안내와 실전 모두)
   var loadWait = 0;        // 이미지를 기다릴 수 있는 남은 시간 (초)
+  var warmAt = -1;         // 전투 그림 미리 준비: 다음 단계 (-1: 안 함)
+  var warmWait = 0;        // 첫 단계까지, 또는 그림을 기다릴 수 있는 남은 시간 (초)
+  var warmStage = -2;      // 준비한 스테이지 (무한 전투는 -1, 없으면 -2)
+  var warmParty = [];      // 준비한 편성
+  var firstRegion = -1;    // 미리 정해 둔 무한 전투의 첫 지역 (-1: 아직 안 정함)
   var countdown = 0;       // 시작·재개 카운트다운 남은 초 (0이면 없음)
   var shownCount = 0;      // 화면에 표시 중인 카운트 숫자 (바뀔 때만 DOM 갱신)
   var keyboard = null;
@@ -255,7 +268,10 @@
       if (!battleRunning()) sound.stopRope(); // 일시정지, 카운트다운, 안내, 결과 화면
       var inBattle = screen === 'battle';
       music.update(realDt, !inBattle ? 'lobby' : combat.isBoss() ? 'boss' : 'battle', inBattle && combat.isFeverActive(), paused);
-      if (screen !== 'battle' && screen !== 'result') return; // 메뉴 화면에서는 캔버스를 그리지 않는다
+      if (screen !== 'battle' && screen !== 'result') { // 메뉴 화면에서는 캔버스를 그리지 않는다
+        if (warmAt >= 0) warmStep(realDt);
+        return;
+      }
       ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       // 맞았을 때 화면 흔들림: 흔들리는 만큼 살짝 키워 가장자리가 비치지 않게 한다. 입력 그리드는 흔들지 않는다
       var hurtAmp = attackFx.shakeAmp();
@@ -268,6 +284,7 @@
       strikeFx.update(realDt);
       fieldRenderer.render(ctx, realDt);
       legFade.begin(ctx); // 캐릭터를 그리기 전의 배경을 떠 둔다 (덮는 것은 skillFx.renderField)
+      strikeFx.renderShield(ctx); // 에이린 실드 고리는 주인공·동료 뒤 (2027-01-01 사용자 결정)
       fieldRenderer.renderHero(ctx, realDt);
       skillFx.renderField(ctx, realDt);
       strikeFx.render(ctx, realDt);
@@ -483,6 +500,58 @@
     enterBattle(0);
   }
 
+  // 전투 그림 미리 준비 (2027-01-01 사용자 승인): 첫 전투 직후에 몰리던 그림 만들기를 편성 화면에서 나눠서 해 둔다.
+  // 메뉴에 가려진 전투 화면에 첫 장면을 한 프레임에 한 부분씩 그리면, 전투에서 쓸 크기의 그림이 모두 만들어진다.
+  // 전투 상태는 출전할 때 처음부터 다시 시작한다 (enterBattle)
+  function warmBattle() {
+    var stage = ui.endless ? -1 : ui.stageIndex;
+    var same = warmStage === stage;
+    for (var s = 0; s < party.length; s++) {
+      if (warmParty[s] !== save.data.party[s]) same = false;
+      warmParty[s] = save.data.party[s];
+    }
+    if (same) return; // 슬롯만 바꿔 골랐다
+    warmStage = stage;
+    warmAt = 0;
+    warmWait = B.ui.warmDelaySec;
+  }
+
+  function warmStep(realDt) {
+    if (warmAt === 0) {
+      warmWait -= realDt;
+      if (warmWait > 0) return;
+      endless = warmStage < 0;
+      inTutorial = false;
+      applyParty();
+      combat.setMode(endless ? B.modes.endless : B.modes.stage);
+      if (endless) {
+        combat.startEndless(firstRegion);
+        firstRegion = combat.stageIndex;
+      } else combat.startStage(warmStage);
+      fieldRenderer.standby = false; // 몬스터도 그린다
+      background.frozen = true;
+      warmWait = B.ui.loadWaitSec;
+      warmAt = 1;
+      return;
+    }
+    if (warmAt === 1) {
+      warmWait -= realDt;
+      if (warmWait > 0 && (sprites.loading() || !background.ready())) return;
+    }
+    ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
+    if (warmAt === 1) background.render(ctx, 0);
+    else if (warmAt === 2) fieldRenderer.render(ctx, 0);
+    else if (warmAt === 3) legFade.begin(ctx);
+    else if (warmAt === 4) fieldRenderer.renderHero(ctx, 0);
+    else if (warmAt === 5) skillFx.renderField(ctx, 0);
+    else if (warmAt === 6) fieldRenderer.renderFront(ctx, 0);
+    else if (warmAt === 7) {
+      feverFx.renderField(ctx, 0);
+      gridRenderer.render(ctx);
+    } else partyHud.render(ctx, 0);
+    warmAt = warmAt < 8 ? warmAt + 1 : -1;
+  }
+
   // 전투 화면으로 들어가 카운트다운을 시작한다 (스테이지 / 무한 전투 공통)
   function enterBattle(stageIndex) {
     endDrag();
@@ -495,8 +564,9 @@
     shownCount = 0;
     lastPattern = null;
     combat.setMode(endless ? B.modes.endless : B.modes.stage);
-    if (endless) combat.startEndless();
+    if (endless) combat.startEndless(firstRegion);
     else combat.startStage(stageIndex);
+    if (endless) firstRegion = -1;
     fieldRenderer.standby = true; // 카운트다운이 끝날 때까지 몬스터를 숨긴다 (2026-12-27 사용자 요청)
     ui.show('battle');
     keyboard.enabled = false;
@@ -633,6 +703,11 @@
       onScreenChange: function (name) {
         screen = name;
         lobbyGuide.stop();
+        if (name === 'party') warmBattle();
+        else {
+          warmAt = -1;
+          warmStage = -2;
+        }
         if (name !== 'battle') {
           paused = false;
           countdown = 0;
@@ -805,6 +880,9 @@
   function finishEndless(abandoned) {
     var rank = save.recordEndless(combat.kills, combat.killsByGrade, combat.elapsed, B.modes.endless.recordMax);
     save.addSeasonKills(combat.kills);
+    // 다음 판의 첫 지역을 미리 정하고 배경을 준비한다 (한 번 더를 누를 때 끊기지 않게)
+    firstRegion = combat.nextRegion;
+    bus.emit(POF.Events.REGION_NEXT, firstRegion);
     ui.showEndlessResult({ kills: combat.kills, grades: combat.killsByGrade, timeSec: combat.elapsed, abandoned: abandoned, rank: rank });
   }
 

@@ -20,6 +20,20 @@
     return out;
   }
 
+  // 들어온 크기를 gain배로 키우되, softFrom을 넘는 부분은 ceiling까지 부드럽게 눌러 깨지지 않게 한다
+  function boostCurve(cfg) {
+    var n = 4097; // 홀수여야 가운데가 정확히 0이다
+    var curve = new Float32Array(n);
+    var room = cfg.ceiling - cfg.softFrom;
+    for (var i = 0; i < n; i++) {
+      var x = i / (n - 1) * 2 - 1;
+      var y = Math.abs(x) * cfg.gain;
+      if (y > cfg.softFrom) y = cfg.softFrom + room * Math.tanh((y - cfg.softFrom) / room);
+      curve[i] = x < 0 ? -y : y;
+    }
+    return curve;
+  }
+
   // cfg: config/sound.js, env: { AudioContext, now() } (테스트에서 바꿔 끼운다)
   function SoundFx(cfg, env) {
     this.cfg = cfg;
@@ -27,6 +41,8 @@
     this.now = env.now;
     this.ctx = null;
     this.master = null;
+    this.comp = null;
+    this.speaker = false; // 휴대폰 스피커로 듣는 중 (setSpeaker)
     this.volume = cfg.volumeDefault;
     this.muted = false;
     this.hidden = false;
@@ -89,13 +105,40 @@
         return;
       }
       // 여러 소리가 겹쳐도 깨지지 않게 큰 소리를 눌러 준다
-      var comp = this.ctx.createDynamicsCompressor();
+      this.comp = this.ctx.createDynamicsCompressor();
       this.master = this.ctx.createGain();
-      this.master.connect(comp);
-      comp.connect(this.ctx.destination);
+      this.master.connect(this.comp);
+      this._route();
       this._applyVolume();
     }
     if (this.ctx.state !== 'running') this._quiet(this.ctx.resume());
+  };
+
+  // 휴대폰 스피커로 들을 때만 보정을 켠다. 이어폰·블루투스·PC는 원래 소리 그대로 낸다 (2027-01-01 사용자 결정)
+  SoundFx.prototype.setSpeaker = function (on) {
+    if (this.speaker === on) return;
+    this.speaker = on;
+    if (this.ctx) this._route();
+  };
+
+  // 마지막 출력 연결. 작은 스피커가 못 내는 저음을 줄이고 전체를 키운다.
+  // 큰 소리를 눌러 주는 장치(comp) 앞에서 키우면 다시 눌리므로 그 뒤에서 키운다
+  SoundFx.prototype._route = function () {
+    this.comp.disconnect();
+    if (!this.speaker) {
+      this.comp.connect(this.ctx.destination);
+      return;
+    }
+    var cfg = this.cfg.speaker;
+    var low = this.ctx.createBiquadFilter();
+    low.type = 'lowshelf';
+    low.frequency.value = cfg.lowHz;
+    low.gain.value = cfg.lowDb;
+    var boost = this.ctx.createWaveShaper();
+    boost.curve = boostCurve(cfg);
+    this.comp.connect(low);
+    low.connect(boost);
+    boost.connect(this.ctx.destination);
   };
 
   // 브라우저가 켜기·끄기를 거절해도 오류로 남기지 않는다 (다음 입력 때 다시 시도한다)

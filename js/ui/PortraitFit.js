@@ -3,6 +3,7 @@
 (function (POF) {
   'use strict';
 
+  var SHARPEN_MAX_PX = 640; // 선명도를 되살리는 그림은 줄인 그림의 원래 폭까지 맞춘다 (portrait_bake.py의 WIDTH)
   var CACHE_MAX = 40; // 크기별로 줄여 둔 그림 수. 넘으면 비운다 (창 크기를 계속 바꿀 때)
 
   function scaled(src, w, h) {
@@ -14,6 +15,34 @@
     g.imageSmoothingQuality = 'high';
     g.drawImage(src, 0, 0, w, h);
     return c;
+  }
+
+  // 줄이면서 빠진 선명함을 되살리는 필터 (이웃 픽셀과의 차이를 amount만큼 키운다). canvas의 filter에 넣을 값을 돌려준다
+  // 픽셀을 직접 읽는 방식은 index.html을 파일로 열면 막히므로 SVG 필터를 쓴다
+  function sharpenFilter(amount) {
+    var id = 'pof-sharpen-' + Math.round(amount * 100);
+    if (!document.getElementById(id)) {
+      var ns = 'http://www.w3.org/2000/svg';
+      var svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('width', 0);
+      svg.setAttribute('height', 0);
+      svg.style.position = 'absolute';
+      var filter = document.createElementNS(ns, 'filter');
+      filter.setAttribute('id', id);
+      filter.setAttribute('color-interpolation-filters', 'sRGB');
+      filter.setAttribute('x', 0);
+      filter.setAttribute('y', 0);
+      filter.setAttribute('width', 1);
+      filter.setAttribute('height', 1);
+      var matrix = document.createElementNS(ns, 'feConvolveMatrix');
+      var n = -amount;
+      matrix.setAttribute('order', 3);
+      matrix.setAttribute('kernelMatrix', [0, n, 0, n, 1 + amount * 4, n, 0, n, 0].join(' '));
+      filter.appendChild(matrix);
+      svg.appendChild(filter);
+      document.body.appendChild(svg);
+    }
+    return 'url(#' + id + ')';
   }
 
   // maxPx: 그림 전체가 화면 픽셀로 이 폭 이하로 그려질 때만 맞춘다
@@ -33,9 +62,10 @@
   }
 
   // box: 배경에 줄인 그림이 깔린 칸. zoom: 칸 폭 대비 그림 폭, px·py: 배경 위치 (%)
-  PortraitFit.prototype.add = function (box, src, zoom, px, py) {
+  // sharpen: 선명함을 되살리는 세기 (없으면 0). 쓰면 칸 위치가 소수 픽셀이어도 그림을 화면 픽셀에 맞춘다
+  PortraitFit.prototype.add = function (box, src, zoom, px, py, sharpen) {
     if (!this._ro) return;
-    box._fit = { src: src, zoom: zoom, px: px / 100, py: py / 100, canvas: null };
+    box._fit = { src: src, zoom: zoom, px: px / 100, py: py / 100, sharpen: sharpen || 0, canvas: null };
     this._ro.observe(box);
   };
 
@@ -43,7 +73,7 @@
     var f = box._fit;
     var dpr = window.devicePixelRatio || 1;
     var iw = Math.round(w * f.zoom * dpr);
-    if (iw < 1 || iw > this.maxPx) {
+    if (iw < 1 || iw > (f.sharpen ? SHARPEN_MAX_PX : this.maxPx)) {
       if (f.canvas) f.canvas.style.display = 'none';
       box.style.backgroundImage = 'url("' + f.src + '")';
       return;
@@ -74,7 +104,14 @@
     c.height = Math.round(h * dpr);
     c.style.width = c.width / dpr + 'px';
     c.style.height = c.height / dpr + 'px';
-    c.getContext('2d').drawImage(pic, Math.round((c.width - pic.width) * f.px), Math.round((c.height - pic.height) * f.py));
+    var g = c.getContext('2d');
+    if (f.sharpen) {
+      var r = box.getBoundingClientRect();
+      c.style.left = Math.round(r.left * dpr) / dpr - r.left + 'px';
+      c.style.top = Math.round(r.top * dpr) / dpr - r.top + 'px';
+      g.filter = sharpenFilter(f.sharpen);
+    }
+    g.drawImage(pic, Math.round((c.width - pic.width) * f.px), Math.round((c.height - pic.height) * f.py));
   };
 
   // 절반씩 줄여 가며 목표 폭에 맞춘다 (한 번에 많이 줄이면 가는 선이 끊긴다)
