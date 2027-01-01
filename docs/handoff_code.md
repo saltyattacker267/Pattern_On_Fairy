@@ -31,7 +31,7 @@
   - [x] 모바일: `app/mobile` (Capacitor, 안드로이드 8 이상). `npm install` 후 `py -V:3.13 app/mobile/build_apk.py` → `dist/mobile/PatternOnFairy_Android_버전.apk`. 가상 휴대폰(안드로이드 16)에서 패턴 긋기, 이름 입력, 뒤로 가기(`app/app_shell.js`), 전체 화면, 앱을 내렸을 때 일시정지와 소리 끄기, 저장 유지를 확인했다. [ ] 사용자 확인 (실제 휴대폰: 소리, 끊김, 터치 감각).
   - 제작 도구 (kjblu PC): `%LOCALAPPDATA%/Android/jdk-21`, `Sdk`. 다른 PC에서는 같은 위치에 JDK 21과 Android SDK(platforms 37, build-tools 37)를 설치한다.
   - **서명 키:** 사용자 폴더의 `.pattern_on_fairy` (저장소에 넣지 않는다). 다른 PC에서 만들 때는 이 폴더를 복사한다. 키가 다르면 기존 앱을 지워야 새 버전을 설치할 수 있고 저장 데이터가 사라진다.
-  - **버전 번호 (2027-01-01 사용자 결정):** 처음 배포하는 버전을 0.1.0으로 한다 (안드로이드 versionCode 4, 아직 만들지 않음). 그 전에 내부 확인용으로 만든 옛 0.1.0·0.1.1·0.1.2(versionCode 1~3)는 이름을 바꾸지 않는다. 이 문서와 커밋 기록의 0.1.1·0.1.2는 모두 새 0.1.0보다 먼저 만든 것이다. versionCode는 되돌리지 않고 계속 올린다 (낮추면 이미 깔린 휴대폰에 덮어 설치할 수 없다).
+  - **버전 번호 (2027-01-01 사용자 결정):** 처음 배포하는 버전을 0.1.0으로 한다 (안드로이드 versionCode 4, 2027-01-01 만듦). 그 전에 내부 확인용으로 만든 옛 0.1.0·0.1.1·0.1.2(versionCode 1~3)는 이름을 바꾸지 않는다. 이 문서와 커밋 기록의 0.1.1·0.1.2는 모두 새 0.1.0보다 먼저 만든 것이다. versionCode는 되돌리지 않고 계속 올린다 (낮추면 이미 깔린 휴대폰에 덮어 설치할 수 없다).
   - 새 버전을 낼 때: `app/pc/package.json`, `app/mobile/package.json`의 `version`과 `app/mobile/android/app/build.gradle`의 `versionCode`(1씩 증가)·`versionName`을 올린다.
 
 - [x] **휴대폰 스피커 효과음 보정 (2027-01-01 사용자 결정, 앱 0.1.1):** 이어폰은 괜찮은데 휴대폰 스피커에서만 작게 들렸다. 주요 전투음 힘의 60~80%가 500Hz 아래라 작은 스피커가 못 내는 것이 원인으로 보인다. 안드로이드 앱에서 스피커로 들을 때만 저음을 줄이고 전체를 키운다 (중고음 약 3~5dB). 이어폰·블루투스·PC·배경 음악은 그대로. 값은 `sound.js`의 `speaker` [임시값], 연결은 `SoundFx.setSpeaker`, 기기 확인은 `MainActivity.java`의 `AudioOutput`. [ ] 사용자 확인 (실제 휴대폰: 크기, 이어폰을 꽂고 뺄 때 바뀌는지).
