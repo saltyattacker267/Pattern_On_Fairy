@@ -22,7 +22,7 @@
   var FRAME_GLOW = 46;      // 피버 테두리 안쪽 광채 두께
 
   // view: Balance.view, feverCfg: Balance.fever, mirrorGrid: 몬스터 필드 미러 그리드 (FieldRenderer가 매 프레임 갱신)
-  function FeverFx(view, combat, bus, sprites, partners, feverCfg, mirrorGrid) {
+  function FeverFx(view, combat, bus, sprites, partners, feverCfg, mirrorGrid, hitFxCfg) {
     this.view = view;
     this.combat = combat;
     this.sprites = sprites;
@@ -44,6 +44,8 @@
     this._bx1 = new Float32Array(BOLT_MAX);
     this._by1 = new Float32Array(BOLT_MAX);
     this._bt = new Float32Array(BOLT_MAX);
+    this._bDmg = new Float32Array(BOLT_MAX);
+    this._numbers = new POF.HitFx(hitFxCfg); // 맞은 자리의 피해 숫자 (Balance.feverHitFx)
     this._bShooter = new Int8Array(BOLT_MAX);
     this._bAlive = new Uint8Array(BOLT_MAX);
 
@@ -62,8 +64,8 @@
     for (i = 0; i <= Math.ceil(maxSec * 10); i++) this._secTexts.push((i / 10).toFixed(1) + '초');
 
     var self = this;
-    bus.on(E.FEVER_BOLT, function (shooter) {
-      self._spawnBolt(shooter);
+    bus.on(E.FEVER_BOLT, function (shooter, dmg) {
+      self._spawnBolt(shooter, dmg);
     });
     bus.on(E.FEVER_END, function (healed) {
       if (healed > 0) {
@@ -74,6 +76,7 @@
     bus.on(E.STAGE_STARTED, function () {
       self._healT = -1;
       self._shownPassion = 0;
+      self._numbers.reset();
       for (var k = 0; k < BOLT_MAX; k++) self._bAlive[k] = 0;
     });
   }
@@ -107,7 +110,7 @@
     return shooter < 0 ? this.cfg.heroColor : this.partners[shooter].color;
   };
 
-  FeverFx.prototype._spawnBolt = function (shooter) {
+  FeverFx.prototype._spawnBolt = function (shooter, dmg) {
     var slot = -1;
     for (var i = 0; i < BOLT_MAX; i++) {
       if (!this._bAlive[i]) {
@@ -125,6 +128,7 @@
     this._bx1[slot] = g.x[5] + ((n % 3) - 1) * spread;
     this._by1[slot] = g.y[5] + (((n / 3) | 0) % 3 - 1) * spread;
     this._bt[slot] = 0;
+    this._bDmg[slot] = dmg;
     this._bShooter[slot] = shooter;
     this._bAlive[slot] = 1;
   };
@@ -135,6 +139,8 @@
     if (this.combat.isFeverActive()) this._drawSpeedLines(ctx);
     this._drawPassion(ctx, realDt);
     this._drawBolts(ctx, realDt);
+    this._numbers.update(realDt);
+    this._numbers.drawNumbers(ctx);
     if (this._healT >= 0) {
       this._healT += realDt;
       if (this._healT >= HEAL_SEC) this._healT = -1;
@@ -335,8 +341,12 @@
     ctx.lineCap = 'round';
     for (var i = 0; i < BOLT_MAX; i++) {
       if (!this._bAlive[i]) continue;
-      this._bt[i] += realDt;
-      var t = this._bt[i];
+      var t = this._bt[i] + realDt;
+      // 맞는 순간 숫자를 띄운다 (보스가 기준선에 걸려 피해가 없으면 띄우지 않는다)
+      if (this._bt[i] < boltSec && t >= boltSec && this._bDmg[i] > 0) {
+        this._numbers.addNumber(this._bDmg[i], this._bx1[i], this._by1[i] + this._numbers.cfg.numberOffsetY, 'normal');
+      }
+      this._bt[i] = t;
       if (t >= boltSec + IMPACT_SEC) {
         this._bAlive[i] = 0;
         continue;

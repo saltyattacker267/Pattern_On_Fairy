@@ -89,6 +89,11 @@
 
     var self = this;
     bus.on(E.SKILL_HIT, function (slot) {
+      if (combat.lastSkillCrit) { // 치명타 스킬: 무리·보스 한가운데에 CRITICAL!
+        self._critT = 0;
+        self._critWait = 0;
+        self._critNode = 5;
+      }
       if (!partners[slot] || partners[slot].fx !== 'tear') return; // 다른 피해 스킬 연출은 StrikeFx
       self._slashT = 0;
       self._slashSlot = slot;

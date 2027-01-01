@@ -293,6 +293,7 @@
       self._strikeT = 0;
       self._strikeNode = node;
       self._strikeCrit = combat.lastHitCrit;
+      self._strikeHeavy = combat.isGroggy(); // 그로기 한 방
       self._impactDmg = dmg;
       self._impactWait = true;
       self._pickAttacker();
@@ -303,7 +304,8 @@
       self._whiteT = self.hitFx.cfg.whiteSec;
       self.swarm.hit(true);
       if (combat.isBoss() && !combat.isGroggy()) self.bossView.flinch(self.partners && self.partners[slot] ? self.partners[slot].color : STRIKE_COLOR);
-      self.hitFx.addNumber(dmg, self.grid.cx, self.grid.cy + self.hitFx.cfg.numberOffsetY, true);
+      var big = combat.lastSkillCrit; // 치명타면 CRITICAL! 글자(SkillFx) 아래에 더 크게
+      self.hitFx.addNumber(dmg, self.grid.cx, self.grid.cy + (big ? self.hitFx.cfg.critOffsetY : self.hitFx.cfg.numberOffsetY), big ? 'heavy' : combat.lastSkillFixed ? 'fixed' : 'crit');
     });
     // 스킬 직후 확정 치명타 (바로 뒤에 PATTERN_HIT가 온다): 그 동료가 직접 공격한다
     bus.on(E.PARTNER_PASSIVE, function (slot) {
@@ -518,10 +520,10 @@
     var node = this._strikeNode;
     this._whiteT = fx.cfg.whiteSec;
     if (this._strikeCrit) this._flash('#FFFFFF', 0.12); // 화면 번쩍임은 치명타만. 평소에는 맞은 적만 번쩍인다 (2026-12-30)
-    this.swarm.hit(this._strikeCrit); // 맞은 대상만 흔든다. 보스 구조물도 같은 흔들림 값을 쓴다
+    this.swarm.hit(this._strikeCrit || this._strikeHeavy); // 맞은 대상만 흔든다. 보스 구조물도 같은 흔들림 값을 쓴다
     if (node >= 1 && node <= 9) {
       fx.addNumber(this._impactDmg, this.grid.x[node],
-        this.grid.y[node] + (this._strikeCrit ? fx.cfg.critOffsetY : fx.cfg.numberOffsetY), this._strikeCrit);
+        this.grid.y[node] + (this._strikeCrit ? fx.cfg.critOffsetY : fx.cfg.numberOffsetY), this._strikeHeavy ? 'heavy' : this._strikeCrit ? 'crit' : 'normal');
       if (this.combat.isBoss() && !this.combat.isGroggy()) this.bossView.hit(this.grid.x[node], this.grid.y[node], this._strikeCrit, this._strikeColor());
     }
     if (this._heldHp >= 0) {

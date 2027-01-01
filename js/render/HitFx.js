@@ -11,13 +11,13 @@
     this._head = 0;
     this.max = cfg.numberMax;
     this.text = new Array(this.max);
-    this.crit = new Array(this.max);
+    this.style = new Array(this.max);      // cfg.styles의 항목
     this.x = new Float32Array(this.max);
     this.y = new Float32Array(this.max);
     this.age = new Float32Array(this.max); // 경과 시간 (-1: 빈 칸)
     for (var i = 0; i < this.max; i++) {
       this.text[i] = '';
-      this.crit[i] = false;
+      this.style[i] = cfg.styles.normal;
     }
     this.reset();
   }
@@ -26,12 +26,12 @@
     for (var i = 0; i < this.max; i++) this.age[i] = -1;
   };
 
-  // 피해 숫자 추가 (x, y: 숫자 중심의 시작 위치)
-  HitFx.prototype.addNumber = function (dmg, x, y, crit) {
+  // 피해 숫자 추가 (x, y: 숫자 중심의 시작 위치, style: cfg.styles의 이름)
+  HitFx.prototype.addNumber = function (dmg, x, y, style) {
     var i = this._head;
     this._head = (i + 1) % this.max;
     this.text[i] = String(Math.round(dmg));
-    this.crit[i] = crit;
+    this.style[i] = this.cfg.styles[style];
     this.x[i] = x;
     this.y[i] = y;
     this.age[i] = 0;
@@ -63,16 +63,17 @@
     for (var i = 0; i < this.max; i++) {
       if (this.age[i] < 0) continue;
       var p = this.age[i] / c.numberSec;
-      var pop = p < 0.18 ? 1.6 - p / 0.18 * 0.6 : 1; // 크게 튀어나와 제 크기로 줄어든다
+      var st = this.style[i];
+      var pop = p < 0.18 ? st.pop - p / 0.18 * (st.pop - 1) : 1; // 크게 튀어나와 제 크기로 줄어든다
       ctx.globalAlpha = p < 0.65 ? 1 : (1 - p) / 0.35;
       ctx.save();
       ctx.translate(this.x[i], this.y[i] - c.numberRisePx * p * (2 - p));
       ctx.scale(pop, pop);
-      ctx.font = this.crit[i] ? c.critFont : c.font;
+      ctx.font = st.font;
       ctx.lineWidth = 6;
-      ctx.strokeStyle = this.crit[i] ? '#5A1400' : '#1A1030';
+      ctx.strokeStyle = st.edge;
       ctx.strokeText(this.text[i], 0, 0);
-      ctx.fillStyle = this.crit[i] ? '#FFD23D' : '#FFFFFF';
+      ctx.fillStyle = st.fill;
       ctx.fillText(this.text[i], 0, 0);
       ctx.restore();
     }

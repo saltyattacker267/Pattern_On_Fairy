@@ -387,6 +387,8 @@
     this.critNext = false;    // 다음 참격 치명타 확정 (비요른 패시브)
     this.critSlot = -1;       // 치명타 확정을 건 동료 슬롯
     this.lastHitCrit = false; // 마지막 참격이 치명타였는지 (렌더러 표시용)
+    this.lastSkillCrit = false; // 마지막 동료 스킬 피해가 치명타였는지 (렌더러 표시용)
+    this.lastSkillFixed = false; // 마지막 동료 스킬 피해가 체력 비율 고정 피해였는지 (카스미, 렌더러 표시용)
 
     // 열정·피버 (기획서 4.5)
     this.passion = 0;          // 열정 (0 ~ feverCfg.passionMax)
@@ -658,6 +660,7 @@
       this.phaseIndex = this._calcPhase();
     } else if (this.profile) {
       this.formIndex = POF.FormationGen.pick(this.profile, this.random, -1);
+      if (this.tutorial && waveIndex === 0) this._fixForm(this.tutorial.firstForm);
       this.phaseIndex = 0;
     } else {
       this.formIndex = (this.random() * this.def.forms.length) | 0;
@@ -674,6 +677,19 @@
     if (lateSlot >= 0) this.bus.emit(E.PARTNER_PASSIVE, lateSlot);
     this.bus.emit(E.MONSTER_HP, this.hp, this.maxHp);
     this.bus.emit(E.MONSTER_PATTERN, this.kind === KIND_BOSS ? this.phaseIndex : this.formIndex);
+  };
+
+  // 튜토리얼 첫 몬스터: 대형 목록에서 nodes와 같은 자리를 고른다 (없으면 추첨한 대형 그대로)
+  StageCombat.prototype._fixForm = function (nodes) {
+    var sets = this.profile.sets;
+    for (var i = 0; i < sets.length; i++) {
+      var same = sets[i].length === nodes.length;
+      for (var j = 0; same && j < nodes.length; j++) same = sets[i].indexOf(nodes[j]) >= 0;
+      if (same) {
+        this.formIndex = i;
+        return;
+      }
+    }
   };
 
   // 필드 그리드 내 배치 가능 위치 수 = (열 - 2) x (행 - 2)
@@ -1727,20 +1743,33 @@
       this.critNext = false;
       this.bus.emit(E.PARTNER_PASSIVE, this.critSlot);
     } else {
-      var critChance = this.cfg.critChance + this.equip.crit;
-      var weakSlot = this._weakCritSlot();
-      var weakAdd = weakSlot >= 0 ? this.party[weakSlot].passive.critAdd : 0;
-      if (critChance + weakAdd > 0) {
-        var roll = this.random();
-        crit = roll < critChance + weakAdd;
-        // 패시브가 더해 준 확률 덕분에 치명타가 됐을 때만 발동 표시
-        if (crit && roll >= critChance) this.bus.emit(E.PARTNER_PASSIVE, weakSlot);
-      }
+      crit = this._rollCrit();
     }
     this.lastHitCrit = crit;
     var dmg = this.playerAttack() * (crit ? this.cfg.critMultiplier : 1);
     if (this.slashBuffTimer > 0) dmg += this.slashBuffAdd;
     return round2(dmg);
+  };
+
+  // 치명타 확률 추첨 (일반 공격과 동료 피해 스킬 공용): 장비 + 록사나 패시브. 확률이 0이면 난수를 쓰지 않는다
+  StageCombat.prototype._rollCrit = function () {
+    var critChance = this.cfg.critChance + this.equip.crit;
+    var weakSlot = this._weakCritSlot();
+    var weakAdd = weakSlot >= 0 ? this.party[weakSlot].passive.critAdd : 0;
+    if (critChance + weakAdd <= 0) return false;
+    var roll = this.random();
+    var crit = roll < critChance + weakAdd;
+    // 패시브가 더해 준 확률 덕분에 치명타가 됐을 때만 발동 표시
+    if (crit && roll >= critChance) this.bus.emit(E.PARTNER_PASSIVE, weakSlot);
+    return crit;
+  };
+
+  // 공격력에 비례하는 동료 스킬 피해. 치명타면 critMultiplier배 (2027-01-01 사용자 결정)
+  // 비요른의 확정 치명타(critNext)는 일반 공격 전용이라 쓰지 않는다
+  StageCombat.prototype._skillAttack = function (pct) {
+    this.lastSkillCrit = this._rollCrit();
+    this.lastSkillFixed = false;
+    return Math.round(this.playerAttack() * pct * (this.lastSkillCrit ? this.cfg.critMultiplier : 1));
   };
 
   // 적 체력이 낮을 때 치명타 확률을 올리는 동료 슬롯 (록사나). 조건이 아니면 -1
@@ -1762,6 +1791,8 @@
     this.critNext = false;
     this.critSlot = -1;
     this.lastHitCrit = false;
+    this.lastSkillCrit = false;
+    this.lastSkillFixed = false;
     this.invulnTimer = 0;
     this.freezeTimer = 0;
     this.stunTimer = 0;
@@ -1909,16 +1940,20 @@
     this.missImmune = this.skillCfg.missImmuneSec;
     var act = pd.active;
     if (act.type === 'halve') {
-      // 현재 체력 비율 피해 (올림)와 최소 피해(공격력 비율) 중 큰 값, 보스는 공격력 비율 피해 (2026-12-27 사용자 결정, 이전 즉사)
+      // 현재 체력 비율 고정 피해(올림)와 공격력 비율 피해 중 큰 값, 보스는 공격력 비율 피해만 (2026-12-27 사용자 결정, 이전 즉사)
       var boss = this.kind === KIND_BOSS;
-      var dmg = Math.round(this.playerAttack() * (boss ? act.bossPct : act.minPct));
-      if (!boss) dmg = Math.max(dmg, Math.ceil(this.hp * act.hpPct));
+      // 공격력 피해는 항상 치명타다 (250% x 2 = 500%). 체력 비율 피해는 치명타와 상관없는 고정 피해다 (2027-01-01 사용자 결정)
+      var dmg = Math.round(this.playerAttack() * (boss ? act.bossPct : act.minPct) * this.cfg.critMultiplier);
+      var fixed = boss ? 0 : Math.ceil(this.hp * act.hpPct);
+      this.lastSkillFixed = fixed > dmg;
+      this.lastSkillCrit = !this.lastSkillFixed;
+      if (this.lastSkillFixed) dmg = fixed;
       this._skillDamage(slot, dmg);
     } else if (act.type === 'slashBuff') {
       this.slashBuffTimer = act.sec;
       this.slashBuffAdd = Math.round(this.playerAttack() * act.addPct);
     } else if (act.type === 'strike') {
-      this._skillDamage(slot, Math.round(this.playerAttack() * act.atkPct));
+      this._skillDamage(slot, this._skillAttack(act.atkPct));
       if (act.ropeMult) {
         this.ropeMult = act.ropeMult;
         this.ropeSlot = slot;

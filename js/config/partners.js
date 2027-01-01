@@ -14,7 +14,7 @@
 //   look: 얼굴이 보는 방향 (1 오른쪽, -1 왼쪽). 왼쪽 슬롯은 오른쪽, 오른쪽 슬롯은 왼쪽을 보게 좌우를 뒤집어 그린다
 // - color: 패널 테두리·에너지 게이지 색 (기획서 5장 동료 상징색)
 // - active: 액티브 스킬 (게이지 완충 시 패널 터치/스킬 키로 발동, 쿨타임 없음, label은 컷인 표시: 컨셉에 맞는 이름)
-//     halve: 적의 현재 체력 x hpPct 피해 (최소 공격력 x minPct), 보스는 공격력 x bossPct 피해 / slashBuff: sec초간 일반 참격마다 공격력 x addPct 추가 피해
+//     halve: 적의 현재 체력 x hpPct 고정 피해와 공격력 x minPct 피해(항상 치명타, 곱하기 전 값) 중 큰 쪽, 보스는 공격력 x bossPct 피해(항상 치명타)만 / slashBuff: sec초간 일반 참격마다 공격력 x addPct 추가 피해
 //     strike: 공격력 x atkPct 피해. stunSec가 있으면 그동안 적 공격 타이머 정지, ropeMult가 있으면 다음 타격까지 밧줄이 1/ropeMult 속도로 탄다
 //       healPct가 있으면 체력을 공격력 x healPct 회복, defPct가 있으면 defSec초간 받는 피해 x (1 - defPct), chargePct가 있으면 피버(무한 전투) 또는 자기 게이지(일반 전투)를 그 비율만큼 충전
 //       vulnPct가 있으면 맞은 적이 vulnSec초간 받는 피해 x (1 + vulnPct) (그 적에게만, 다시 맞히면 시간만 다시 채움)
@@ -52,11 +52,11 @@
       kasumi: {
         id: 'kasumi', name: '카스미', color: '#B36BFF', backScale: 1.06, fx: 'tear', gaugeCells: 6, card: { cx: 0.56, top: 0.10, faceY: 0.225 }, face: { x: 0.625, y: 0.260, size: 0.067, look: 1 }, backHead: { x: 0.48, y: 0.128 },
         wings: { sec: 0.50, lag: 0.30, beats: 2, left: { root: 0.4832, tip: 0.0515 }, right: { root: 0.5417, tip: 0.9259 }, clear: true },
-        active: { type: 'halve', hpPct: 0.5, minPct: 5.0, bossPct: 5.0, label: '그림자 가르기' }, // 액티브 이름을 바꾸면 skill_text_bake.py를 다시 실행한다 (컷인 글자 그림)
+        active: { type: 'halve', hpPct: 0.5, minPct: 2.5, bossPct: 2.5, label: '그림자 가르기' }, // 액티브 이름을 바꾸면 skill_text_bake.py를 다시 실행한다 (컷인 글자 그림)
         passive: { type: 'missShield', count: 1, label: '그림자 잔상' },
-        // 현재 체력 절반(hpPct)은 고정 (2026-12-27 사용자 결정)
+        // 현재 체력 비율(hpPct)은 고정 (2026-12-27 사용자 결정)
         growth: [
-          { skill: 'active', key: 'minPct', fmt: 'pct', label: '최소 피해' },
+          { skill: 'active', key: 'minPct', fmt: 'pct', label: '공격력 피해' },
           { skill: 'active', key: 'bossPct', fmt: 'pct', label: '보스 피해' }
         ]
       },
@@ -194,7 +194,7 @@
     // card가 없으면 기본 크롭 (cx 0.5, faceY 0.22).
     catalog: [
       { id: 'kasumi', name: '카스미', grade: 5, color: '#B36BFF', element: '심연',
-        active: '적의 현재 체력 절반 피해, 최소 공격력의 {minPct} (보스는 공격력의 {bossPct} 피해)', passive: '첫 오입력(Miss) 1회 무효: 공격 타이머가 줄지 않고 콤보도 유지 (무한 전투는 보스를 잡을 때마다 다시 충전)' },
+        active: '현재 체력의 50% 고정 피해 또는 공격력의 {minPct} 피해(100% 확률로 치명타) (보스는 공격력 피해만 적용)', passive: '첫 오입력(Miss) 1회 무효: 공격 타이머가 줄지 않고 콤보도 유지 (무한 전투는 보스를 잡을 때마다 다시 충전)' },
       { id: 'ada', name: '에이다', grade: 4, color: '#FFC83D', element: '시간',
         active: '적 공격 타이머를 처음으로 되돌리고 {sec}간 절반 속도로 늦춤, 그동안 콤보가 끊기지 않음', passive: '중갑·암살 몬스터와 보스의 첫 공격이 {lateSec} 늦어짐' },
       { id: 'bjorn', name: '비요른', grade: 4, color: '#FF5A3A', element: '화염',

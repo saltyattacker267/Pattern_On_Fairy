@@ -47,6 +47,7 @@
     season: { every: 10, steps: 10, gem: 200 },
 
     // 통합 소환 (페어리 + 아티팩트). Gem 사용
+    // 5성 5 → 2%, 4성 20 → 23% (2027-01-01 사용자 결정: 50회 천장이 의미 있게)
     summon: {
       cost1: 100,
       cost10: 1000,
@@ -55,15 +56,15 @@
       // 아티팩트 grade: 3 전설 / 2 영웅 / 1 희귀. 일반은 나오지 않는다 (2026-12-31 사용자 결정)
       tables: {
         proto: [
-          { kind: 'partner', grade: 5, weight: 5, high: true, sure: true },
-          { kind: 'partner', grade: 4, weight: 20, high: true, sure: true },
+          { kind: 'partner', grade: 5, weight: 2, high: true, sure: true },
+          { kind: 'partner', grade: 4, weight: 23, high: true, sure: true },
           { kind: 'artifact', grade: 3, weight: 3, high: true }, // 시작 Gem으로 바로 50회를 뽑을 수 있어 6에서 낮춤 (2026-12-31 사용자 결정)
           { kind: 'artifact', grade: 2, weight: 23, high: false },
           { kind: 'artifact', grade: 1, weight: 49, high: false }
         ],
         release: [
-          { kind: 'partner', grade: 5, weight: 5, high: true, sure: true },
-          { kind: 'partner', grade: 4, weight: 20, high: true, sure: true },
+          { kind: 'partner', grade: 5, weight: 2, high: true, sure: true },
+          { kind: 'partner', grade: 4, weight: 23, high: true, sure: true },
           { kind: 'artifact', grade: 3, weight: 3, high: true },
           { kind: 'artifact', grade: 2, weight: 10, high: false },
           { kind: 'artifact', grade: 1, weight: 62, high: false }

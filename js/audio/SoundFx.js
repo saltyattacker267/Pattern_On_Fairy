@@ -266,7 +266,7 @@
       if (full && !self._full[slot]) self.play('ready');
       self._full[slot] = full;
     });
-    on(E.SKILL_HIT, 'hit');
+    bus.on(E.SKILL_HIT, function () { self.impact(combat.lastSkillCrit || combat.lastSkillFixed); }); // 카스미의 고정 피해도 강한 타격음 (2027-01-01 사용자 결정)
   };
 
   SoundFx.prototype.impact = function (crit) {

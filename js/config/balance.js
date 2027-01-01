@@ -74,6 +74,7 @@
       critMultiplier: 2.0,   // 치명타 시 기본 공격력 배율 (기획서 4.1, 추가 피해 버프는 배율 밖에서 더함)
       missRopeBurnSec: 0.5,  // [임시값] 오입력 시 밧줄 공격 타이머 감소 (2026-12-12 하트 1.0 차감에서 변경, 기획서 4.1 미갱신)
       patternGraceSec: 0.25, // [임시값] 그을 궤적이 바뀌거나 입력 잠금이 풀린 직후, 틀린 입력을 Miss로 치지 않는 시간 (2026-12-29 사용자 승인)
+      blockTrace: { holdSec: 0.15, fadeSec: 0.2 }, // [임시값] 방어·그로기 타격으로 끝난 선을 그대로 보여 주는 시간, 그 뒤 흐려지는 시간 (연출만, 2027-01-01 사용자 결정)
       staggerAddSec: 1.0,    // [조정 중] 피격 후 체력이 남으면 공격 타이머 잔여 시간 가산 (기획서 4.3은 0.5, 2026-12-10 플레이 피드백으로 1.0 시험)
       holdRepeatSec: 1.5,    // 홀딩 연타 주기 (기획서 4.1)
       // 요정 섬광 돌진 + 끝 노드 타격 폭발. 종료 후 모핑/이동/페이즈 전환/처치 반응
@@ -168,10 +169,10 @@
           boss:     { base: 100, perTier: 30 }
         },
         attackBase: 5,                // [임시값] 적 공격 피해 = base + perTier x 강화량 (소수점 버림)
-        attackPerTier: 3,             // [임시값]
+        attackPerTier: 2.5,           // [임시값] (3 → 2.5, 2027-01-01 사용자 결정: 풀 장비로도 100마리가 어려움)
         // 뒤로 갈수록 가팔라지는 정도 (2026-12-27 사용자 피드백 "한 판이 너무 길다").
         // 체력·공격력만 올리면 잘 피하는 사람의 한 판은 거의 줄지 않아 밧줄 시간도 함께 줄인다.
-        tierAccel: 0.1,               // [임시값]
+        tierAccel: 0.05,              // [임시값] (0.1 → 0.05, 2027-01-01 사용자 결정)
         ropeCutPerTier: 0.03,         // [임시값] 단계마다 줄어드는 밧줄 시간 비율 (그로기 밧줄 제외)
         ropeMinRatio: 0.5,            // [임시값] 밧줄 시간 하한 (원래 시간 대비)
         introRate: 2,                 // [임시값] 두 번째 보스부터 등장 연출 재생 속도 (기획서 3.5)
@@ -657,8 +658,24 @@
       numberRisePx: 38,      // 피해 숫자가 떠오르는 높이
       numberOffsetY: -14,    // 노드 중심에서 숫자 시작 높이
       critOffsetY: 34,       // 치명타 숫자 시작 높이 (CRITICAL! 글자 아래)
-      font: 'bold 28px GameFont, sans-serif',
-      critFont: 'bold 38px GameFont, sans-serif'
+      // 숫자 모양 [임시값]. heavy: 그로기 한 방과 치명타 스킬 (2027-01-01 사용자 결정: 강하게 때린 느낌)
+      styles: {
+        normal: { font: 'bold 28px GameFont, sans-serif', fill: '#FFFFFF', edge: '#1A1030', pop: 1.6 },
+        crit: { font: 'bold 38px GameFont, sans-serif', fill: '#FFD23D', edge: '#5A1400', pop: 1.6 },
+        heavy: { font: 'bold 52px GameFont, sans-serif', fill: '#FF6A2A', edge: '#3A0400', pop: 1.9 },
+        fixed: { font: 'bold 52px GameFont, sans-serif', fill: '#B36BFF', edge: '#1E0638', pop: 1.9 } // 카스미의 체력 비율 고정 피해 (상징색 보라, CRITICAL! 없음)
+      }
+    },
+
+    // 피버 난타의 피해 숫자: 투사체가 맞은 자리에 뜬다 (2027-01-01 사용자 결정) [임시값]
+    feverHitFx: {
+      numberMax: 12,
+      numberSec: 0.5,
+      numberRisePx: 30,
+      numberOffsetY: -12,
+      styles: {
+        normal: { font: 'bold 26px GameFont, sans-serif', fill: '#FFF0B0', edge: '#5A2A00', pop: 1.5 }
+      }
     },
 
     // 기믹 효과 그림의 크기 (칸 크기 비율) [임시값]

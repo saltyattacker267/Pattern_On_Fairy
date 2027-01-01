@@ -994,7 +994,8 @@ body {
 .guide-dim { fill: rgba(5, 5, 15, 0.72); }
 .guide-edge { fill: none; stroke: #FFE27A; stroke-width: 3; animation: guide-edge 1.1s ease-in-out infinite alternate; }
 .guide-trail { fill: none; stroke: rgba(255, 226, 122, 0.75); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 15; }
-.guide-hand { position: absolute; display: none; width: calc(var(--u) * 92); transform-origin: 10% 11%; pointer-events: none; filter: drop-shadow(0 calc(var(--u) * 3) calc(var(--u) * 4) rgba(0, 0, 0, 0.6)); }
+.guide-ripple { position: absolute; display: none; width: calc(var(--u) * 96); height: calc(var(--u) * 96); box-sizing: border-box; border: calc(var(--u) * 5) solid #FFE9A8; border-radius: 50%; pointer-events: none; box-shadow: 0 0 calc(var(--u) * 10) rgba(255, 216, 107, 0.9); }
+.guide-hand { position: absolute; display: none; width: calc(var(--u) * 92); transform-origin: 22% 6%; pointer-events: none; filter: drop-shadow(0 calc(var(--u) * 3) calc(var(--u) * 4) rgba(0, 0, 0, 0.6)); }
 .guide-panel {
   position: absolute; left: 50%; bottom: calc(var(--u) * 376); width: calc(var(--u) * 440); transform: translateX(-50%); box-sizing: border-box;
   padding: calc(var(--u) * 16) calc(var(--u) * 14) calc(var(--u) * 12); text-align: center; pointer-events: none;

@@ -49,6 +49,7 @@
     boss: B.boss
   });
   var gridRenderer = new POF.GridRenderer(inputGrid, mirrorGrid, path, drag, combat);
+  gridRenderer.blockTrace = B.combat.blockTrace;
   gridRenderer.sprites = sprites;
   gridRenderer.ringSize = B.fxView.runeInput;
   fieldRenderer.traceRenderer = gridRenderer; // 은폐 중에는 그은 궤적을 덮개 밑에 그린다
@@ -138,7 +139,7 @@
   fieldRenderer.iceFx = new POF.IceFx(B.iceFx, combat, bus, sprites); // 얼음은 몬스터 앞뒤에 그려야 해서 FieldRenderer가 부른다
   var edgeFx = new POF.EdgeFx(V, combat, bus, party, B.edgeFx);
   // 열정 게이지·피버 연출 (기획서 4.5)
-  var feverFx = new POF.FeverFx(V, combat, bus, sprites, party, B.fever, mirrorGrid);
+  var feverFx = new POF.FeverFx(V, combat, bus, sprites, party, B.fever, mirrorGrid, B.feverHitFx);
 
   // 저장된 편성을 전투에 적용 (보유 + 스킬 구현된 동료만, 아니면 빈 슬롯)
   var testParty = ['', '']; // 디버그 패널에서 고른 시험 편성 ('': 저장된 편성 사용)
@@ -292,7 +293,7 @@
       feverFx.renderField(ctx, realDt);
       if (hurtAmp > 0) ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
       edgeFx.render(ctx, realDt);
-      gridRenderer.render(ctx);
+      gridRenderer.render(ctx, realDt);
       partyHud.render(ctx, realDt);
       skillFx.renderOverlay(ctx, realDt);
       feverFx.renderOverlay(ctx);
@@ -311,7 +312,8 @@
     if (result === POF.StageCombat.STROKE_PROGRESS || result === POF.StageCombat.STROKE_HIT) sound.node();
     if (result === POF.StageCombat.STROKE_PROGRESS) return result;
     strokeLocked = true;
-    // 정타는 홀딩 중 궤적을 유지해 보여주고, 그 외에는 즉시 지운다
+    if (result === POF.StageCombat.STROKE_BLOCK) gridRenderer.keepStroke();
+    // 정타는 홀딩 중 궤적을 유지해 보여주고, 그 외에는 즉시 지운다 (방어는 끝난 선만 잠깐 남긴다)
     if (result !== POF.StageCombat.STROKE_HIT) path.reset();
     return result;
   }
@@ -547,7 +549,7 @@
     else if (warmAt === 6) fieldRenderer.renderFront(ctx, 0);
     else if (warmAt === 7) {
       feverFx.renderField(ctx, 0);
-      gridRenderer.render(ctx);
+      gridRenderer.render(ctx, 0);
     } else partyHud.render(ctx, 0);
     warmAt = warmAt < 8 ? warmAt + 1 : -1;
   }

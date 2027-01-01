@@ -27,6 +27,7 @@
     this._t = 0;
     this._advance = false;
     this._handAnim = null;
+    this._rippleAnim = null;
     this._keyAnims = [];
     this.pc = !(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
 
@@ -47,6 +48,8 @@
     this._keys = document.createElementNS(SVG, 'g');
     svg.appendChild(this._keys);
     box.appendChild(svg);
+    this._ripple = el('div', 'guide-ripple');
+    box.appendChild(this._ripple);
     this._hand = el('img', 'guide-hand');
     this._hand.src = cfg.handImage;
     this._hand.alt = '';
@@ -281,15 +284,24 @@
     this._playHand(frames, total * this.cfg.handNodeSec * 1000);
   };
 
-  // 손이 한 곳을 톡톡 누르는 모습
+  // 손이 한 곳을 톡톡 누르는 모습. 누르는 순간 손끝에서 원이 퍼진다
   TutorialGuide.prototype._playTap = function (r) {
-    var p = { x: r.x + r.w * 0.5, y: r.y + r.h * 0.45 };
+    var p = { x: r.x + r.w * 0.5, y: r.y + r.h * 0.5 };
     this._playHand([this._frame(p, 1.25, 1, 0), this._frame(p, 0.95, 1, 0.45), this._frame(p, 1.25, 1, 1)], 900);
+    this._ripple.style.left = p.x / this.view.width * 100 + '%';
+    this._ripple.style.top = p.y / this.view.height * 100 + '%';
+    this._ripple.style.display = 'block';
+    this._rippleAnim = this._ripple.animate([
+      { transform: 'translate(-50%, -50%) scale(0.2)', opacity: 0, offset: 0 },
+      { transform: 'translate(-50%, -50%) scale(0.2)', opacity: 0, offset: 0.4 },
+      { transform: 'translate(-50%, -50%) scale(0.35)', opacity: 1, offset: 0.45 },
+      { transform: 'translate(-50%, -50%) scale(1)', opacity: 0, offset: 1 }
+    ], { duration: 900, iterations: Infinity });
   };
 
   TutorialGuide.prototype._frame = function (p, scale, opacity, offset) {
     return { left: p.x / this.view.width * 100 + '%', top: p.y / this.view.height * 100 + '%',
-      transform: 'translate(-10%, -11%) scale(' + scale + ')', opacity: opacity, offset: offset };
+      transform: 'translate(-22%, -6%) scale(' + scale + ')', opacity: opacity, offset: offset };
   };
 
   TutorialGuide.prototype._playHand = function (frames, ms) {
@@ -301,14 +313,21 @@
     if (this._handAnim) this._handAnim.cancel();
     this._handAnim = null;
     this._hand.style.display = 'none';
+    if (this._rippleAnim) this._rippleAnim.cancel();
+    this._rippleAnim = null;
+    this._ripple.style.display = 'none';
     this._trail.setAttribute('points', '');
     for (var i = 0; i < this._keyAnims.length; i++) this._keyAnims[i].cancel();
     this._keyAnims.length = 0;
     this._keys.textContent = '';
   };
 
-  // 무리 대형(순서 없는 노드 묶음)을 한 번에 이을 수 있는 가장 짧은 순서. 대형에 없는 노드는 지나지 않는다
+  // 사람이 긋기 편한 순서: 위에서 아래로, 같은 줄이면 왼쪽에서 오른쪽으로 (2027-01-01 사용자 결정)
+  var READ_ORDER = [7, 8, 9, 4, 5, 6, 1, 2, 3];
+
+  // 무리 대형(순서 없는 노드 묶음)을 한 번에 이을 수 있는 가장 짧은 순서. 길이가 같으면 READ_ORDER가 앞선 쪽. 대형에 없는 노드는 지나지 않는다
   TutorialGuide.traceOrder = function (set) {
+    var nodes = READ_ORDER.filter(function (n) { return set.indexOf(n) >= 0; });
     var best = null;
     var bestLen = Infinity;
     var order = [];
@@ -318,14 +337,14 @@
       return Math.sqrt(dx * dx + dy * dy);
     }
     function dfs(len) {
-      if (len >= bestLen) return;
+      if (len >= bestLen - 1e-9) return; // 길이가 같으면 먼저 찾은 순서를 쓴다
       if (order.length === set.length) {
         best = order.slice();
         bestLen = len;
         return;
       }
-      for (var i = 0; i < set.length; i++) {
-        var n = set[i];
+      for (var i = 0; i < nodes.length; i++) {
+        var n = nodes[i];
         if (order.indexOf(n) >= 0) continue;
         var step = 0;
         if (order.length > 0) {
