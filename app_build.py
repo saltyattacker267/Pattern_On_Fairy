@@ -93,6 +93,7 @@ def main():
         sys.exit('[FAIL] index.html에서 앱 설정을 넣을 자리를 찾지 못했습니다')
     html = html.replace(mark, APP_CONFIG + mark).replace('Pattern on Fairy - Prototype', 'Pattern on Fairy')
     shutil.copyfile(os.path.join(ROOT, 'app', 'app_shell.js'), os.path.join(OUT, 'app_shell.js'))
+    shutil.copyfile(os.path.join(ROOT, 'app', 'licenses.txt'), os.path.join(OUT, 'licenses.txt'))  # 글꼴과 오픈 소스 라이선스 고지
     html = html.replace('</body>', '  <script src="app_shell.js"></script>\n</body>')
     with open(os.path.join(OUT, 'index.html'), 'w', encoding='utf-8', newline='\n') as f:
         f.write(html)
