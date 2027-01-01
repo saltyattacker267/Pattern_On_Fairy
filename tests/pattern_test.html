@@ -497,6 +497,22 @@
       c2.update(gcfg.scatterSec);
       c2.update(gcfg.appearSec);
     }
+    check('그로기: 끝나면 결빙·기절도 함께 풀림 (약점을 맞힘, 밧줄 소진)', [true, false].every(function (hit) {
+      var c2 = bossCombatNoGimmick(1);
+      toGroggy(c2);
+      c2.freezeTimer = 2;
+      c2.stunTimer = 1.5;
+      var kept = c2.isGroggy() && c2.isRopeStopped();
+      if (hit) {
+        var weak = c2.currentPattern();
+        c2.judgeStroke(weak, weak.length);
+        c2.update(cfg.strikeSec);
+      } else {
+        c2.ringTimer = 0;
+        c2.update(0.01);
+      }
+      return kept && c2.state === SC.STATE_PHASE && c2.freezeTimer === 0 && c2.stunTimer === 0 && !c2.isRopeStopped();
+    }));
     var grBus = new POF.EventBus();
     var grEvt = [];
     grBus.on(POF.Events.GROGGY_END, function (h) { grEvt.push(h); });
@@ -1267,6 +1283,76 @@
     c.update(bcfg.phaseShiftSec);
     check('오버로드: 기준선 타격이 6타째면 다음 페이즈 시작 직후 균열 -> 은폐', c.phaseIndex === 1 && c.state === SC.STATE_ASSAULT && c.gimmickPending &&
       owPass(c) && c.gimmickWarnTime() === 0);
+    // 결빙·기절 중에는 기믹을 미룬다 (2027-01-01 사용자 결정)
+    function stopHits(c2, n, key) { // 상태를 유지한 채 n번 타격
+      for (var h = 0; h < n; h++) {
+        c2[key] = 5;
+        spHits(c2, 1, c2.maxHp);
+      }
+    }
+    function fired(c2) { return c2.state === SC.STATE_ASSAULT || c2.gimmickWarnTime() >= 0 || c2.isGuarding(); }
+    ['freezeTimer', 'stunTimer'].forEach(function (key) {
+      [0, 1, 2, 3].forEach(function (si) {
+        var c2 = bossCombat(si);
+        var every = c2.gimmick.everyHits[0];
+        stopHits(c2, every * 2 + 1, key);
+        var held = !fired(c2) && c2.gimmickPending && c2.gimmickHits === 0;
+        c2.update(0.1);
+        held = held && !fired(c2);
+        c2[key] = 0;
+        c2.update(0.01);
+        check('기믹 미루기: ' + bosses[si].name + ' ' + key + ' 중에는 대기, 풀리면 한 번만 발동', held && fired(c2) && !c2.gimmickPending);
+      });
+    });
+    c = bossCombat(4);
+    stopHits(c, 6, 'stunTimer');
+    check('기믹 미루기: 오버로드는 균열과 은폐 모두 대기', !fired(c) && c.assaultPending && c.gimmickPending && c.gimmickHits === 6);
+    c.stunTimer = 0;
+    c.update(0.01);
+    check('기믹 미루기: 풀리면 균열, 막은 뒤 은폐 예고', c.state === SC.STATE_ASSAULT && owPass(c) && c.gimmickWarnTime() === 0 && !c.assaultPending && !c.gimmickPending);
+    c.update(0.2);
+    var heldWarn = c.gimmickWarnTime();
+    c.stunTimer = 1;
+    c.update(0.9);
+    check('기믹 미루기: 오버로드 예고는 기절 중 멈춤', heldWarn > 0 && approx(c.gimmickWarnTime(), heldWarn) && !c.isConcealed());
+    c.update(0.11);
+    c.update(bosses[4].warnSec);
+    check('기믹 미루기: 풀리면 예고가 이어져 은폐 적용', c.isConcealed());
+    c = bossCombat(4);
+    c.gimmickHits = 5;
+    spHits(c, 1, 250);
+    c.update(c.assaultExitSec() + c.assaultEnterSec());
+    c.freezeTimer = 1;
+    c.judgeStroke(c.guardNodes, 3);
+    c.update(0.5);
+    check('기믹 미루기: 결빙 중에 균열을 막으면 겹친 기믹은 풀린 뒤', !c.isGuarding() && c.gimmickWarnTime() === -1 && c.gimmickPending);
+    c.update(0.51);
+    check('기믹 미루기: 결빙이 풀리면 겹친 기믹 발동', c.gimmickWarnTime() >= 0 && !c.gimmickPending);
+    c = bossCombat(0);
+    stopHits(c, 2, 'stunTimer');
+    c._startGroggy();
+    passGroggy(c);
+    c.update(bcfg.phaseShiftSec + 0.01);
+    check('기믹 미루기: 대기 중 그로기에 들어가면 취소', c.state === SC.STATE_BATTLE && !fired(c) && !c.gimmickPending);
+    [0, 1, 2, 3, 4].forEach(function (si) { // 강습 몬스터
+      var c2 = newCombat(si);
+      spawnKind(c2, 2);
+      c2.hp = c2.maxHp = 1000;
+      var types = [];
+      c2._fireGimmick = function () { types.push(1); SC.prototype._fireGimmick.call(c2); };
+      for (var h = 0; h < 5; h++) {
+        c2.stunTimer = 5;
+        var pt = c2.currentPattern();
+        c2.judgeStroke(pt, pt.length);
+        c2.cancelHold();
+        c2.update(cfg.strikeSec);
+      }
+      var held = types.length === 0 && c2.gimmickPending;
+      c2.stunTimer = 0;
+      c2.update(0.01);
+      c2.update(0.01);
+      check('기믹 미루기: 강습 몬스터 스테이지 ' + (si + 1), held && types.length === 1 && !c2.gimmickPending);
+    });
     // 평행이동 배치 중 가린 줄 위치 (오버로드 궤적은 3x3을 꽉 채워 밀리지 않으므로 와이번 낙뢰 [8-5-2]로 검사)
     c = bossCombat(1);
     c.concealLine = 1;           // 원래 위치 기준 가운데 세로줄 (8-5-2)

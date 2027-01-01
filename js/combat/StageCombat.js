@@ -324,8 +324,8 @@
     this.concealLine = -1;    // 은폐할 줄 (0~2 세로줄 / 3~5 가로줄, 평행이동 0 기준, -1: 없음). 예고 시작 때 정한다
     this.gimmickHits = 0;     // 현재 페이즈에서 기믹 발동 후 누적 타격 수
     this.gimmickWarn = -1;    // 기믹 예고 경과 시간 (-1: 예고 없음)
-    this.gimmickPending = false; // 페이즈 전환 연출(또는 겹친 측면 강습) 후 발동할 기믹
-    this.assaultPending = false; // 페이즈 전환 연출 후 시작할 측면 강습 (assaultEvery 보스)
+    this.gimmickPending = false; // 페이즈 전환 연출(또는 겹친 측면 강습, 결빙·기절) 후 발동할 기믹
+    this.assaultPending = false; // 페이즈 전환 연출(또는 결빙·기절) 후 시작할 측면 강습 (assaultEvery 보스)
     this.guarding = false;    // 발톱 방어 중
     this.guardNodes = null;   // 방어 궤적 (GUARD_RIGHT / GUARD_LEFT)
     this.groggy = false;      // 그로기 중 (약점 4노드를 순서 없이 이으면 끝난다)
@@ -1036,9 +1036,12 @@
         // 발톱 방어 실패: 공격을 맞고 본래 궤적으로 복귀
         if (this.guarding && this.state === STATE_BATTLE) this._endGuard();
       }
+      // 결빙·기절 동안 미뤄 둔 기믹은 풀리면 발동한다 (타격 연출 중이면 그 타격의 반응에서)
+      if ((this.assaultPending || this.gimmickPending) && this.state === STATE_BATTLE && !this.groggy && !this.guarding &&
+          this.strikeTimer <= 0 && !this.isRopeStopped()) this._firePending();
       // 기믹 예고는 타격 반응보다 먼저 진행한다 (반응에서 시작된 예고는 다음 프레임부터 흐름)
-      // 방어 중에는 예고를 멈췄다가 방어가 끝나면 이어 간다
-      if (this.gimmickWarn >= 0 && this.state === STATE_BATTLE && !this.guarding) {
+      // 방어 중이나 결빙·기절 중에는 예고를 멈췄다가 끝나면 이어 간다
+      if (this.gimmickWarn >= 0 && this.state === STATE_BATTLE && !this.guarding && !this.isRopeStopped()) {
         this.gimmickWarn += dt;
         if (this.gimmickWarn >= this.gimmickWarnSec()) this._applyGimmick();
       }
@@ -1295,6 +1298,11 @@
     if (this.chainLeft > 0) this._chainHit();
     else if (this.concealLeft > 0) this._concealHit();
     this._addTrackHit();
+    if (!this.isRopeStopped()) this._firePending(); // 결빙·기절 중이면 풀릴 때까지 미룬다 (2027-01-01 사용자 결정)
+  };
+
+  // 대기 중인 기믹을 발동한다. 측면 강습이 먼저이고, 함께 걸린 기믹은 방어가 끝난 뒤 이어진다.
+  StageCombat.prototype._firePending = function () {
     if (this.assaultPending) {
       this.assaultPending = false;
       this._startSideAssault(false);
@@ -1308,8 +1316,9 @@
   StageCombat.prototype._addTrackHit = function () {
     var gm = this.gimmick;
     this.gimmickHits++;
-    this.assaultPending = this.gimmickHits % gm.assaultEvery === 0;
-    this.gimmickPending = this.gimmickWarn < 0 && this.gimmickHits % gm.everyHits[this.phaseIndex] === 0;
+    // 이미 미뤄 둔 것이 있으면 그대로 둔다 (여러 번 쌓이지 않는다)
+    this.assaultPending = this.assaultPending || this.gimmickHits % gm.assaultEvery === 0;
+    this.gimmickPending = this.gimmickPending || (this.gimmickWarn < 0 && this.gimmickHits % gm.everyHits[this.phaseIndex] === 0);
     if (this.gimmickPending) {
       this.chainLeft = 0;
       this.concealLeft = 0;
@@ -1422,8 +1431,11 @@
   };
 
   // 타격을 세고 조건이 차면 바로 발동. 발동하면 true.
+  // 결빙·기절 중이면 풀릴 때까지 미루고, 미루는 동안의 타격은 세지 않는다 (2027-01-01 사용자 결정)
   StageCombat.prototype._countGimmickHit = function () {
-    if (!this._addGimmickHit()) return false;
+    if (!this.gimmickPending) this.gimmickPending = this._addGimmickHit();
+    if (!this.gimmickPending || this.isRopeStopped()) return false;
+    this.gimmickPending = false;
     this._fireGimmick();
     return true;
   };
@@ -1566,8 +1578,8 @@
     this.guardNodes = null;
     this._clearDual();
     this.bus.emit(E.MONSTER_PATTERN, this.kind === KIND_BOSS ? this.phaseIndex : this.formIndex);
-    // 같은 타격에 겹쳤던 기믹을 이어서 발동
-    if (this.gimmickPending) {
+    // 같은 타격에 겹쳤던 기믹을 이어서 발동 (결빙·기절 중이면 풀린 뒤)
+    if (this.gimmickPending && !this.isRopeStopped()) {
       this.gimmickPending = false;
       this._fireGimmick();
     }
@@ -1693,6 +1705,8 @@
   // 그로기 종료 -> 다음 페이즈 전환 연출. 기준선에 닿게 한 타격을 기믹 횟수에 센다 (조건이 차면 연출 후 발동).
   StageCombat.prototype._endGroggy = function (hit) {
     this.groggy = false;
+    this.freezeTimer = 0; // 결빙·기절은 그로기와 함께 풀린다 (2027-01-01 사용자 결정)
+    this.stunTimer = 0;
     this.strikeTimer = 0;
     this.phaseIndex++;
     this.shiftIndex = 0;

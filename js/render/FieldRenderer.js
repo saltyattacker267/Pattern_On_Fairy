@@ -761,8 +761,10 @@
       if (combat.isGroggy()) {
         this._drawGroggyBoss(ctx, cell, dirT, still ? 0 : realDt);
       } else {
-        if (!still) {
-          if (this._groggyFade > 0) this._groggyFade = Math.max(0, this._groggyFade - realDt / bc.phaseShiftSec);
+        // 그로기 그림은 기절·결빙 중에도 지운다. 남겨 두면 이어지는 강습과 겹쳐 보스가 둘로 보인다
+        if (!paused && this._groggyFade > 0) this._groggyFade = Math.max(0, this._groggyFade - realDt / bc.phaseShiftSec);
+        // 강습은 기절·결빙이 남아 있어도 진행되므로 보스도 함께 움직여 사라진다
+        if (!still || (!paused && combat.state === StageCombat.STATE_ASSAULT)) {
           if (combat.state === StageCombat.STATE_ASSAULT && combat.boss.assaultStyle === 'dive') {
             // 급강하 보스는 옅어지는 대신 위로 솟구쳐 화면을 벗어난다
             if (dirT < combat.assaultExitSec()) bv.lift = (dirT / combat.assaultExitSec()) * (dirT / combat.assaultExitSec());
