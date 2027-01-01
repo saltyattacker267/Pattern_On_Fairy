@@ -1803,7 +1803,7 @@
       return v('roxana', 'active', 'atkPct') === '1.6/2/2.6' && v('roxana', 'active', 'vulnPct') === '0.05/0.07/0.1' && v('roxana', 'active', 'vulnSec') === '5/5/5' && v('roxana', 'passive', 'critAdd') === '0.24/0.3/0.39' &&
         v('catalina', 'active', 'atkPct') === '0.8/1/1.3' && v('catalina', 'active', 'ropeMult') === '1.6/2/2.6' && v('catalina', 'passive', 'keepPct') === '0.4/0.5/0.65' &&
         v('aias', 'active', 'stunSec') === '1.2/1.5/2' && v('aias', 'passive', 'invulnSec') === '1.6/2/2.6' && v('aias', 'passive', 'healPct') === '4/5/6.5' &&
-        v('eirin', 'active', 'healPct') === '3.2/4/5.2' && v('aias', 'active', 'defPct') === '0.32/0.4/0.52' && v('aias', 'active', 'defSec') === '8/8/8' && v('eirin', 'passive', 'count') === '1/1/1' &&
+        v('eirin', 'active', 'healPct') === '3.2/4/5.2' && v('aias', 'active', 'defPct') === '0.32/0.4/0.52' && v('aias', 'active', 'defSec') === '5/5/5' && v('eirin', 'passive', 'count') === '1/1/1' &&
         v('aleksei', 'active', 'freezeSec') === '3.2/4/5.2' && v('aleksei', 'passive', 'addSec') === '0.2/0.3/0.4' &&
         v('daon', 'active', 'givePct') === '0.32/0.4/0.52' && v('daon', 'passive', 'startPct') === '0.24/0.3/0.39';
     })());
@@ -2123,7 +2123,7 @@
       }
       return heal('eirin') === 44 && heal('camilla') === 17;
     })());
-    check('스킬: 아이아스 방어 강화 - 8초간 받는 피해 40% 감소, 끝나면 원래대로', (function () {
+    check('스킬: 아이아스 방어 강화 - 5초간 받는 피해 40% 감소, 끝나면 원래대로', (function () {
       var c2 = sixCombat('aias');
       function hurt() {
         c2.playerHp = 50;
@@ -2134,9 +2134,9 @@
       }
       var base = hurt();
       useNow(c2, 0);
-      var on = c2.defBuffTimer === 8 && hurt() === Math.round(base * 0.6);
+      var on = c2.defBuffTimer === 5 && hurt() === Math.round(base * 0.6);
       c2.ringTimer = 99;
-      c2.update(8);
+      c2.update(5);
       return base > 1 && on && c2.defBuffTimer === 0 && hurt() === base;
     })());
 

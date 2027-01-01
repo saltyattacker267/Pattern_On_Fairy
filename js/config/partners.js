@@ -101,7 +101,7 @@
         id: 'aias', name: '아이아스', color: '#9AA7B8', backScale: 1.08, fx: 'bash', edge: 'steel', gaugeCells: 6,
         card: { cx: 0.50, top: 0.04, faceY: 0.18 }, face: { x: 0.503, y: 0.203, size: 0.066, look: -1 }, backHead: { x: 0.44, y: 0.105 },
         wings: { sec: 0.25, lag: 0.00, beats: 4, left: { root: 0.4311, tip: 0.0729 }, right: { root: 0.5567, tip: 0.8877 }, clear: true, front: true },
-        active: { type: 'strike', atkPct: 1.0, stunSec: 1.5, defPct: 0.4, defSec: 8.0, label: '방패 강타' },
+        active: { type: 'strike', atkPct: 1.0, stunSec: 1.5, defPct: 0.4, defSec: 5.0, label: '방패 강타' },
         passive: { type: 'survive', count: 1, healPct: 5.0, invulnSec: 2.0, label: '불굴' },
         growth: [
           { skill: 'active', key: 'atkPct', fmt: 'pct', label: '피해' },
@@ -206,7 +206,7 @@
       { id: 'catalina', name: '카탈리나', grade: 4, color: '#6EC8FF', element: '질풍',
         active: '공격력의 {atkPct} 피해, 다음 타격까지 적 공격 타이머가 {ropeMult} 느려짐', passive: '콤보가 끊길 때 {keepPct} 유지' },
       { id: 'aias', name: '아이아스', grade: 4, color: '#9AA7B8', element: '수호',
-        active: '공격력의 {atkPct} 피해, {stunSec} 기절 (공격 타이머 정지), 8초간 받는 피해 {defPct} 감소', passive: '쓰러질 피해를 받으면 공격력의 {healPct}만큼 체력을 회복해 버티고 {invulnSec}간 무적 (전투당 1회, 무한 전투는 보스를 잡을 때마다 다시 충전)' },
+        active: '공격력의 {atkPct} 피해, {stunSec} 기절 (공격 타이머 정지), 5초간 받는 피해 {defPct} 감소', passive: '쓰러질 피해를 받으면 공격력의 {healPct}만큼 체력을 회복해 버티고 {invulnSec}간 무적 (전투당 1회, 무한 전투는 보스를 잡을 때마다 다시 충전)' },
       { id: 'eirin', name: '에이린', grade: 4, color: '#5ED17A', element: '치유',
         active: '공격력의 {healPct}만큼 체력 회복', passive: '적 공격을 1회 막는 실드를 두르고 시작 (무한 전투는 보스를 잡을 때마다 다시 충전)' },
       { id: 'scheherazade', name: '셰헤라자드', grade: 4, color: '#2EC4A0', element: '충전',
