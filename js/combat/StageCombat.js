@@ -364,6 +364,7 @@
     this.freezeSlot = -1;
     this.stunTimer = 0;       // > 0: 적 기절 남은 시간, 공격 타이머 정지 (아이아스 액티브)
     this.stunSlot = -1;
+    this.statusCount = 0;     // 지금 적에게 기절·결빙을 건 횟수 (보스 점감)
     this.vulnTimer = 0;       // > 0: 적이 받는 피해 증가 디버프 남은 시간 (록사나 액티브)
     this.vulnPct = 0;
     this.vulnCarry = 0;       // 정수로 떨어지지 않은 추가 피해. 모아 두었다가 1이 되면 더한다
@@ -621,6 +622,7 @@
     this.strikeTimer = 0;
     this.freezeTimer = 0; // 결빙·기절·받는 피해 증가는 걸린 적에게만 남는다
     this.stunTimer = 0;
+    this.statusCount = 0;
     this.vulnTimer = 0;
     // 무한 전투는 모든 스테이지의 몬스터가 섞여 나온다
     var src = this.endless && this.kind !== KIND_BOSS ? this.stages[(this.random() * this.stages.length) | 0] : this.stage;
@@ -1880,6 +1882,15 @@
     return this.feverCfg.tapSec + (s >= 0 ? this.party[s].passive.feverSec : 0);
   };
 
+  // 기절·결빙을 한 번 걸고 그 지속시간 배율을 돌려준다. 보스는 걸 때마다 짧아진다 (Balance.boss.statusDecay)
+  StageCombat.prototype._statusRatio = function () {
+    if (this.kind !== KIND_BOSS) return 1;
+    var list = this.bossCfg.statusDecay;
+    var ratio = list[Math.min(this.statusCount, list.length - 1)];
+    this.statusCount++;
+    return ratio;
+  };
+
   // 결빙·기절로 밧줄이 멈춰 있는지
   StageCombat.prototype.isRopeStopped = function () {
     return this.freezeTimer > 0 || this.stunTimer > 0;
@@ -1973,7 +1984,7 @@
         this.ropeSlot = slot;
       }
       if (act.stunSec && this.hp > 0) {
-        this.stunTimer = act.stunSec;
+        this.stunTimer = act.stunSec * this._statusRatio();
         this.stunSlot = slot;
       }
       if (act.vulnPct && this.hp > 0) {
@@ -1997,7 +2008,7 @@
       this.timeSlowMult = act.slowMult;
       this.timeSlowSlot = slot;
     } else if (act.type === 'freeze') {
-      this.freezeTimer = act.freezeSec * (this.kind === KIND_BOSS ? act.bossMult : 1);
+      this.freezeTimer = act.freezeSec * (this.kind === KIND_BOSS ? act.bossMult : 1) * this._statusRatio();
       this.freezeSlot = slot;
     } else if (act.type === 'energyGive') {
       for (var o = 0; o < this.party.length; o++) {
